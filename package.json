@@ -6,7 +6,7 @@
 		"#*": "./*"
 	},
 	"scripts": {
-		"dev": "node --watch src/server/main.ts & vite dev; kill $! 2>/dev/null",
+		"dev": "FESTQUIZ_NO_OPEN=1 node --watch src/server/main.ts & vite dev; kill $! 2>/dev/null",
 		"build": "vite build",
 		"build:server": "node scripts/build-server.mjs",
 		"build:sea": "pnpm build && pnpm build:server && node scripts/build-sea.mjs",
