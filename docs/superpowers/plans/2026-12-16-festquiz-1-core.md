@@ -8,7 +8,7 @@
 
 **Tech Stack:** SvelteKit 2 + Svelte 5 runes, `@sveltejs/adapter-static`, socket.io 4, Node 26 (native TypeScript type stripping for the server in dev), esbuild (server bundle), Node SEA (single executable), Vitest, `qrcode`, `@fontsource/*` (self-hosted fonts).
 
-**Spec:** `docs/superpowers/specs/2026-12-16-festquiz-omtag-design.md` (Swedish). Read sections 1–5, 7–10 and *Bakgrund* before starting.
+**Spec:** `docs/superpowers/specs/2026-12-16-festquiz-omtag-design.md` (Swedish). Read sections 1–5, 7–10 and _Bakgrund_ before starting.
 
 **Out of scope for this plan (later plans):** category bank + editor (spec §6, plan 2), control / two rounds / wager tile / final (§1 rest, plan 3), sound (§11, plan 4), AI suggestions (plan 5), CI + Releases + help page (§10 rest, plan 6). This plan uses a built-in Swedish sample board.
 
@@ -74,13 +74,16 @@ Removed: `server.js`, `src/hooks.server.ts`, `src/lib/components/`, `src/lib/dat
 ### Task 1: Clean slate, static SPA build, server skeleton
 
 **Files:**
-- Delete: everything listed under *Removed* above
+
+- Delete: everything listed under _Removed_ above
 - Modify: `package.json`, `svelte.config.js`, `vite.config.js`, `jsconfig.json`
 - Create: `src/routes/+layout.ts`, `src/server/main.ts`, `src/server/static.ts`, `src/server/net.ts`
 - Test: `tests/server/static.test.ts`, `tests/server/net.test.ts`
 
 **Interfaces:**
+
 - Produces:
+
   - `type AssetReader = (path: string) => Buffer | null` — `path` is URL path without leading slash.
   - `diskAssets(root: string): AssetReader`
   - `createStaticHandler(read: AssetReader): (req: IncomingMessage, res: ServerResponse) => void` — serves exact file with correct `Content-Type`; unknown non-file paths (no extension) fall back to `index.html`; unknown paths with an extension → 404. `index.html` gets `Cache-Control: no-cache`; `_app/immutable/*` gets `max-age=31536000, immutable`.
@@ -135,10 +138,12 @@ Use an in-memory `AssetReader` (a `Map`) and a real `http.Server` on port 0.
 Spike: prove the double-click path before building on it. Minimal tests; the deliverable is a working binary and a written finding.
 
 **Files:**
+
 - Create: `scripts/build-server.mjs`, `scripts/build-sea.mjs`, `docs/superpowers/notes/packaging-spike.md`
 - Modify: `src/server/main.ts` (SEA asset reader), `.gitignore` (`dist/`)
 
 **Interfaces:**
+
 - Produces: `seaAssets(): AssetReader | null` in `static.ts` (uses `node:sea` `isSea()` / `getAsset(key)`; keys are the URL paths of every file under `build/`). `main.ts` uses `seaAssets() ?? diskAssets(...)`.
 
 - [ ] **Step 1: Bundle** — `build-server.mjs` runs esbuild: entry `src/server/main.ts`, `bundle: true, platform: 'node', format: 'cjs', target: 'node22', outfile: 'dist/server.cjs'`, externals `bufferutil`, `utf-8-validate`. Run `pnpm build:server`, then `FESTQUIZ_NO_OPEN=1 node dist/server.cjs` serves the app (`curl localhost:4747/`).
@@ -153,19 +158,38 @@ Spike: prove the double-click path before building on it. Minimal tests; the del
 ### Task 3: Domain types, codes, lobby rules
 
 **Files:**
+
 - Create: `src/lib/game/types.ts`, `src/lib/game/constants.ts`, `src/lib/game/code.ts`, `src/lib/game/sampleBoard.ts`, `src/lib/game/machine.ts`, `src/lib/strings.ts`
 - Test: `src/lib/game/code.test.ts`, `src/lib/game/machine.lobby.test.ts`
 
 **Interfaces:**
+
 - Produces (`types.ts`):
 
 ```ts
 export type PlayerId = string;
-export interface Player { id: PlayerId; name: string; score: number; connected: boolean }
-export interface Clue { question: string; answer: string }
-export interface Category { name: string; clues: Clue[] } // exactly 5, easy → hard
-export interface Board { categories: Category[]; values: number[] } // values.length === 5
-export interface CellRef { category: number; row: number }
+export interface Player {
+	id: PlayerId;
+	name: string;
+	score: number;
+	connected: boolean;
+}
+export interface Clue {
+	question: string;
+	answer: string;
+}
+export interface Category {
+	name: string;
+	clues: Clue[];
+} // exactly 5, easy → hard
+export interface Board {
+	categories: Category[];
+	values: number[];
+} // values.length === 5
+export interface CellRef {
+	category: number;
+	row: number;
+}
 export type Phase =
 	| { kind: 'lobby' }
 	| { kind: 'board' }
@@ -174,12 +198,29 @@ export type Phase =
 	| { kind: 'answering'; cell: CellRef; playerId: PlayerId; deadline: number }
 	| { kind: 'revealed'; cell: CellRef; correctPlayerId: PlayerId | null }
 	| { kind: 'finished' };
-export interface Settings { buzzMs: number; answerMs: number; earlyPenaltyMs: number; maxPlayers: number }
-export interface UndoEntry { players: Player[]; phase: Phase; lockedOut: PlayerId[]; played: boolean[][] }
+export interface Settings {
+	buzzMs: number;
+	answerMs: number;
+	earlyPenaltyMs: number;
+	maxPlayers: number;
+}
+export interface UndoEntry {
+	players: Player[];
+	phase: Phase;
+	lockedOut: PlayerId[];
+	played: boolean[][];
+}
 export interface GameState {
-	code: string; board: Board; played: boolean[][]; players: Player[]; phase: Phase;
-	lockedOut: PlayerId[]; penalizedUntil: Record<PlayerId, number>;
-	settings: Settings; undo: UndoEntry[]; version: number;
+	code: string;
+	board: Board;
+	played: boolean[][];
+	players: Player[];
+	phase: Phase;
+	lockedOut: PlayerId[];
+	penalizedUntil: Record<PlayerId, number>;
+	settings: Settings;
+	undo: UndoEntry[];
+	version: number;
 }
 export type Action =
 	| { type: 'join'; playerId: PlayerId; name: string }
@@ -197,10 +238,26 @@ export type Action =
 	| { type: 'tick' }
 	| { type: 'end' };
 export type ErrorCode =
-	| 'invalidName' | 'nameTaken' | 'gameFull' | 'notEnoughPlayers' | 'wrongPhase' | 'cellPlayed'
-	| 'unknownPlayer' | 'tooEarly' | 'penalized' | 'lockedOut' | 'someoneAnswering' | 'nothingToUndo'
-	| 'unknownGame' | 'invalidSecret' | 'notAllowed' | 'invalidCode';
-export interface ReduceResult { state: GameState; error?: ErrorCode }
+	| 'invalidName'
+	| 'nameTaken'
+	| 'gameFull'
+	| 'notEnoughPlayers'
+	| 'wrongPhase'
+	| 'cellPlayed'
+	| 'unknownPlayer'
+	| 'tooEarly'
+	| 'penalized'
+	| 'lockedOut'
+	| 'someoneAnswering'
+	| 'nothingToUndo'
+	| 'unknownGame'
+	| 'invalidSecret'
+	| 'notAllowed'
+	| 'invalidCode';
+export interface ReduceResult {
+	state: GameState;
+	error?: ErrorCode;
+}
 ```
 
 - `code.ts`: `CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'`; `generateCode(taken: Set<string>, random?: () => number): string`; `normalizeCode(input: string): string | null` (trim, uppercase, must be 4 chars from alphabet); `normalizeName(input: string): string | null` (trim, collapse inner whitespace, 1–20 chars).
@@ -240,20 +297,23 @@ test('setConnected toggles flag', ...)
 ### Task 4: Question flow
 
 **Files:**
+
 - Modify: `src/lib/game/machine.ts`
 - Test: `src/lib/game/machine.question.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 3 types.
 - Produces: rules below; `clueAt(state, cell): Clue` and `valueAt(state, cell): number` exported helpers.
 
 Rules (from spec §1):
+
 - `select` (phase `board`, cell not played) → `reading`; `lockedOut = []`.
 - `buzz` in `reading` → state with `penalizedUntil[id] = now + earlyPenaltyMs`, `error: 'tooEarly'` (state changes, version increments).
 - `openBuzzers` (`reading`) → `open` with `deadline = now + buzzMs`.
 - `buzz` in `open`: unknown → `unknownPlayer`; in `lockedOut` → `lockedOut`; `penalizedUntil[id] > now` → `penalized`; else → `answering` with `deadline = now + answerMs`.
 - `buzz` in `answering` → `someoneAnswering`.
-- `judge` (only `answering`): correct → score `+value`, `revealed` with `correctPlayerId`; wrong → score `−value`, add to `lockedOut`, then if no *connected* player outside `lockedOut` remains → `revealed` (null), else `open` with new `deadline = now + buzzMs`.
+- `judge` (only `answering`): correct → score `+value`, `revealed` with `correctPlayerId`; wrong → score `−value`, add to `lockedOut`, then if no _connected_ player outside `lockedOut` remains → `revealed` (null), else `open` with new `deadline = now + buzzMs`.
 - `tick`: in `open` and `now >= deadline` → `revealed` (null); otherwise no change and **no** version bump (return same state, no error).
 - `reveal` from `reading` | `open` | `answering` → `revealed` (null), no score change.
 - `backToBoard` (`revealed`) → mark cell played; all played → `finished`, else `board`.
@@ -288,11 +348,13 @@ test('reveal from reading gives no points', ...)
 ### Task 5: Undo and manual score adjust
 
 **Files:**
+
 - Modify: `src/lib/game/machine.ts`
 - Test: `src/lib/game/machine.undo.test.ts`
 
 **Interfaces:**
-- Produces: `judge`, `adjustScore` and `backToBoard` push an `UndoEntry` (snapshot of `players`, `phase`, `lockedOut`, `played` *before* the action); stack capped at 20. `undo` pops and restores those fields, keeps `version` increasing. When restoring a phase with a `deadline`, set `deadline = now + buzzMs` (for `open`) or `now + answerMs` (for `answering`) so a restored question is not instantly expired.
+
+- Produces: `judge`, `adjustScore` and `backToBoard` push an `UndoEntry` (snapshot of `players`, `phase`, `lockedOut`, `played` _before_ the action); stack capped at 20. `undo` pops and restores those fields, keeps `version` increasing. When restoring a phase with a `deadline`, set `deadline = now + buzzMs` (for `open`) or `now + answerMs` (for `answering`) so a restored question is not instantly expired.
 
 - [ ] **Step 1: Failing tests**
 
@@ -314,31 +376,74 @@ test('version keeps increasing through undo', ...)
 ### Task 6: Role views
 
 **Files:**
+
 - Create: `src/lib/game/view.ts`
 - Test: `src/lib/game/view.test.ts`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
-export interface PublicPlayer { id: PlayerId; name: string; score: number; connected: boolean }
-export interface BoardView { categories: string[]; values: number[]; played: boolean[][] }
-export interface CurrentClueView { cell: CellRef; category: string; value: number; question: string; answer?: string }
+export interface PublicPlayer {
+	id: PlayerId;
+	name: string;
+	score: number;
+	connected: boolean;
+}
+export interface BoardView {
+	categories: string[];
+	values: number[];
+	played: boolean[][];
+}
+export interface CurrentClueView {
+	cell: CellRef;
+	category: string;
+	value: number;
+	question: string;
+	answer?: string;
+}
 export interface TvView {
-	role: 'tv'; code: string; version: number; serverNow: number; phase: Phase['kind'];
-	board: BoardView; players: PublicPlayer[]; clue: CurrentClueView | null; // answer only when phase === 'revealed'
-	answeringPlayerId: PlayerId | null; correctPlayerId: PlayerId | null; deadline: number | null;
+	role: 'tv';
+	code: string;
+	version: number;
+	serverNow: number;
+	phase: Phase['kind'];
+	board: BoardView;
+	players: PublicPlayer[];
+	clue: CurrentClueView | null; // answer only when phase === 'revealed'
+	answeringPlayerId: PlayerId | null;
+	correctPlayerId: PlayerId | null;
+	deadline: number | null;
 }
 export interface HostView extends Omit<TvView, 'role' | 'board'> {
-	role: 'host'; board: BoardView & { clues: Clue[][] }; // full answers
-	lockedOut: PlayerId[]; canUndo: boolean; settings: Settings;
+	role: 'host';
+	board: BoardView & { clues: Clue[][] }; // full answers
+	lockedOut: PlayerId[];
+	canUndo: boolean;
+	settings: Settings;
 }
-export type MyStatus = 'idle' | 'locked' | 'penalized' | 'open' | 'answering' | 'otherAnswering' | 'lockedOut';
+export type MyStatus =
+	| 'idle'
+	| 'locked'
+	| 'penalized'
+	| 'open'
+	| 'answering'
+	| 'otherAnswering'
+	| 'lockedOut';
 export interface PlayerView {
-	role: 'player'; code: string; version: number; serverNow: number; phase: Phase['kind'];
-	me: PublicPlayer & { rank: number }; players: PublicPlayer[];
-	status: MyStatus; canBuzz: boolean; penalizedUntil: number | null;
-	clue: { category: string; value: number } | null; deadline: number | null;
+	role: 'player';
+	code: string;
+	version: number;
+	serverNow: number;
+	phase: Phase['kind'];
+	me: PublicPlayer & { rank: number };
+	players: PublicPlayer[];
+	status: MyStatus;
+	canBuzz: boolean;
+	penalizedUntil: number | null;
+	clue: { category: string; value: number } | null;
+	deadline: number | null;
 	answeringName: string | null;
 }
 export type AnyView = HostView | TvView | PlayerView;
@@ -367,29 +472,47 @@ test('rank with ties', ...)        // scores 300,300,100 → ranks 1,1,3
 ### Task 7: Registry, timers, persistence
 
 **Files:**
+
 - Create: `src/server/registry.ts`, `src/server/persist.ts`
 - Test: `tests/server/registry.test.ts`, `tests/server/persist.test.ts`
 
 **Interfaces:**
+
 - Consumes: `createGame`, `reduce`, `generateCode`, `sampleBoard`.
 - Produces:
 
 ```ts
-export interface Secrets { host: string; players: Record<PlayerId, string>; pairTokens: string[] }
-export interface LiveGame { state: GameState; secrets: Secrets }
+export interface Secrets {
+	host: string;
+	players: Record<PlayerId, string>;
+	pairTokens: string[];
+}
+export interface LiveGame {
+	state: GameState;
+	secrets: Secrets;
+}
 export class Registry {
-	constructor(opts: { now?: () => number; onChange: (code: string) => void; save?: (games: LiveGame[]) => void });
-	create(board?: Board): LiveGame;                       // fresh code, host secret = crypto.randomUUID()
+	constructor(opts: {
+		now?: () => number;
+		onChange: (code: string) => void;
+		save?: (games: LiveGame[]) => void;
+	});
+	create(board?: Board): LiveGame; // fresh code, host secret = crypto.randomUUID()
 	get(code: string): LiveGame | undefined;
-	dispatch(code: string, action: Action): ReduceResult;  // reduce, store, reschedule timer, onChange + save when version changed
-	addPlayer(code: string, name: string): { playerId: PlayerId; secret: string } | { error: ErrorCode }; // reclaims a *disconnected* player with same normalised name (new secret, old secret invalidated)
+	dispatch(code: string, action: Action): ReduceResult; // reduce, store, reschedule timer, onChange + save when version changed
+	addPlayer(
+		code: string,
+		name: string
+	): { playerId: PlayerId; secret: string } | { error: ErrorCode }; // reclaims a *disconnected* player with same normalised name (new secret, old secret invalidated)
 	removePlayer(code: string, playerId: PlayerId): ReduceResult; // also deletes secret
-	all(): LiveGame[]; load(games: LiveGame[]): void; closeTimers(): void;
+	all(): LiveGame[];
+	load(games: LiveGame[]): void;
+	closeTimers(): void;
 }
 // persist.ts
 export function dataDir(): string; // FESTQUIZ_DATA_DIR ?? join(os.homedir(), 'Documents', 'Festquiz')
 export function writeJsonAtomic(file: string, data: unknown): void; // write tmp in same dir, fsync, rename; keep previous as .bak
-export function readJson<T>(file: string): T | null;              // falls back to .bak if main is corrupt
+export function readJson<T>(file: string): T | null; // falls back to .bak if main is corrupt
 export const GAMES_FILE = 'live-games.json';
 ```
 
@@ -418,26 +541,28 @@ test('load reschedules expired open deadline → revealed on next tick', ...)
 ### Task 8: Socket protocol and auth
 
 **Files:**
+
 - Create: `src/server/sockets.ts`
 - Modify: `src/server/main.ts` (wire registry + persistence + sockets; `createServer` accepts `dataDir`)
 - Test: `tests/server/sockets.test.ts` (real server on port 0, `socket.io-client`, temp `FESTQUIZ_DATA_DIR`)
 
 **Interfaces:**
+
 - Consumes: `Registry`, views, `isLoopback`, `normalizeCode`.
 - Produces — client → server events, each with an ack `(res: { ok: true; ... } | { ok: false; error: ErrorCode })`:
 
-| Event | Payload | Allowed | Ack data |
-|---|---|---|---|
-| `host:create` | — | loopback socket only | `{ code, secret }` |
-| `host:pair` | — | host | `{ path: '/host/claim/<token>' }` (one-time token, valid 10 min) |
-| `host:claim` | `{ token }` | anyone | `{ code, secret }` |
-| `host:action` | `Action` minus `join`/`buzz`/`tick` | host | `{}` |
-| `host:remove` | `{ playerId }` | host | `{}` |
-| `host:quit` | — | host on loopback | `{}` then process exits after acks flush |
-| `player:join` | `{ code, name }` | anyone | `{ playerId, secret }` |
-| `player:buzz` | — | player (from `socket.data`) | `{}` or error `tooEarly`/`penalized`/`lockedOut`/`someoneAnswering`/`wrongPhase` |
-| `tv:watch` | `{ code }` | anyone | `{}` |
-| `resume` | `{ code, role: 'host'\|'player'\|'tv', secret? }` | anyone | `{ playerId? }`, errors `unknownGame`/`invalidSecret` |
+| Event         | Payload                                           | Allowed                     | Ack data                                                                         |
+| ------------- | ------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
+| `host:create` | —                                                 | loopback socket only        | `{ code, secret }`                                                               |
+| `host:pair`   | —                                                 | host                        | `{ path: '/host/claim/<token>' }` (one-time token, valid 10 min)                 |
+| `host:claim`  | `{ token }`                                       | anyone                      | `{ code, secret }`                                                               |
+| `host:action` | `Action` minus `join`/`buzz`/`tick`               | host                        | `{}`                                                                             |
+| `host:remove` | `{ playerId }`                                    | host                        | `{}`                                                                             |
+| `host:quit`   | —                                                 | host on loopback            | `{}` then process exits after acks flush                                         |
+| `player:join` | `{ code, name }`                                  | anyone                      | `{ playerId, secret }`                                                           |
+| `player:buzz` | —                                                 | player (from `socket.data`) | `{}` or error `tooEarly`/`penalized`/`lockedOut`/`someoneAnswering`/`wrongPhase` |
+| `tv:watch`    | `{ code }`                                        | anyone                      | `{}`                                                                             |
+| `resume`      | `{ code, role: 'host'\|'player'\|'tv', secret? }` | anyone                      | `{ playerId? }`, errors `unknownGame`/`invalidSecret`                            |
 
 HTTP: `GET /api/info` → `{ lanUrls: string[]; port: number }` (handled in `main.ts` before the static handler; `lanUrls` = `http://<ip>:<port>` for each `lanAddresses()` entry).
 
@@ -470,26 +595,41 @@ test('GET /api/info lists LAN urls with port', ...)
 ### Task 9: Client session store
 
 **Files:**
+
 - Create: `src/lib/client/session.svelte.ts`, `src/lib/client/clock.ts`
 - Test: `src/lib/client/session.test.ts`, `src/lib/client/clock.test.ts`
 
 **Interfaces:**
+
 - Consumes: protocol from Task 8, `AnyView`.
 - Produces:
 
 ```ts
 export type Role = 'host' | 'player' | 'tv';
-export interface Creds { code: string; role: Role; secret?: string; playerId?: string }
-export interface SocketLike { on(ev: string, fn: (...a: any[]) => void): void; emit(ev: string, ...a: any[]): void; connected: boolean }
-export function createSession(socket: SocketLike, storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>): {
-	readonly view: AnyView | null;      // $state
+export interface Creds {
+	code: string;
+	role: Role;
+	secret?: string;
+	playerId?: string;
+}
+export interface SocketLike {
+	on(ev: string, fn: (...a: any[]) => void): void;
+	emit(ev: string, ...a: any[]): void;
+	connected: boolean;
+}
+export function createSession(
+	socket: SocketLike,
+	storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+): {
+	readonly view: AnyView | null; // $state
 	readonly status: 'connecting' | 'online' | 'offline';
 	readonly creds: Creds | null;
 	readonly lastError: ErrorCode | null;
 	readonly removed: boolean;
-	offset(): number;                    // serverNow − Date.now() at last view
+	offset(): number; // serverNow − Date.now() at last view
 	call<T>(event: string, payload?: unknown): Promise<{ ok: true } & T>; // rejects with ErrorCode, sets lastError
-	remember(creds: Creds): void; forget(): void;
+	remember(creds: Creds): void;
+	forget(): void;
 };
 export const session: ReturnType<typeof createSession>; // browser singleton with io() and localStorage, key 'festquiz:creds:<role>'
 // clock.ts
@@ -520,10 +660,12 @@ test('remainingMs uses offset and clamps at 0', ...)
 Load `frontend-design`, `building-accessible-ui` and `a11y-house-rules` before starting.
 
 **Files:**
+
 - Create: `src/lib/ui/theme.css`, `src/lib/ui/Button.svelte`, `src/lib/ui/BoardGrid.svelte`, `src/lib/ui/Countdown.svelte`, `src/lib/ui/Scoreline.svelte`, `src/lib/ui/Qr.svelte`, `src/lib/ui/ConnectionBadge.svelte`
 - Modify: `src/routes/+layout.svelte` (import theme + fonts), `package.json` (`@fontsource/<chosen>`)
 
 **Interfaces:**
+
 - Produces:
   - `BoardGrid` props: `{ board: BoardView; clues?: Clue[][]; onSelect?: (cell: CellRef) => void; size: 'tv' | 'host' }` — renders category headers + value tiles; played tiles are visibly empty and not focusable; `onSelect` absent → non-interactive.
   - `Countdown` props: `{ deadline: number | null; offset: number; totalMs: number }` — ring/bar + seconds text; text alternative updates at most once per second; animation off under reduced motion.
@@ -543,11 +685,13 @@ Direction from spec §9: evening TV-studio quiz show — big luminous grid, bold
 ### Task 11: Host view
 
 **Files:**
+
 - Create: `src/routes/host/+page.svelte`, `src/routes/host/claim/[token]/+page.svelte`, `src/lib/client/keymap.ts`
 - Modify: `src/routes/+page.svelte` (local start screen)
 - Test: `src/lib/client/keymap.test.ts`
 
 **Interfaces:**
+
 - Consumes: `GET /api/info` (Task 8), `session` (role `host`), `HostView`, protocol (`host:create`, `host:pair`, `host:claim`, `host:action`, `host:remove`, `host:quit`), UI components.
 - Produces: `createKeymap(): { handle(key: string, view: HostView): Action | null; pending: number | null }` — `1`–`6` then `1`–`5` selects category/row (pending column cleared after 1.5 s or on Esc); `' '` → `openBuzzers` (in reading); `r`/`R` → `judge correct`; `f`/`F` → `judge wrong`; `z`/`Z` → `undo`; `Escape` → `reveal` (reading/open/answering) or `backToBoard` (revealed). Ignored when focus is in a text input.
 
@@ -572,11 +716,13 @@ test('keys ignored when target is input', ...)
 ### Task 12: Player pages
 
 **Files:**
+
 - Create: `src/params/gamecode.ts`, `src/routes/[code=gamecode]/+page.svelte`, `src/lib/client/buzzer.ts`
 - Modify: `src/routes/+page.svelte`
 - Test: `src/lib/client/buzzer.test.ts`, `src/params/gamecode.test.ts`
 
 **Interfaces:**
+
 - Consumes: `session`, `PlayerView`, `remainingMs`, UI components, `errorText`; the host view (Task 11) to drive manual checks.
 - Produces:
   - `match(param: string): boolean` in `gamecode.ts` = `normalizeCode(param) !== null`.
@@ -593,9 +739,11 @@ Page behaviour: `/` on a non-local hostname shows code + name form; `/<KOD>` sho
 ### Task 13: TV view
 
 **Files:**
+
 - Create: `src/routes/tv/+page.svelte`, `src/routes/tv/[code=gamecode]/+page.svelte`
 
 **Interfaces:**
+
 - Consumes: `session` (role `tv`), `TvView`, UI components, `GET /api/info` (Task 8).
 
 Behaviour: `/tv` asks for the game code (single field, large); `/tv/<KOD>` watches. Scenes: lobby (big QR to `http://<lan-ip>:<port>/<KOD>`, the code in huge letters, joined players appearing), board (`BoardGrid size="tv"` + `Scoreline size="tv"`), clue (chosen tile zooms to full screen, category + value + question in TV type scale, `Countdown` while `open`, buzzing player's name prominent while `answering`), revealed (answer, and `Rätt!` + name when `correctPlayerId`), finished (rankings). Transitions respect reduced motion. Never shows host UI.
@@ -609,10 +757,11 @@ Behaviour: `/tv` asks for the game code (single field, large); `/tv/<KOD>` watch
 ### Task 14: Full playtest and docs
 
 **Files:**
+
 - Modify: `README.md`
 - Create: `tests/server/scenarios.test.ts`
 
-- [ ] **Step 1: Scenario test** — one socket-level test that replays every *Bakgrund* finding (#1–#13 that apply to server behaviour) as an end-to-end sequence against a real server and asserts the fixed behaviour. Run `pnpm test` → all PASS.
+- [ ] **Step 1: Scenario test** — one socket-level test that replays every _Bakgrund_ finding (#1–#13 that apply to server behaviour) as an end-to-end sequence against a real server and asserts the fixed behaviour. Run `pnpm test` → all PASS.
 - [ ] **Step 2: Packaged playtest** — `pnpm build:sea`, start the binary, then in the browser: host on localhost, TV tab at 1920×1080, three player tabs at 390×844 via LAN URL. Play a full board including: early buzz, wrong → other player right, timeout, undo, a player tab closed and reopened mid-question, host tab refreshed, program closed and restarted mid-game (players and TV resume). Record a GIF of the run.
 - [ ] **Step 3: README** — what Festquiz is, dev commands (`pnpm install`, `pnpm dev`, `pnpm test`, `pnpm build:sea`), architecture in five lines (machine → registry → sockets → views → session), and a link to the spec. Remove the old caution banner.
 - [ ] **Step 4: Final check** — `pnpm lint && pnpm check && pnpm test` all green.

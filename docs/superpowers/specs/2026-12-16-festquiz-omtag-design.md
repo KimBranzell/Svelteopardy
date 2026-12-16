@@ -4,7 +4,7 @@ Datum: 2026-12-16 · Status: utkast för granskning
 
 ## Syfte och varför
 
-Ett frågesportspel med kategoribräde för fester: värden väljer en valör på brädet, frågan visas på TV:n och spelarna tävlar om att buzza först med sina mobiler. Den nuvarande versionen (SvelteKit + socket.io) fungerade inte vid riktigt spel: buzzrar fastnade, klienter gled ur synk och en omladdning eller en mobil som somnade kastade ut deltagare eller värden. Granskningen (se *Bakgrund*) visar att orsaken är arkitekturen, inte enskilda buggar: varje klient räknar ut sin egen buzzer- och timerstatus, och servern litar på vad klienterna påstår.
+Ett frågesportspel med kategoribräde för fester: värden väljer en valör på brädet, frågan visas på TV:n och spelarna tävlar om att buzza först med sina mobiler. Den nuvarande versionen (SvelteKit + socket.io) fungerade inte vid riktigt spel: buzzrar fastnade, klienter gled ur synk och en omladdning eller en mobil som somnade kastade ut deltagare eller värden. Granskningen (se _Bakgrund_) visar att orsaken är arkitekturen, inte enskilda buggar: varje klient räknar ut sin egen buzzer- och timerstatus, och servern litar på vad klienterna påstår.
 
 Målet är ett spel som **alltid** håller ihop under en fest, som är **enkelt att starta och gå med i**, och som vem som helst kan köra på sin egen dator utan teknisk bakgrund.
 
@@ -32,7 +32,7 @@ Målet är ett spel som **alltid** håller ihop under en fest, som är **enkelt 
 - Konton, inloggning eller en publik webbtjänst.
 - Att gästerna bidrar med frågor.
 - Synkning av banken mellan datorer. Banken delas genom att man exporterar och importerar en fil.
-- Bilder, ljud eller video *i frågor*. Spelets egna ljudeffekter ingår, se avsnitt 11.
+- Bilder, ljud eller video _i frågor_. Spelets egna ljudeffekter ingår, se avsnitt 11.
 - Flerspråkigt gränssnitt. Det blir svenska i v1, men strängarna samlas på ett ställe.
 - Kodsignering. Den kan läggas till senare om varningen för okänd utvecklare visar sig vara ett verkligt hinder.
 
@@ -54,12 +54,12 @@ Målet är ett spel som **alltid** håller ihop under en fest, som är **enkelt 
 
 ## Tillvägagångssätt
 
-| | Alternativ | Avvägning |
-|---|---|---|
+|             | Alternativ                                                                     | Avvägning                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ✅ **Valt** | **SvelteKit + socket.io, kärnan omskriven, levererad som dubbelklicksprogram** | Bygger vidare på befintlig kod. Ett program per operativsystem, och värdens vy öppnas i webbläsaren. Nackdel: osignerat, så första starten ger en varning. |
-| | Skrivbordsapp (Electron/Tauri) | Eget fönster och appikon, men tyngre byggverktyg och samma signeringsproblem. Kan läggas som skal runt det valda alternativet senare. |
-| | Docker eller `npm install` | Utesluts: kräver teknisk kunskap. |
-| | Webbtjänst på nätet | Utesluts av ägaren: spelet ska inte leva på nätet. |
+|             | Skrivbordsapp (Electron/Tauri)                                                 | Eget fönster och appikon, men tyngre byggverktyg och samma signeringsproblem. Kan läggas som skal runt det valda alternativet senare.                      |
+|             | Docker eller `npm install`                                                     | Utesluts: kräver teknisk kunskap.                                                                                                                          |
+|             | Webbtjänst på nätet                                                            | Utesluts av ägaren: spelet ska inte leva på nätet.                                                                                                         |
 
 Ägaren valde dubbelklicksprogrammet med SvelteKit.
 
@@ -67,7 +67,7 @@ Målet är ett spel som **alltid** håller ihop under en fest, som är **enkelt 
 
 ### 1. Servern äger spelet
 
-Hela spelets tillstånd och alla regler finns på servern som en **ren tillståndsmaskin**, `(state, action, now) → state`, utan I/O. Den kan enhetstestas med händelseförloppen under *Bakgrund*. Ett tunt socket-lager översätter händelser till actions, kör maskinen och sänder resultatet.
+Hela spelets tillstånd och alla regler finns på servern som en **ren tillståndsmaskin**, `(state, action, now) → state`, utan I/O. Den kan enhetstestas med händelseförloppen under _Bakgrund_. Ett tunt socket-lager översätter händelser till actions, kör maskinen och sänder resultatet.
 
 Faser per spel:
 
@@ -89,7 +89,7 @@ Om värden har valt en omgång går spelet direkt från board(1) till final, ell
 
 - `reading`: frågan visas och buzzrarna är låsta medan värden läser högt. En spelare som buzzar för tidigt blir spärrad i 500 ms (servern registrerar spärren).
 - `open`: buzzrarna är öppna för spelare som inte finns i frågans `lockedOut`-mängd. Servern sätter en `deadline` som tidsstämpel.
-- `answering`: den första giltiga buzzen vinner. Servern sätter en svarsdeadline, men den är **bara en visuell signal**. När den passerats visar TV:n och spelarens mobil "Tiden ute", och värden bedömer fortfarande med Rätt eller Fel. Bara värden kan avsluta fasen, och servern behöver ingen automatisk övergång här. *(Claudes beslut: på en fest är det värden som avgör, och automatiska avdrag på grund av tid upplevs som orättvisa.)*
+- `answering`: den första giltiga buzzen vinner. Servern sätter en svarsdeadline, men den är **bara en visuell signal**. När den passerats visar TV:n och spelarens mobil "Tiden ute", och värden bedömer fortfarande med Rätt eller Fel. Bara värden kan avsluta fasen, och servern behöver ingen automatisk övergång här. _(Claudes beslut: på en fest är det värden som avgör, och automatiska avdrag på grund av tid upplevs som orättvisa.)_
 - **Fel:** poäng dras av, spelaren läggs i `lockedOut` och fasen går tillbaka till `open` med en ny deadline. Om alla är utelåsta går fasen till `revealed`.
 - **Rätt:** poäng läggs till och fasen går till `revealed`.
 - **Tiden ute** i `open` leder till `revealed`. Ingen förlorar poäng.
@@ -103,6 +103,7 @@ Om värden har valt en omgång går spelet direkt från board(1) till final, ell
   - Spelaren anger sin insats på mobilen. Insatsen är minst 5 och högst det största av spelarens egen poäng och brädets högsta valör i omgången. Värden kan ange insatsen åt spelaren om hen säger den högt.
   - I fasen `wagerAnswering` visas frågan. Bara den spelaren svarar och ingen får buzza. Värden bedömer, och insatsen läggs till eller dras av. Fasen har ingen tidsgräns.
 - **Final:** finalen består av en kategori och en fråga.
+
   1. `finalCategory`: TV:n visar bara kategorin.
   2. `finalWagering`: alla spelare med mer än 0 poäng satsar i hemlighet på mobilen, mellan 0 och sin poäng. TV:n visar vilka som har satsat, men inte beloppen. Värden går vidare när alla har satsat eller trycker på "Vidare ändå", och då räknas den som inte har satsat som 0.
   3. `finalAnswering`: frågan visas och tänkmusiken spelas. Spelarna skriver sitt svar på mobilen med en deadline på 30 sekunder. Servern låser svaren när tiden går ut, och den som inte har svarat har ett tomt svar.
@@ -110,6 +111,7 @@ Om värden har valt en omgång går spelet direkt från board(1) till final, ell
   5. `finished`: slutskärmen visas.
 
   Insatser och finalsvar skickas bara till värdens vy tills de visas på TV:n.
+
 - Alla timers ägs av servern. När en deadline passeras skapar servern själv en action. Klienterna räknar bara ned visuellt utifrån `deadline − serverNow` och kompenserar för klockskillnad med en uppmätt offset.
 
 ### 2. En vy per roll och ett enda event
@@ -139,9 +141,9 @@ Om värden har valt en omgång går spelet direkt från board(1) till final, ell
 
 Servern lyssnar på alla nätverksgränssnitt och upptäcker själv rätt lokal IP-adress. Om datorn har flera adresser får värden välja.
 
-**Sena ankomster:** en spelare kan gå med även efter att spelet har startat, så länge det finns färre än 6 spelare. Hen börjar på 0 poäng och kan buzza från nästa fråga. *(Claudes beslut: det passar festsammanhanget.)*
+**Sena ankomster:** en spelare kan gå med även efter att spelet har startat, så länge det finns färre än 6 spelare. Hen börjar på 0 poäng och kan buzza från nästa fråga. _(Claudes beslut: det passar festsammanhanget.)_
 
-**Behörighet för administrativa sidor:** värdens vy, banken, editorn och inställningarna (där API-nyckeln ligger) är bara tillgängliga från `localhost` **eller** från en enhet som har en giltig värdtoken. Ingen annan på wifi-nätet når dem, eftersom banken innehåller alla svar. En iPad eller mobil blir värd genom att skanna en "Styr från en annan enhet"-QR i värdens vy på datorn. QR-koden innehåller en engångslänk som ger enheten värdtoken. Värdtoken kan återkallas från datorn. *(Claudes beslut.)*
+**Behörighet för administrativa sidor:** värdens vy, banken, editorn och inställningarna (där API-nyckeln ligger) är bara tillgängliga från `localhost` **eller** från en enhet som har en giltig värdtoken. Ingen annan på wifi-nätet når dem, eftersom banken innehåller alla svar. En iPad eller mobil blir värd genom att skanna en "Styr från en annan enhet"-QR i värdens vy på datorn. QR-koden innehåller en engångslänk som ger enheten värdtoken. Värdtoken kan återkallas från datorn. _(Claudes beslut.)_
 
 ### 5. Värdens vy
 
@@ -166,7 +168,7 @@ Servern lyssnar på alla nätverksgränssnitt och upptäcker själv rätt lokal 
 - **AI-förslag:** knappen ✨ i kategorieditorn tar ett kategorinamn, och eventuellt en ton eller svårighet, och ger fem förslag med stigande svårighet. Man kan generera om en enskild fråga. Ingenting sparas förrän en människa har godkänt det. Funktionen syns bara om användaren har klistrat in en API-nyckel för Claude i inställningarna, och nyckeln sparas lokalt. Använd en aktuell Claude-modell.
 - **Lagring:** en enda fil, `bank.json`, i användarens Dokument-mapp under `Festquiz/`. Den skrivs atomiskt (via en temporär fil som döps om) och med en roterande backup. **Exportera** och **Importera** finns i inställningarna. Vid import slås kategorierna ihop med banken via id, och kategorier som redan finns dupliceras inte.
 - Ett pågående spel sparas också på disk vid varje övergång. Om programmet startas om kan värden då fortsätta spelet.
-- **Efter omstart av programmet:** servern försöker använda samma fasta port igen, se avsnitt 10. Om adressen och porten är oförändrade återansluter mobilerna och TV:n automatiskt med sina sparade hemligheter. Om de har ändrats skannar man koden på nytt. En spelare som anger samma namn som en *frånkopplad* spelare får tillbaka sin plats och sin poäng, medan ett namn som tillhör en ansluten spelare avvisas. *(Claudes beslut: risken för kapning är försumbar bland vänner, och alternativet är att folk tappar sina poäng.)*
+- **Efter omstart av programmet:** servern försöker använda samma fasta port igen, se avsnitt 10. Om adressen och porten är oförändrade återansluter mobilerna och TV:n automatiskt med sina sparade hemligheter. Om de har ändrats skannar man koden på nytt. En spelare som anger samma namn som en _frånkopplad_ spelare får tillbaka sin plats och sin poäng, medan ett namn som tillhör en ansluten spelare avvisas. _(Claudes beslut: risken för kapning är försumbar bland vänner, och alternativet är att folk tappar sina poäng.)_
 
 ### 7. Spelarens mobil
 
@@ -224,21 +226,21 @@ Allt ska kännas tillverkat och avsiktligt, inte som en mall. Det ska vara klass
 
 ### 11. Ljud
 
-Allt ljud spelas på TV-vyn, eftersom TV:n har högtalarna. Ljuden är **egna** men har tydlig frågesportskänsla, alltså stora, glada och lite retro TV-studio. De är inte kopior av och inte efterliknande av TV-programmets ljud eller musik. *(Ägaren: "behöver inte låta som på TV, men ändå vara Jeopardy-iga".)*
+Allt ljud spelas på TV-vyn, eftersom TV:n har högtalarna. Ljuden är **egna** men har tydlig frågesportskänsla, alltså stora, glada och lite retro TV-studio. De är inte kopior av och inte efterliknande av TV-programmets ljud eller musik. _(Ägaren: "behöver inte låta som på TV, men ändå vara Jeopardy-iga".)_
 
-| Händelse | Karaktär |
-|---|---|
-| Brädet fylls (start och omgång 2) | Snabb kaskad av korta toner, en per ruta som tänds |
-| Ruta vald | Kort "svisch" med en ton upp |
-| Buzzrarna öppnas | Diskret klick eller pling, så att spelarna vet att det är dags |
-| Någon buzzar | Kort och tydlig "ding", olika tonhöjd per spelare |
-| Rätt | Glad ackord-fanfar, kort |
-| Fel | Kort nedåtgående "bwomp" |
-| Tiden håller på att ta slut | Mjukt tickande under de sista 3 sekunderna, och en lågmäld signal när tiden är ute |
-| Insatsruta | Dramatisk stigande "sting" |
-| Omgångsövergång | Kort jingel |
-| Final, tänkmusik | Egen loop på cirka 30 sekunder, lekfull och tickande, som slutar exakt vid deadline |
-| Vinnare | Längre fanfar |
+| Händelse                          | Karaktär                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| Brädet fylls (start och omgång 2) | Snabb kaskad av korta toner, en per ruta som tänds                                  |
+| Ruta vald                         | Kort "svisch" med en ton upp                                                        |
+| Buzzrarna öppnas                  | Diskret klick eller pling, så att spelarna vet att det är dags                      |
+| Någon buzzar                      | Kort och tydlig "ding", olika tonhöjd per spelare                                   |
+| Rätt                              | Glad ackord-fanfar, kort                                                            |
+| Fel                               | Kort nedåtgående "bwomp"                                                            |
+| Tiden håller på att ta slut       | Mjukt tickande under de sista 3 sekunderna, och en lågmäld signal när tiden är ute  |
+| Insatsruta                        | Dramatisk stigande "sting"                                                          |
+| Omgångsövergång                   | Kort jingel                                                                         |
+| Final, tänkmusik                  | Egen loop på cirka 30 sekunder, lekfull och tickande, som slutar exakt vid deadline |
+| Vinnare                           | Längre fanfar                                                                       |
 
 - Ljudeffekterna skapas med Web Audio direkt i koden (syntes), vilket innebär inga ljudfiler och inga licensfrågor. Tänkmusiken kan vara syntetiserad eller en egen inspelad fil som ingår i projektet.
 - Ljuden styrs av serverns faser och versioner, så att en återansluten TV-vy inte spelar upp gamla ljud igen.

@@ -1,7 +1,6 @@
 # Svelteopardy
 
-> [!CAUTION]
-> _This repository is currently under active development. It is **not advised** to use it in it's current form_
+> [!CAUTION] > _This repository is currently under active development. It is **not advised** to use it in it's current form_
 
 ## Developing
 
