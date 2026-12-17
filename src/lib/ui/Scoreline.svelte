@@ -165,9 +165,19 @@
 		text-align: center;
 	}
 
+	/* R26: names wrap onto up to two lines instead of truncating */
 	.tv .name {
 		max-inline-size: 100%;
-		font-size: 1em;
+		min-block-size: 2.2em;
+		display: grid;
+		align-items: center;
+		overflow: visible;
+		text-overflow: clip;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-wrap: balance;
+		font-size: 0.92em;
+		line-height: 1.1;
 	}
 
 	.tv .score {

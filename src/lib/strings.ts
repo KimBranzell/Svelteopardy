@@ -204,3 +204,45 @@ export const player = {
 	offlineBuzz: 'Ingen anslutning. Vänta tills den är tillbaka.',
 	otherGame: (code: string) => `Du är med i ett annat spel. Det här är spel ${code}.`
 } as const;
+
+/** TV view (read from the sofa). */
+export const tv = {
+	title: (code?: string) => (code ? `Festquiz TV ${code}` : 'Festquiz TV'),
+	brand: 'Festquiz',
+	form: {
+		title: 'Visa spelet på TV',
+		label: 'Spelkod',
+		hint: 'Skriv de 4 bokstäverna som visas hos spelledaren.',
+		submit: 'Visa spelet',
+		notFound: (code: string) =>
+			`Hittade inget spel med koden ${code}. Kontrollera koden och försök igen.`
+	},
+	connecting: 'Ansluter till spelet…',
+	lobby: {
+		code: 'Spelkod',
+		join: 'Gå med från mobilen',
+		joinSub: 'Scanna koden eller skriv adressen',
+		players: 'Spelare',
+		waiting: 'Väntar på spelare…',
+		offline: 'frånkopplad'
+	},
+	scene: {
+		board: 'Spelbräde'
+	},
+	status: {
+		reading: 'Frågan läses upp',
+		open: 'Buzza nu!',
+		answering: (name: string) => `${name} svarar`,
+		correct: 'Rätt!',
+		nobody: 'Ingen fick poäng',
+		gain: (value: number) => `+${value}`
+	},
+	answer: 'Svar',
+	finished: {
+		title: 'Slutställning',
+		winner: (names: string) => `Vinnare: ${names}`,
+		rank: (n: number) => `Plats ${n}`,
+		and: ' och '
+	},
+	offline: 'Tappade kontakten. Försöker igen…'
+} as const;
