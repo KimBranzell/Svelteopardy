@@ -286,7 +286,11 @@ test('host:create from board uses board categories and saved timers', async () =
 		answerMs: 20000
 	});
 	const game = s.registry.get(res.code)!;
-	expect(game.source).toEqual({ boardId: board.id, categoryIds: board.round1 });
+	expect(game.source).toEqual({
+		boardId: board.id,
+		categoryIds: board.round1,
+		finalId: board.finalId // the seeded board has a final
+	});
 });
 
 test('host:create without boardId keeps the built-in board and has no source', async () => {

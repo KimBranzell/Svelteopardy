@@ -81,7 +81,10 @@ function validGames(raw: unknown): LiveGame[] {
 			isObj(s) &&
 			typeof s.boardId === 'string' &&
 			Array.isArray(s.categoryIds) &&
-			s.categoryIds.every((id) => typeof id === 'string');
+			s.categoryIds.every((id) => typeof id === 'string') &&
+			(s.round2Ids === undefined ||
+				(Array.isArray(s.round2Ids) && s.round2Ids.every((id) => typeof id === 'string'))) &&
+			(s.finalId === undefined || typeof s.finalId === 'string');
 		if (!ok) delete g.source;
 	}
 	return games;

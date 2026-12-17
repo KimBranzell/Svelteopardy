@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ROUND1_VALUES } from '../game/constants.ts';
+import { ROUND1_VALUES, ROUND2_VALUES } from '../game/constants.ts';
 import {
 	boardIssues,
 	deleteCategory,
@@ -17,6 +17,7 @@ import {
 	searchFinals,
 	readyClues,
 	seedBank,
+	startOptions,
 	toGameBoard,
 	usage
 } from './ops.ts';
@@ -199,7 +200,7 @@ describe('edit operations', () => {
 	});
 
 	test('markPlayed sets lastPlayedAt only for given ids', () => {
-		const b = markPlayed(bankOf(), ['a', 'c'], 500);
+		const b = markPlayed(bankOf(), { categories: ['a', 'c'] }, 500);
 		expect(b.categories.map((c) => c.lastPlayedAt)).toEqual([500, null, 500]);
 	});
 });
@@ -301,11 +302,65 @@ describe('boards', () => {
 	test('toGameBoard snapshots round 1 with ROUND1_VALUES', () => {
 		const b = bankOf({ categories: [cat('a', { name: ' A ' }), cat('b'), cat('c')] });
 		const g = toGameBoard(b, board());
-		expect(g.values).toEqual(ROUND1_VALUES);
-		expect(g.categories.map((c) => c.name)).toEqual(['A', 'Kat b', 'Kat c']);
-		g.categories[0]!.clues[0]!.question = 'changed';
+		expect(g.rounds).toHaveLength(1);
+		expect(g.final).toBeNull();
+		expect(g.rounds[0]!.values).toEqual(ROUND1_VALUES);
+		expect(g.rounds[0]!.categories.map((c) => c.name)).toEqual(['A', 'Kat b', 'Kat c']);
+		g.rounds[0]!.categories[0]!.clues[0]!.question = 'changed';
 		expect(b.categories[0]!.clues[0]!.question).toBe('Fråga?');
 		expect(() => toGameBoard(b, board({ round1: ['a', null, 'c'] }))).toThrow();
+	});
+
+	describe('rounds and final', () => {
+		const six = () =>
+			bankOf({
+				categories: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => cat(id)),
+				finals: [fin('f1', { category: ' Slut ', question: ' Q ', answer: ' A ' })]
+			});
+		const full = (o: Partial<SavedBoard> = {}) =>
+			board({ round2: ['d', 'e', 'f'], finalId: 'f1', ...o });
+
+		test('startOptions: round 2 and final each need to be complete', () => {
+			const b = six();
+			expect(startOptions(b, board())).toEqual({ rounds2: false, final: false });
+			expect(startOptions(b, full())).toEqual({ rounds2: true, final: true });
+			expect(startOptions(b, full({ round2: ['d', 'e', null] }))).toMatchObject({ rounds2: false });
+			expect(startOptions(b, full({ round2: ['d', 'e', 'ghost'] }))).toMatchObject({
+				rounds2: false
+			});
+			expect(startOptions(b, full({ round2: ['d', 'e', 'd'] }))).toMatchObject({ rounds2: false });
+			// a category shared with round 1 is not allowed in round 2
+			expect(startOptions(b, full({ round2: ['a', 'e', 'f'] }))).toMatchObject({ rounds2: false });
+			expect(startOptions(b, full({ finalId: 'ghost' }))).toMatchObject({ final: false });
+			const bad = { ...b, finals: [fin('f1', { question: '' })] };
+			expect(startOptions(bad, full())).toMatchObject({ final: false });
+			const half = {
+				...b,
+				categories: b.categories.map((c) => (c.id === 'e' ? cat('e', { name: '' }) : c))
+			};
+			expect(startOptions(half, full())).toEqual({ rounds2: false, final: true });
+		});
+
+		test('toGameBoard includes round 2 and the final only when available', () => {
+			const b = six();
+			const g = toGameBoard(b, full());
+			expect(g.rounds).toHaveLength(2);
+			expect(g.rounds[1]!.values).toEqual(ROUND2_VALUES);
+			expect(g.rounds[1]!.categories.map((c) => c.name)).toEqual(['Kat d', 'Kat e', 'Kat f']);
+			expect(g.final).toEqual({ category: 'Slut', question: 'Q', answer: 'A' });
+			const g2 = toGameBoard(b, full({ round2: ['d', 'e', null] }));
+			expect(g2.rounds).toHaveLength(1);
+			expect(g2.final).not.toBeNull();
+			expect(toGameBoard(b, full({ finalId: 'ghost' })).final).toBeNull();
+		});
+
+		test('markPlayed also stamps finals', () => {
+			const b = markPlayed(six(), { categories: ['a'], finals: ['f1'] }, 900);
+			expect(b.categories.find((c) => c.id === 'a')!.lastPlayedAt).toBe(900);
+			expect(b.categories.find((c) => c.id === 'b')!.lastPlayedAt).toBeNull();
+			expect(b.finals[0]!.lastPlayedAt).toBe(900);
+			expect(markPlayed(six(), {}, 1)).toEqual(six());
+		});
 	});
 });
 

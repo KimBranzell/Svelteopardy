@@ -371,7 +371,6 @@
 							{/each}
 						</ul>
 					{/if}
-					<p class="note">{t.board.note}</p>
 					{#if startable && local}
 						<Button size="lg" aria-disabled={starting ? 'true' : undefined} onclick={start}
 							>{starting ? t.board.starting : t.board.start}</Button

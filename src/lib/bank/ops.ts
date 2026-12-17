@@ -1,6 +1,6 @@
-import { ROUND1_VALUES } from '../game/constants.ts';
+import { ROUND1_VALUES, ROUND2_VALUES } from '../game/constants.ts';
 import { sampleBoard } from '../game/sampleBoard.ts';
-import type { Board } from '../game/types.ts';
+import type { Board, GameBoard } from '../game/types.ts';
 import { bank as bankText } from '../strings.ts';
 import {
 	ANSWER_MAX,
@@ -256,11 +256,20 @@ export function deleteFinal(bank: Bank, id: string): Bank {
 	};
 }
 
-export function markPlayed(bank: Bank, categoryIds: string[], now: number): Bank {
-	const ids = new Set(categoryIds);
+/** Stamps "senast spelad" on the given categories and finals. */
+export function markPlayed(
+	bank: Bank,
+	ids: { categories?: string[]; finals?: string[] },
+	now: number
+): Bank {
+	const categories = new Set(ids.categories);
+	const finals = new Set(ids.finals);
 	return {
 		...bank,
-		categories: bank.categories.map((c) => (ids.has(c.id) ? { ...c, lastPlayedAt: now } : c))
+		categories: bank.categories.map((c) =>
+			categories.has(c.id) ? { ...c, lastPlayedAt: now } : c
+		),
+		finals: bank.finals.map((f) => (finals.has(f.id) ? { ...f, lastPlayedAt: now } : f))
 	};
 }
 
@@ -316,17 +325,45 @@ export function fillRest(bank: Bank, board: SavedBoard): SavedBoard {
 	return { ...board, round1, round2: board.round2 && fill(board.round2) };
 }
 
-export function toGameBoard(bank: Bank, board: SavedBoard): Board {
-	if (!isStartable(bank, board)) throw new Error('Board is not startable');
+/** What a game from this board can include besides round 1. */
+export function startOptions(bank: Bank, board: SavedBoard): { rounds2: boolean; final: boolean } {
+	const issues = boardIssues(bank, board);
+	const round2 = board.round2;
+	const rounds2 =
+		round2 !== null &&
+		round2.length === board.round1.length &&
+		!issues.some((i) => 'round' in i && i.round === 2) &&
+		round2.every((id, i) => id !== null && !board.round1.includes(id) && round2.indexOf(id) === i);
+	const final =
+		board.finalId !== null &&
+		!issues.some((i) => i.kind === 'finalMissing' || i.kind === 'finalIncomplete');
+	return { rounds2, final };
+}
+
+function snapshotRound(bank: Bank, ids: (string | null)[], values: number[]): Board {
 	return {
-		values: [...ROUND1_VALUES],
-		categories: board.round1.map((id) => {
+		values: [...values],
+		categories: ids.map((id) => {
 			const c = bank.categories.find((x) => x.id === id)!;
 			return {
 				name: trimmed(c.name),
 				clues: c.clues.map((k) => ({ question: trimmed(k.question), answer: trimmed(k.answer) }))
 			};
 		})
+	};
+}
+
+export function toGameBoard(bank: Bank, board: SavedBoard): GameBoard {
+	if (!isStartable(bank, board)) throw new Error('Board is not startable');
+	const options = startOptions(bank, board);
+	const rounds = [snapshotRound(bank, board.round1, ROUND1_VALUES)];
+	if (options.rounds2) rounds.push(snapshotRound(bank, board.round2!, ROUND2_VALUES));
+	const f = options.final ? bank.finals.find((x) => x.id === board.finalId) : undefined;
+	return {
+		rounds,
+		final: f
+			? { category: trimmed(f.category), question: trimmed(f.question), answer: trimmed(f.answer) }
+			: null
 	};
 }
 

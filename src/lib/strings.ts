@@ -441,7 +441,6 @@ export const bank = {
 		ready: 'Klart att spela',
 		readyLater: 'Omgång 1 är klar. Det här återstår i omgång 2 och finalen:',
 		fixTitle: 'Det här behöver fixas',
-		note: 'Omgång 2 och finalen sparas till en kommande version. Spel spelar just nu omgång 1.',
 		start: 'Starta spel med det här brädet',
 		starting: 'Startar…',
 		startOnHost: 'Spelet startas från datorn som kör Festquiz.',

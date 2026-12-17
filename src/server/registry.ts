@@ -21,6 +21,10 @@ export interface Secrets {
 export interface GameSource {
 	boardId: string;
 	categoryIds: string[];
+	/** Round 2 ids by column, when the game has a round 2. */
+	round2Ids?: string[];
+	/** The bank final, when the game has one. */
+	finalId?: string;
 }
 export interface LiveGame {
 	state: GameState;

@@ -2,10 +2,11 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { normalizeCode } from '../lib/game/code.ts';
 import { DEFAULT_SETTINGS } from '../lib/game/constants.ts';
-import type { Action, ErrorCode, PlayerId, Settings } from '../lib/game/types.ts';
+import type { Action, ErrorCode, PlayerId, PlayOptions, Settings } from '../lib/game/types.ts';
 import { hostView, playerView, tvView, type AnyView } from '../lib/game/view.ts';
 import {
 	markPlayed,
+	startOptions,
 	duplicateCategory,
 	deleteCategory,
 	deleteFinal,
@@ -44,6 +45,7 @@ type Handler = (socket: Socket, payload: unknown) => Reply;
 
 const PAIR_TTL_MS = 10 * 60_000;
 const MAX_STR = 200;
+const MAX_FINAL_TEXT = 500; // the machine cuts it to FINAL_ANSWER_MAX; this only bounds the payload
 
 const fail = (error: ErrorCode): Reply => ({ ok: false, error });
 const room = (code: string) => `game:${code}`;
@@ -59,17 +61,43 @@ function safeEqual(a: string, b: string): boolean {
 	return timingSafeEqual(ha, hb);
 }
 
-/** Validates and copies a host action; anything outside the R7 whitelist is rejected. */
+function parseOptions(raw: unknown): PlayOptions | null {
+	if (!isObj(raw)) return null;
+	if ((raw.rounds !== 1 && raw.rounds !== 2) || typeof raw.final !== 'boolean') return null;
+	return { rounds: raw.rounds, final: raw.final };
+}
+
+/**
+ * Validates and copies a host action; anything outside the R7 whitelist is rejected.
+ * `rand` is never taken from the client: the caller fills it for start and nextRound.
+ * A host `wager` carries no player: the caller fills the phase's player (ruling R4).
+ */
 function parseHostAction(payload: unknown): Action | null {
 	if (!isObj(payload)) return null;
 	switch (payload.type) {
-		case 'start':
 		case 'openBuzzers':
 		case 'reveal':
 		case 'backToBoard':
 		case 'undo':
 		case 'end':
+		case 'endRound':
+		case 'finalNext':
 			return { type: payload.type };
+		case 'nextRound':
+			return { type: 'nextRound' };
+		case 'start': {
+			if (payload.options === undefined) return { type: 'start' };
+			const options = parseOptions(payload.options);
+			return options ? { type: 'start', options } : null;
+		}
+		case 'setControl': {
+			const playerId = str(payload.playerId);
+			return playerId === null ? null : { type: 'setControl', playerId };
+		}
+		case 'wager':
+			return typeof payload.amount === 'number'
+				? { type: 'wager', playerId: '', amount: payload.amount }
+				: null;
 		case 'select': {
 			const cell = payload.cell;
 			if (!isObj(cell) || !Number.isInteger(cell.category) || !Number.isInteger(cell.row))
@@ -97,6 +125,7 @@ function parseHostAction(payload: unknown): Action | null {
 
 export function attachSockets(io: Server, opts: SocketOptions) {
 	let closing = false;
+	const random = opts.random ?? Math.random;
 	const registry = new Registry({
 		onChange: (code) => broadcast(code),
 		save: opts.save,
@@ -265,16 +294,31 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			? list.map((x) => (x.id === item.id ? item : x))
 			: [...list, item];
 
-	/** "Senast spelad": a clue of the category was shown. Never allowed to break the game action. */
-	function markCategoryPlayed(game: LiveGame, column: number) {
-		const id = game.source?.categoryIds[column];
-		if (!id) return;
+	/** "Senast spelad": a clue of the category, or the final, was shown. Never breaks the game action. */
+	function mark(ids: { categories?: string[]; finals?: string[] }) {
 		try {
-			opts.bank.update((b) => markPlayed(b, [id], Date.now()));
+			opts.bank.update((b) => markPlayed(b, ids, Date.now()));
 			pushBank();
 		} catch (err) {
-			console.error('[sockets] could not mark category played', err);
+			console.error('[sockets] could not mark played', err);
 		}
+	}
+	function markCategoryPlayed(game: LiveGame, column: number) {
+		const source = game.source;
+		const ids = game.state.round === 0 ? source?.categoryIds : source?.round2Ids;
+		const id = ids?.[column];
+		if (id) mark({ categories: [id] });
+	}
+
+	/** A player's own action: the id comes from the socket binding, never from the payload. */
+	function playerAction(socket: Socket, build: (playerId: PlayerId) => Action | ErrorCode): Reply {
+		const { code, role, playerId } = socket.data as SocketData;
+		if (role !== 'player' || !code || !playerId) return fail('notAllowed');
+		if (!registry.get(code)) return fail('unknownGame');
+		const action = build(playerId);
+		if (typeof action === 'string') return fail(action);
+		const result = registry.dispatch(code, action);
+		return result.error ? fail(result.error) : { ok: true };
 	}
 
 	const handlers: Record<string, Handler> = {
@@ -394,11 +438,17 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 					typeof wanted === 'string' ? bank.boards.find((b) => b.id === wanted) : undefined;
 				if (!board) return fail('unknownBoard');
 				if (!isStartable(bank, board)) return fail('boardNotReady');
+				const gameBoard = toGameBoard(bank, board);
+				const avail = startOptions(bank, board);
 				game = registry.create(
-					{ rounds: [toGameBoard(bank, board)], final: null },
+					gameBoard,
 					{
 						boardId: board.id,
-						categoryIds: board.round1.filter((id): id is string => id !== null)
+						categoryIds: board.round1.filter((id): id is string => id !== null),
+						...(gameBoard.rounds.length === 2
+							? { round2Ids: board.round2!.filter((id): id is string => id !== null) }
+							: {}),
+						...(gameBoard.final && avail.final && board.finalId ? { finalId: board.finalId } : {})
 					},
 					settings
 				);
@@ -471,11 +521,22 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		'host:action': (socket, payload) => {
 			const h = requireHost(socket);
 			if ('ok' in h) return h;
-			const action = parseHostAction(payload);
+			let action = parseHostAction(payload);
 			if (!action) return fail('notAllowed');
+			if (action.type === 'start' || action.type === 'nextRound')
+				action = { ...action, rand: random() }; // never the client's
+			if (action.type === 'wager') {
+				const phase = h.game.state.phase;
+				if (phase.kind !== 'wager') return fail('wrongPhase');
+				action = { ...action, playerId: phase.playerId };
+			}
 			const result = registry.dispatch(h.code, action);
 			if (result.error) return fail(result.error);
 			if (action.type === 'select') markCategoryPlayed(h.game, action.cell.category);
+			if (action.type === 'finalNext' && h.game.state.phase.kind === 'finalAnswering') {
+				const finalId = h.game.source?.finalId;
+				if (finalId) mark({ finals: [finalId] });
+			}
 			return { ok: true };
 		},
 		'host:remove': (socket, payload) => {
@@ -514,6 +575,27 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			const result = registry.dispatch(code, { type: 'buzz', playerId });
 			return result.error ? fail(result.error) : { ok: true };
 		},
+		'player:wager': (socket, payload) =>
+			playerAction(socket, (playerId) => {
+				const amount = isObj(payload) ? payload.amount : undefined;
+				return typeof amount === 'number'
+					? { type: 'wager', playerId, amount }
+					: ('invalidWager' as const);
+			}),
+		'player:finalWager': (socket, payload) =>
+			playerAction(socket, (playerId) => {
+				const amount = isObj(payload) ? payload.amount : undefined;
+				return typeof amount === 'number'
+					? { type: 'finalWager', playerId, amount }
+					: ('invalidWager' as const);
+			}),
+		'player:finalAnswer': (socket, payload) =>
+			playerAction(socket, (playerId) => {
+				const text = isObj(payload) ? payload.text : undefined;
+				return typeof text === 'string' && text.length <= MAX_FINAL_TEXT
+					? { type: 'finalAnswer', playerId, text }
+					: ('notAllowed' as const);
+			}),
 		'tv:watch': (socket, payload) => {
 			const found = lookup(payload);
 			if ('ok' in found) return found;
