@@ -149,7 +149,7 @@ export function sanitizeBank(raw: unknown): { bank: Bank; dropped: number } | nu
 
 // --- playability ----------------------------------------------------------
 
-function badRows(c: BankCategory): number[] {
+export function badRows(c: BankCategory): number[] {
 	const rows: number[] = [];
 	for (let i = 0; i < CLUES_PER_CATEGORY; i++) {
 		const clue = c.clues[i];
