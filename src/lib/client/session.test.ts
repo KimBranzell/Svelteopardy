@@ -159,6 +159,8 @@ test('removed event forgets creds', () => {
 
 test('call resolves with ack, rejects with code and sets/clears lastError', async () => {
 	const s = createSession(sock, memStorage());
+	sock.connect();
+	await flush();
 	sock.respond = () => ({ ok: false, error: 'nameTaken' });
 	await expect(s.call('player:join', {})).rejects.toBe('nameTaken');
 	expect(s.lastError).toBe('nameTaken');
@@ -171,6 +173,8 @@ test('call rejects with timeout after 8000 ms without ack', async () => {
 	vi.useFakeTimers();
 	sock.silent = true;
 	const s = createSession(sock, memStorage());
+	sock.connect();
+	await vi.advanceTimersByTimeAsync(0);
 	const p = s.call('host:action', {});
 	const assertion = expect(p).rejects.toBe('timeout');
 	await vi.advanceTimersByTimeAsync(8000);
@@ -276,4 +280,79 @@ test('listeners are registered once per socket, however often roles switch (find
 	sock.connect();
 	for (const ev of ['connect', 'disconnect', 'view', 'removed'])
 		expect(sock.handlers[ev]?.length).toBe(1);
+});
+
+// Final review #1 (R33): socket.io would flush its own buffer before our resume.
+test('a call made while offline waits for resume, then is sent once', async () => {
+	const st = memStorage({ [KEY]: JSON.stringify(creds) });
+	let resumeAck: ((r: unknown) => void) | null = null;
+	const real = sock.emit.bind(sock);
+	sock.emit = (ev: string, ...a: any[]) => {
+		if (ev === 'resume') {
+			sock.sent.push({ ev, args: a });
+			resumeAck = a.at(-1);
+			return;
+		}
+		real(ev, ...a);
+	};
+	const s = createSession(sock, st);
+	s.useRole('host');
+	sock.connect();
+	resumeAck!({ ok: true });
+	await flush();
+	sock.disconnect();
+	const p = s.call('host:action', { type: 'judge', correct: true });
+	expect(sock.sent.filter((x) => x.ev === 'host:action')).toHaveLength(0);
+	sock.connect();
+	// Connected, but the resume has not been answered yet: still held back.
+	expect(sock.sent.map((x) => x.ev)).toEqual(['resume', 'resume']);
+	resumeAck!({ ok: true });
+	await expect(p).resolves.toEqual({ ok: true });
+	expect(sock.sent.map((x) => x.ev)).toEqual(['resume', 'resume', 'host:action']);
+});
+
+test('a queued call whose timeout fired is never sent', async () => {
+	vi.useFakeTimers();
+	const s = createSession(sock, memStorage());
+	const p = s.call('player:join', { code: 'ABCD', name: 'Anna' });
+	const assertion = expect(p).rejects.toBe('timeout');
+	await vi.advanceTimersByTimeAsync(8000);
+	await assertion;
+	sock.connect();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(sock.sent.filter((x) => x.ev === 'player:join')).toHaveLength(0);
+});
+
+test('without creds a call made before connect is sent right after connect (claim page)', async () => {
+	const s = createSession(sock, memStorage());
+	s.useRole('host');
+	const p = s.call('host:claim', { token: 't' });
+	expect(sock.sent).toHaveLength(0);
+	sock.connect();
+	await expect(p).resolves.toEqual({ ok: true });
+	expect(sock.sent.map((x) => x.ev)).toEqual(['host:claim']);
+});
+
+// Final review minor 4: a restarted server may be on an older version.
+test('the first view after a resume is accepted even with a lower version', async () => {
+	const st = memStorage({ [KEY]: JSON.stringify(creds) });
+	let serverVersion = 9;
+	sock.respond = (ev) => {
+		if (ev === 'resume') sock.fire('view', view(serverVersion));
+		return { ok: true };
+	};
+	const s = createSession(sock, st);
+	s.useRole('host');
+	sock.connect();
+	await flush();
+	expect(s.view?.version).toBe(9);
+	sock.disconnect();
+	serverVersion = 3;
+	sock.connect();
+	await flush();
+	expect(s.view?.version).toBe(3);
+	sock.fire('view', view(2));
+	expect(s.view?.version).toBe(3);
+	sock.fire('view', view(4));
+	expect(s.view?.version).toBe(4);
 });

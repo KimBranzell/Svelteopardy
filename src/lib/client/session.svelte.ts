@@ -43,7 +43,24 @@ export function createSession(
 		}
 	}
 
-	function call<T = object>(event: string, payload?: unknown): Promise<{ ok: true } & T> {
+	// Calls made while offline (or before resume has settled) wait here, never in
+	// socket.io's own send buffer: that one is flushed before our resume and would reach
+	// the server on an unauthenticated socket. A queued call whose timeout fired is dropped.
+	interface Queued {
+		send: () => void;
+		expired: () => boolean;
+	}
+	let queue: Queued[] = [];
+	let ready = socket.connected;
+
+	function flush() {
+		ready = true;
+		const due = queue;
+		queue = [];
+		for (const q of due) if (!q.expired()) q.send();
+	}
+
+	function request<T>(event: string, payload: unknown, direct: boolean): Promise<{ ok: true } & T> {
 		return new Promise((resolve, reject) => {
 			let done = false;
 			const timer = setTimeout(() => {
@@ -65,9 +82,17 @@ export function createSession(
 					reject(err);
 				}
 			};
-			if (payload === undefined) socket.emit(event, ack);
-			else socket.emit(event, payload, ack);
+			const send = () => {
+				if (payload === undefined) socket.emit(event, ack);
+				else socket.emit(event, payload, ack);
+			};
+			if (direct || (socket.connected && ready)) send();
+			else queue.push({ send, expired: () => done });
 		});
+	}
+
+	function call<T = object>(event: string, payload?: unknown): Promise<{ ok: true } & T> {
+		return request<T>(event, payload, false);
 	}
 
 	function remember(c: Creds) {
@@ -82,24 +107,35 @@ export function createSession(
 	}
 
 	let resumeToken = 0;
-	function resume() {
-		if (!role) return;
+	// After a resume the server's state wins, even if its version went backwards
+	// (e.g. a restart from an older snapshot): the bind view arrives before the ack.
+	let acceptNext: string | null = null;
+	/** Resumes with stored creds; resolves once the server has answered (or there was nothing to do). */
+	function resume(): Promise<void> {
+		if (!role) return Promise.resolve();
 		const active = role;
 		const c = load(active);
 		creds = c;
-		if (!c) return;
+		if (!c) return Promise.resolve();
 		const token = ++resumeToken;
 		const current = () => token === resumeToken && role === active;
 		const sameStored = () => {
 			const s = load(active);
 			return !!s && s.code === c.code && s.secret === c.secret;
 		};
-		call<{ playerId?: string }>('resume', { code: c.code, role: c.role, secret: c.secret }).then(
+		acceptNext = c.code;
+		return request<{ playerId?: string }>(
+			'resume',
+			{ code: c.code, role: c.role, secret: c.secret },
+			true
+		).then(
 			(res) => {
+				if (current()) acceptNext = null;
 				if (!current() || !sameStored()) return;
 				if (res.playerId && res.playerId !== c.playerId) remember({ ...c, playerId: res.playerId });
 			},
 			(err: ErrorCode) => {
+				if (current()) acceptNext = null;
 				if (!current() || !sameStored()) return;
 				if (err === 'unknownGame' || err === 'invalidSecret') {
 					storage.removeItem(keyFor(active));
@@ -123,14 +159,18 @@ export function createSession(
 
 	socket.on('connect', () => {
 		status = 'online';
-		resume();
+		ready = false;
+		resume().finally(flush);
 	});
 	socket.on('disconnect', () => {
 		status = 'offline';
+		ready = false;
 	});
 	socket.on('view', (v: AnyView) => {
 		if (role && v.role !== role) return;
-		if (view && view.code === v.code && v.version <= view.version) return;
+		const fresh = acceptNext === v.code;
+		if (fresh) acceptNext = null;
+		else if (view && view.code === v.code && v.version <= view.version) return;
 		view = v;
 		offset = v.serverNow - Date.now();
 	});
