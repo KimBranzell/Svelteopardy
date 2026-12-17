@@ -706,6 +706,12 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			setImmediate(opts.onQuit);
 			return { ok: true };
 		},
+		// The start page's "Stäng Festquiz": the host machine only, no game needed.
+		'app:quit': (socket) => {
+			if (!opts.isLocal(socket)) return fail('notAllowed');
+			setImmediate(opts.onQuit);
+			return { ok: true };
+		},
 		'player:join': (socket, payload) => {
 			const found = lookup(payload);
 			if ('ok' in found) return found;

@@ -105,6 +105,9 @@ export const host = {
 		boardsLoading: 'Hämtar bräden…',
 		boardsError: 'Kunde inte hämta brädena. Försöker igen…',
 		createFailed: 'Det gick inte att skapa ett bräde. Försök igen.',
+		quit: 'Stäng Festquiz',
+		quitConfirm: 'Stänga Festquiz? Pågående spel sparas och du fortsätter nästa gång du startar.',
+		quitDone: 'Festquiz är stängt. Du kan stänga fliken.',
 		gameMeta: (players: number, phase: string) =>
 			`${players === 1 ? '1 spelare' : `${players} spelare`} · ${
 				phase === 'lobby' ? 'väntar på start' : phase === 'finished' ? 'avslutat' : 'pågår'

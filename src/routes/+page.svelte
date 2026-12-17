@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { ErrorCode } from '$lib/game/types.ts';
 	import { getSession, type Session } from '$lib/client/session.svelte.ts';
@@ -40,6 +40,22 @@
 	);
 
 	let confirm = $state<Confirm>();
+	let confirmQuit = $state<Confirm>();
+	let closed = $state(false);
+	let doneEl = $state<HTMLElement>();
+
+	async function quit() {
+		if (!s || creating) return;
+		error = null;
+		try {
+			await s.call('app:quit');
+			closed = true;
+			await tick();
+			doneEl?.focus();
+		} catch (e) {
+			error = errorText(e as ErrorCode);
+		}
+	}
 
 	// Loopback only: live games this browser has no credentials for (another browser,
 	// cleared storage). The server refuses host:list from anywhere else.
@@ -124,6 +140,9 @@
 <main class:local={mounted && local}>
 	{#if !mounted}
 		<h1>Festquiz</h1>
+	{:else if local && closed}
+		<h1>{host.start.title}</h1>
+		<p class="lede" tabindex="-1" bind:this={doneEl}>{host.start.quitDone}</p>
 	{:else if local}
 		<h1>{host.start.title}</h1>
 		<p class="lede">{host.start.lede}</p>
@@ -209,7 +228,21 @@
 				</ul>
 			</section>
 		{/if}
+		<div class="quit">
+			<Button
+				variant="secondary"
+				aria-disabled={creating ? 'true' : undefined}
+				onclick={() => !creating && confirmQuit?.show()}>{host.start.quit}</Button
+			>
+		</div>
 		<p class="error" aria-live="polite">{error ?? ''}</p>
+		<Confirm
+			bind:this={confirmQuit}
+			title={host.start.quit}
+			text={host.start.quitConfirm}
+			confirmLabel={host.menu.confirmYes}
+			onconfirm={quit}
+		/>
 		<Confirm
 			bind:this={confirm}
 			title={host.start.newGame}
@@ -412,6 +445,15 @@
 	.linklike:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 3px;
+	}
+
+	.quit {
+		margin-block-start: var(--space-4);
+	}
+
+	/* Focus lands on the closing message only to announce it; it is not a control. */
+	.lede[tabindex='-1']:focus {
+		outline: none;
 	}
 
 	.error {

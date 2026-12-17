@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+	chmodSync,
+	copyFileSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const win = process.platform === 'win32';
@@ -65,10 +74,83 @@ if (hasBuildSea) {
 	);
 }
 if (process.platform === 'darwin') execFileSync('codesign', ['--sign', '-', out]);
-if (process.platform === 'darwin') {
-	// Finder double-click: .command files open in Terminal; exec so closing the window kills the server.
-	const launcher = join('dist', 'Festquiz.command');
-	writeFileSync(launcher, '#!/bin/bash\ncd "$(dirname "$0")"\nclear\nexec ./festquiz\n');
-	chmodSync(launcher, 0o755);
-}
 console.log(`Built ${out} (${(statSync(out).size / 1e6).toFixed(1)} MB)`);
+if (process.platform === 'darwin') buildMacApp();
+
+/**
+ * dist/Festquiz.app: a launcher, the SEA binary, an icon and an Info.plist. No Dock icon or
+ * window (LSUIElement). The launcher starts the server in the background and exits at once:
+ * a server that stayed the app's own process would count as "running" to LaunchServices,
+ * and a second double-click would then fail (-600) instead of opening the browser.
+ */
+function buildMacApp() {
+	const BUNDLE_ID = 'io.github.kimbranzell.festquiz';
+	const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+	const app = join('dist', 'Festquiz.app');
+	const contents = join(app, 'Contents');
+	rmSync(app, { recursive: true, force: true });
+	rmSync(join('dist', 'Festquiz.command'), { force: true }); // launcher from before the .app
+	mkdirSync(join(contents, 'MacOS'), { recursive: true });
+	mkdirSync(join(contents, 'Resources'));
+	const server = join(contents, 'MacOS', 'festquiz-server');
+	copyFileSync(out, server);
+	chmodSync(server, 0o755);
+	const launcher = join(contents, 'MacOS', 'festquiz');
+	writeFileSync(launcher, '#!/bin/sh\nnohup "$(dirname "$0")/festquiz-server" >/dev/null 2>&1 &\n');
+	chmodSync(launcher, 0o755);
+
+	const iconset = join('dist', 'Festquiz.iconset');
+	rmSync(iconset, { recursive: true, force: true });
+	mkdirSync(iconset);
+	const png = (px, name) => {
+		const args = ['-z', `${px}`, `${px}`, 'assets/icon-1024.png', '--out', join(iconset, name)];
+		execFileSync('sips', args, { stdio: 'ignore' });
+	};
+	for (const px of [16, 32, 128, 256, 512]) {
+		png(px, `icon_${px}x${px}.png`);
+		png(px * 2, `icon_${px}x${px}@2x.png`);
+	}
+	execFileSync('iconutil', [
+		'-c',
+		'icns',
+		iconset,
+		'-o',
+		join(contents, 'Resources', 'Festquiz.icns')
+	]);
+	rmSync(iconset, { recursive: true, force: true });
+
+	const keys = {
+		CFBundleName: 'Festquiz',
+		CFBundleDisplayName: 'Festquiz',
+		CFBundleIdentifier: BUNDLE_ID,
+		CFBundleExecutable: 'festquiz',
+		CFBundleIconFile: 'Festquiz',
+		CFBundlePackageType: 'APPL',
+		CFBundleShortVersionString: version,
+		CFBundleVersion: version,
+		LSUIElement: true,
+		LSMinimumSystemVersion: '13.5',
+		NSDocumentsFolderUsageDescription:
+			'Festquiz sparar frågebanken och pågående spel i mappen Dokument.'
+	};
+	const xml = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	const entries = Object.entries(keys)
+		.map(
+			([k, v]) => `\t<key>${k}</key>\n\t${v === true ? '<true/>' : `<string>${xml(v)}</string>`}`
+		)
+		.join('\n');
+	writeFileSync(
+		join(contents, 'Info.plist'),
+		`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+${entries}
+</dict>
+</plist>
+`
+	);
+	// Last: signing seals Info.plist and the resources.
+	execFileSync('codesign', ['--force', '--sign', '-', app]);
+	console.log(`Built ${app}`);
+}

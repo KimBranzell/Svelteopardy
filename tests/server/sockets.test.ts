@@ -340,6 +340,19 @@ test('host:quit refused when host socket is not local', async () => {
 	expect(quits).toBe(0);
 });
 
+test('app:quit calls onQuit for a local socket and is notAllowed for a remote one', async () => {
+	let local = false;
+	let quits = 0;
+	const s = await start({ isLocal: () => local, onQuit: () => quits++ });
+	const c = await client(s);
+	expect(await c.emit('app:quit')).toEqual({ ok: false, error: 'notAllowed' });
+	expect(quits).toBe(0);
+	local = true;
+	expect(await c.emit('app:quit')).toEqual({ ok: true });
+	await new Promise((r) => setImmediate(r));
+	expect(quits).toBe(1);
+});
+
 test('GET /api/info lists LAN urls with port', async () => {
 	const s = await start();
 	const res = await fetch(`http://127.0.0.1:${s.port}/api/info`);

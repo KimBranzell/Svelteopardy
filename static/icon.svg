@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+	<title>Festquiz</title>
+	<defs>
+		<linearGradient id="velvet" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#6b1530" />
+			<stop offset="1" stop-color="#3e0b1d" />
+		</linearGradient>
+		<radialGradient id="sheen" cx="0.5" cy="0.1" r="0.75">
+			<stop offset="0" stop-color="#ff5c7a" stop-opacity="0.18" />
+			<stop offset="1" stop-color="#ff5c7a" stop-opacity="0" />
+		</radialGradient>
+		<radialGradient id="tungsten" cx="0.5" cy="0.42" r="0.7">
+			<stop offset="0" stop-color="#fffaf2" />
+			<stop offset="0.55" stop-color="#ffe9cf" />
+			<stop offset="1" stop-color="#ffc9a8" />
+		</radialGradient>
+		<filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+			<feGaussianBlur stdDeviation="38" />
+		</filter>
+	</defs>
+	<rect x="8" y="8" width="1008" height="1008" rx="224" fill="url(#velvet)" />
+	<rect x="8" y="8" width="1008" height="1008" rx="224" fill="url(#sheen)" />
+	<rect
+		x="16"
+		y="16"
+		width="992"
+		height="992"
+		rx="216"
+		fill="none"
+		stroke="#a8325a"
+		stroke-width="16"
+	/>
+	<g fill="#170910">
+		<rect x="155" y="155" width="210" height="210" rx="34" />
+		<rect x="407" y="155" width="210" height="210" rx="34" />
+		<rect x="659" y="155" width="210" height="210" rx="34" />
+		<rect x="155" y="407" width="210" height="210" rx="34" />
+		<rect x="659" y="407" width="210" height="210" rx="34" />
+		<rect x="155" y="659" width="210" height="210" rx="34" />
+		<rect x="407" y="659" width="210" height="210" rx="34" />
+		<rect x="659" y="659" width="210" height="210" rx="34" />
+	</g>
+	<rect x="391" y="391" width="242" height="242" rx="50" fill="#ff5c7a" filter="url(#glow)" />
+	<rect x="407" y="407" width="210" height="210" rx="34" fill="url(#tungsten)" />
+</svg>

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { io } from 'socket.io-client';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { launch } from '../../src/server/main.ts';
+import { DEFAULT_PORT, launch, portFromEnv } from '../../src/server/main.ts';
 import { createHarness } from './helpers.ts';
 
 const t = createHarness();
@@ -240,4 +240,14 @@ test('closing the server releases the lock', async () => {
 	expect(existsSync(join(dir2, 'festquiz.lock'))).toBe(true);
 	await server!.close();
 	expect(existsSync(join(dir2, 'festquiz.lock'))).toBe(false);
+});
+
+test('FESTQUIZ_PORT accepts 1–65535 and falls back to 4747 otherwise', () => {
+	expect(DEFAULT_PORT).toBe(4747);
+	expect(portFromEnv('5050')).toBe(5050);
+	expect(portFromEnv('1')).toBe(1);
+	expect(portFromEnv('65535')).toBe(65535);
+	for (const bad of [undefined, '', '0', '65536', '-1', '80.5', '1e3', ' 80', 'abc']) {
+		expect(portFromEnv(bad)).toBe(4747);
+	}
 });

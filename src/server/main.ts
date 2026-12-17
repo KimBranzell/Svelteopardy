@@ -31,13 +31,21 @@ import { createStaticHandler, diskAssets, seaAssets, type AssetReader } from './
 declare const __FESTQUIZ_VERSION__: string | undefined;
 const VERSION = typeof __FESTQUIZ_VERSION__ === 'string' ? __FESTQUIZ_VERSION__ : 'dev';
 
+export const DEFAULT_PORT = 4747;
+
+/** FESTQUIZ_PORT: an integer 1–65535; anything else means the default port. */
+export function portFromEnv(raw: string | undefined): number {
+	const n = raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+	return n >= 1 && n <= 65535 ? n : DEFAULT_PORT;
+}
+
 export interface ServerOptions {
 	port: number;
 	assets: AssetReader;
 	dataDir: string;
 	/** True for sockets coming from the host machine itself. Default: loopback address. */
 	isLocal?: (socket: Socket) => boolean;
-	/** Called after `host:quit` has been acknowledged. Default: exit the process shortly after. */
+	/** Called after `host:quit` or `app:quit` is acknowledged. Default: exit shortly after. */
 	onQuit?: () => void;
 	/** Overrides game settings for newly created games (tests use short timers). */
 	gameSettings?: Partial<Settings>;
@@ -303,7 +311,12 @@ async function main() {
 	};
 	let server: LaunchedServer | null;
 	try {
-		server = await launch({ port: 4747, assets, dataDir: defaultDataDir, open });
+		server = await launch({
+			port: portFromEnv(process.env.FESTQUIZ_PORT),
+			assets,
+			dataDir: defaultDataDir,
+			open
+		});
 	} catch (err) {
 		showFatal(fatalText(err, defaultDataDir()));
 		process.exit(1);

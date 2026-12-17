@@ -10,6 +10,8 @@
 		"build": "vite build",
 		"build:server": "node scripts/build-server.mjs",
 		"build:sea": "pnpm build && pnpm build:server && node scripts/build-sea.mjs",
+		"package": "node scripts/package.mjs",
+		"smoke": "node scripts/smoke.mjs",
 		"preview": "vite preview",
 		"start": "node src/server/main.ts",
 		"test": "vitest run",
