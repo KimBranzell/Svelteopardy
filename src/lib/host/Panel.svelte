@@ -22,6 +22,7 @@
 
 	const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
 	const phase = $derived(view.phase);
+	const off = $derived(busy ? 'true' : undefined);
 	const answeringName = $derived(nameOf(view.answeringPlayerId));
 	const lockedNames = $derived(view.lockedOut.map(nameOf).filter(Boolean));
 	const fmt = new Intl.NumberFormat('sv-SE');
@@ -55,15 +56,18 @@
 			: null
 	);
 	let root = $state<HTMLElement>();
-	// Focus lands on the primary action of each new panel (and of the next final step).
+	let heading = $state<HTMLElement>();
+	// Focus never falls to <body> when a step changes: it lands on the primary action of the new
+	// step, or on the panel heading when the step has none (phase text is announced separately).
 	const focusKey = $derived(
-		phase === 'wager' || phase === 'wagerAnswering' || phase === 'intermission' || inFinal
-			? `${phase}|${view.final?.reveal?.playerId ?? ''}|${view.final?.reveal?.correct ?? ''}`
-			: ''
+		`${phase}|${view.final?.reveal?.playerId ?? ''}|${view.final?.reveal?.correct ?? ''}`
 	);
 	$effect(() => {
-		if (!focusKey) return;
-		tick().then(() => root?.querySelector<HTMLElement>('[data-primary]')?.focus());
+		void focusKey;
+		tick().then(() => {
+			if (document.querySelector('dialog[open]')) return; // a dialog keeps its own focus
+			(root?.querySelector<HTMLElement>('[data-primary]') ?? heading)?.focus();
+		});
 	});
 	// The deadline mirrors server state; totalMs is only the ring's scale.
 	const total = $derived(phase === 'answering' ? view.settings.answerMs : view.settings.buzzMs);
@@ -71,7 +75,7 @@
 
 <section class="panel" aria-label={host.panel.label} bind:this={root}>
 	{#if roundLabel}<p class="label">{roundLabel}</p>{/if}
-	<p class="phase" role="status">{headline}</p>
+	<p class="phase" role="status" tabindex="-1" bind:this={heading}>{headline}</p>
 
 	{#if view.clue && phase !== 'board' && phase !== 'finished' && phase !== 'intermission'}
 		<p class="meta">
@@ -127,7 +131,8 @@
 		{#if phase === 'reading'}
 			<Button
 				size="lg"
-				disabled={busy}
+				data-primary
+				aria-disabled={off}
 				aria-keyshortcuts="Space"
 				onclick={() => onact({ type: 'openBuzzers' })}
 			>
@@ -139,7 +144,7 @@
 				<Button
 					size="lg"
 					class="right"
-					data-primary={phase === 'wagerAnswering' ? '' : undefined}
+					data-primary
 					aria-keyshortcuts="R"
 					aria-disabled={busy ? 'true' : undefined}
 					onclick={() => onact(judge(view, true))}
@@ -161,7 +166,7 @@
 			<Button
 				variant="secondary"
 				aria-keyshortcuts="Escape"
-				disabled={busy}
+				aria-disabled={off}
 				onclick={() => onact({ type: 'reveal' })}
 			>
 				{host.panel.reveal} <kbd aria-hidden="true">{host.panel.keys.reveal}</kbd>
@@ -170,8 +175,9 @@
 		{#if phase === 'revealed'}
 			<Button
 				size="lg"
+				data-primary
 				aria-keyshortcuts="Escape"
-				disabled={busy}
+				aria-disabled={off}
 				onclick={() => onact({ type: 'backToBoard' })}
 			>
 				{host.panel.back} <kbd aria-hidden="true">{host.panel.keys.back}</kbd>
@@ -181,8 +187,8 @@
 			<Button
 				variant="ghost"
 				aria-keyshortcuts="Z"
-				disabled={busy || !view.canUndo}
-				onclick={() => onact({ type: 'undo' })}
+				aria-disabled={busy || !view.canUndo ? 'true' : undefined}
+				onclick={() => view.canUndo && onact({ type: 'undo' })}
 			>
 				{inFinal ? host.panel.undoFinal : host.panel.undo}
 				<kbd aria-hidden="true">{host.panel.keys.undo}</kbd>
@@ -203,6 +209,10 @@
 		border-radius: var(--radius-l);
 		background: linear-gradient(180deg, var(--color-curtain-raised), var(--color-curtain));
 		box-shadow: var(--shadow-lift);
+	}
+
+	.phase:focus-visible {
+		outline: none;
 	}
 
 	.phase {

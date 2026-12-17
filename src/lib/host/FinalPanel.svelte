@@ -18,8 +18,12 @@
 	const fmt = new Intl.NumberFormat('sv-SE');
 	const f = $derived(view.final);
 	const nameOf = (id: string) => view.players.find((p) => p.id === id)?.name ?? '';
-	// Eligibility is fixed when wagering opens (score above 0), and scores don't move until the reveal.
-	const eligible = $derived(view.players.filter((p) => p.score > 0));
+	// The server fixes the finalists when wagering opens; before that, scores above 0 are only a hint.
+	const eligible = $derived(
+		view.phase === 'finalCategory'
+			? view.players.filter((p) => p.score > 0)
+			: view.players.filter((p) => view.finalPlayers.includes(p.id))
+	);
 	const missing = $derived(eligible.filter((p) => !(p.id in view.finalWagers)));
 	const reveal = $derived(f?.reveal ?? null);
 	const step = $derived(reveal ? view.finalOrder.indexOf(reveal.playerId) : -1);
@@ -56,13 +60,13 @@
 						{#if amount === undefined}
 							<span class="wait">{host.final.notWagered}</span>
 						{:else}
-							<strong>{fmt.format(amount)}</strong>
-							<span class="sr-only">{host.final.wagered}</span>
+							<strong aria-hidden="true">{fmt.format(amount)}</strong>
+							<span class="sr-only">{host.final.wageredAmount(amount)}</span>
 						{/if}
 					</li>
 				{/each}
 			</ul>
-			<p class="hint" role="status">
+			<p class="hint">
 				{missing.length === 0 ? host.final.everyone : host.final.missing(missing.length)}
 			</p>
 			<Button

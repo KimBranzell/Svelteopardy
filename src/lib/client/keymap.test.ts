@@ -34,6 +34,7 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 		finalWagers: {},
 		finalAnswers: {},
 		finalOrder: [],
+		finalPlayers: [],
 		options: { rounds: 1, final: false },
 		available: { rounds2: false, final: false },
 		...over

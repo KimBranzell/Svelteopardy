@@ -84,6 +84,8 @@ export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	finalWagers: Record<PlayerId, number>;
 	finalAnswers: Record<PlayerId, string>;
 	finalOrder: PlayerId[];
+	/** Fixed when final wagering opens (score above 0); empty before. */
+	finalPlayers: PlayerId[];
 	options: PlayOptions;
 	available: { rounds2: boolean; final: boolean };
 }
@@ -276,6 +278,7 @@ export function hostView(s: GameState, now: number): HostView {
 		finalWagers: { ...s.finalWagers },
 		finalAnswers: { ...s.finalAnswers },
 		finalOrder: [...s.finalOrder],
+		finalPlayers: [...s.finalPlayers],
 		options: { ...s.options },
 		available: availableOptions(s)
 	};

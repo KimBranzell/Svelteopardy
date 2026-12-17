@@ -96,6 +96,7 @@ describe('view leak guard', () => {
 				expect(text).not.toContain('finalWagers');
 				expect(text).not.toContain('finalAnswers');
 				expect(text).not.toContain('finalOrder');
+				expect(text).not.toContain('finalPlayers');
 				// clue answers only on the TV, and only in `revealed`
 				for (const a of clueAnswers) {
 					const allowed = v.role === 'tv' && kind(s) === 'revealed' && a === wagerClue.answer;
@@ -170,6 +171,7 @@ describe('view leak guard', () => {
 		expect(h.finalAnswers).toEqual({ a: ANSWER_A, b: ANSWER_B });
 		expect(h.finalWagers).toEqual({ a: 137, b: 211 });
 		expect(h.wagerCells).toEqual([WAGER_CELL]); // host only
+		expect(h.finalPlayers).toEqual(['a', 'b']);
 	});
 
 	test('tv sees a reveal answer at its step and the wager only after judging', () => {
