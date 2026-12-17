@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
-	import type { Action, ErrorCode, SoundId } from '../game/types.ts';
+	import { onDestroy, tick } from 'svelte';
+	import type { ErrorCode, SoundId } from '../game/types.ts';
 	import type { HostView } from '../game/view.ts';
 	import { SOUND_IDS, SOUND_VARIANTS, VOLUME_MAX } from '../game/constants.ts';
 	import { createEngine, type AudioContextLike, type Engine } from '../sound/engine.ts';
@@ -8,6 +8,7 @@
 	import { uid } from '../ui/uid.ts';
 	import Button from '../ui/Button.svelte';
 	import Dialog from './Dialog.svelte';
+	import { createSoundQueue, type SoundPatch } from './soundQueue.ts';
 
 	interface Props {
 		view: HostView;
@@ -46,19 +47,37 @@
 	}
 	onDestroy(closeEngine);
 
-	async function send(action: Extract<Action, { type: 'setSound' }>) {
-		if (working) return;
-		working = true;
+	let root = $state<HTMLElement>();
+
+	/** Put every control back on the server's value (after a failed or superseded change). */
+	function resync() {
+		if (!root) return;
+		const r = root.querySelector<HTMLInputElement>('input[type=range]');
+		if (r) r.value = String(view.sound.volume);
+		for (const el of root.querySelectorAll<HTMLInputElement>('input[type=radio]'))
+			el.checked = variantOf(el.dataset.g as SoundId | 'music') === Number(el.dataset.i);
+	}
+
+	async function deliver(action: SoundPatch) {
 		error = null;
 		notice = null;
 		try {
 			await call('host:action', action);
 		} catch (e) {
 			error = errorText(e as ErrorCode);
-		} finally {
-			working = false;
 		}
 	}
+
+	const queue = createSoundQueue(deliver, () => {
+		void tick().then(resync);
+	});
+	const send = (action: SoundPatch) => queue.push(action);
+
+	// A view from elsewhere (another host device, a reload) also updates the controls.
+	$effect(() => {
+		void view.sound;
+		if (!queue.busy) void tick().then(resync);
+	});
 
 	function choose(key: SoundId | 'music', variant: number) {
 		if (variantOf(key) === variant) return;
@@ -101,75 +120,81 @@
 </script>
 
 <Dialog bind:this={dialog} title={s.title} onclose={closeEngine}>
-	<div class="row">
-		<span id="{id}-tg">{s.toggle}</span>
-		<button
-			type="button"
-			class="toggle"
-			aria-pressed={view.sound.on}
-			aria-labelledby="{id}-tg"
-			aria-disabled={working}
-			onclick={() => send({ type: 'setSound', on: !view.sound.on })}
-		>
-			{view.sound.on ? s.onText : s.offText}
-		</button>
-	</div>
+	<div class="inner" bind:this={root}>
+		<div class="row">
+			<span id="{id}-tg">{s.toggle}</span>
+			<button
+				type="button"
+				class="toggle"
+				aria-pressed={view.sound.on}
+				aria-labelledby="{id}-tg"
+				onclick={() => send({ type: 'setSound', on: !view.sound.on })}
+			>
+				{view.sound.on ? s.onText : s.offText}
+			</button>
+		</div>
 
-	<div class="row">
-		<label for="{id}-vol">{s.volume}</label>
-		<input
-			id="{id}-vol"
-			type="range"
-			min="0"
-			max={VOLUME_MAX}
-			step="1"
-			value={view.sound.volume}
-			aria-disabled={working}
-			onchange={(e) => send({ type: 'setSound', volume: Number(e.currentTarget.value) })}
-		/>
-		<output for="{id}-vol">{view.sound.volume}</output>
-	</div>
+		<div class="row">
+			<label for="{id}-vol">{s.volume}</label>
+			<input
+				id="{id}-vol"
+				type="range"
+				min="0"
+				max={VOLUME_MAX}
+				step="1"
+				value={view.sound.volume}
+				onchange={(e) => send({ type: 'setSound', volume: Number(e.currentTarget.value) })}
+			/>
+			<output for="{id}-vol">{view.sound.volume}</output>
+		</div>
 
-	<h3>{s.choice}</h3>
-	<div class="groups">
-		{#each groups as g (g.key)}
-			<fieldset>
-				<legend>{g.label}</legend>
-				{#each Array.from({ length: SOUND_VARIANTS }, (_, i) => i) as i (i)}
-					{@const name = s.variants[g.key][i]}
-					<div class="opt">
-						<label>
-							<input
-								type="radio"
-								name="{id}-{g.key}"
-								checked={variantOf(g.key) === i}
-								aria-disabled={working}
-								onchange={() => choose(g.key, i)}
-							/>
-							{name}
-						</label>
-						<button
-							type="button"
-							class="play"
-							aria-label={s.preview(g.label, name)}
-							onclick={() => preview(g.key, i)}>▶</button
-						>
-					</div>
-				{/each}
-			</fieldset>
-		{/each}
-	</div>
+		<h3>{s.choice}</h3>
+		<div class="groups">
+			{#each groups as g (g.key)}
+				<fieldset>
+					<legend>{g.label}</legend>
+					{#each Array.from({ length: SOUND_VARIANTS }, (_, i) => i) as i (i)}
+						{@const name = s.variants[g.key][i]}
+						<div class="opt">
+							<label>
+								<input
+									type="radio"
+									name="{id}-{g.key}"
+									checked={variantOf(g.key) === i}
+									data-g={g.key}
+									data-i={i}
+									onchange={() => choose(g.key, i)}
+								/>
+								{name}
+							</label>
+							<button
+								type="button"
+								class="play"
+								aria-label={s.preview(g.label, name)}
+								onclick={() => preview(g.key, i)}>▶</button
+							>
+						</div>
+					{/each}
+				</fieldset>
+			{/each}
+		</div>
 
-	<div class="actions">
-		{#if local}
-			<Button variant="secondary" aria-disabled={working} onclick={save}>{s.save}</Button>
-		{/if}
-		<Button variant="ghost" onclick={() => dialog?.close()}>{s.close}</Button>
+		<div class="actions">
+			{#if local}
+				<Button variant="secondary" aria-disabled={working} onclick={save}>{s.save}</Button>
+			{/if}
+			<Button variant="ghost" onclick={() => dialog?.close()}>{s.close}</Button>
+		</div>
+		<p class="msg" class:ok={!error && notice} role="status">{error ?? notice ?? ''}</p>
 	</div>
-	<p class="msg" class:ok={!error && notice} role="status">{error ?? notice ?? ''}</p>
 </Dialog>
 
 <style>
+	.inner {
+		display: grid;
+		gap: var(--space-4);
+	}
+
 	.row {
 		display: flex;
 		align-items: center;
@@ -197,8 +222,16 @@
 		grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
 		gap: var(--space-3);
 		overflow-y: auto;
-		max-block-size: 40dvh;
+		max-block-size: max(14rem, 52dvh);
 		padding: var(--space-1);
+		/* scroll shadows: show there is more above/below */
+		background:
+			linear-gradient(var(--color-curtain) 30%, transparent) top / 100% 1.5rem local no-repeat,
+			linear-gradient(transparent, var(--color-curtain) 70%) bottom / 100% 1.5rem local no-repeat,
+			radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.5), transparent) top / 100% 0.6rem
+				scroll no-repeat,
+			radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.5), transparent) bottom / 100% 0.6rem
+				scroll no-repeat;
 	}
 
 	fieldset {
@@ -249,10 +282,6 @@
 	:is(.toggle, .play, input):focus-visible {
 		outline: 3px solid var(--color-ice);
 		outline-offset: 2px;
-	}
-
-	[aria-disabled='true'] {
-		opacity: 0.6;
 	}
 
 	.actions {
