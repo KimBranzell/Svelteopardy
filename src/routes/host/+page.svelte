@@ -178,6 +178,9 @@
 			{/if}
 			<div class="grow"></div>
 			<ConnectionBadge status={session.status} />
+			{#if !view.sound.on}
+				<p class="soundoff">{host.sound.chip}</p>
+			{/if}
 			<Button variant="secondary" onclick={() => menu?.show()}>{host.menu.open}</Button>
 		</header>
 
@@ -268,6 +271,15 @@
 		font-size: var(--text-xl);
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+
+	.soundoff {
+		margin: 0;
+		padding: 0.15em 0.7em;
+		border: 2px solid var(--color-bad);
+		border-radius: var(--radius-pill);
+		font-weight: 700;
+		white-space: nowrap;
 	}
 
 	.mini {

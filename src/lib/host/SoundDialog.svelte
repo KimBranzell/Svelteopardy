@@ -105,8 +105,16 @@
 		if (!queue.busy) void tick().then(resync);
 	});
 
+	/** The value the user last asked for (queued or in flight), else the server's. */
+	function wanted(key: SoundId | 'music'): number {
+		const l = queue.latest;
+		if (key === 'music') return l?.music ?? view.sound.music;
+		return l?.variants?.[key] ?? view.sound.variants[key];
+	}
+	const wantedOn = () => queue.latest?.on ?? view.sound.on;
+
 	function choose(key: SoundId | 'music', variant: number) {
-		if (variantOf(key) === variant) return;
+		if (wanted(key) === variant) return;
 		send(
 			key === 'music'
 				? { type: 'setSound', music: variant }
@@ -153,10 +161,10 @@
 				type="button"
 				class="toggle"
 				aria-pressed={view.sound.on}
-				aria-labelledby="{id}-tg"
-				onclick={() => send({ type: 'setSound', on: !view.sound.on })}
+				aria-labelledby="{id}-tg {id}-st"
+				onclick={() => send({ type: 'setSound', on: !wantedOn() })}
 			>
-				{view.sound.on ? s.onText : s.offText}
+				<span id="{id}-st">{view.sound.on ? s.onText : s.offText}</span>
 			</button>
 		</div>
 

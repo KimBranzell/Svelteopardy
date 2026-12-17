@@ -17,6 +17,7 @@ export function mergePatch(a: SoundPatch | null, b: SoundPatch): SoundPatch {
 export function createSoundQueue(send: (patch: SoundPatch) => Promise<void>, onIdle: () => void) {
 	let pending: SoundPatch | null = null;
 	let inflight = false;
+	let sending: SoundPatch | null = null;
 
 	async function run() {
 		inflight = true;
@@ -24,6 +25,7 @@ export function createSoundQueue(send: (patch: SoundPatch) => Promise<void>, onI
 			while (pending) {
 				const p = pending;
 				pending = null;
+				sending = p;
 				try {
 					await send(p);
 				} catch {
@@ -32,6 +34,7 @@ export function createSoundQueue(send: (patch: SoundPatch) => Promise<void>, onI
 			}
 		} finally {
 			inflight = false;
+			sending = null;
 			onIdle();
 		}
 	}
@@ -40,6 +43,11 @@ export function createSoundQueue(send: (patch: SoundPatch) => Promise<void>, onI
 		push(patch: SoundPatch) {
 			pending = mergePatch(pending, patch);
 			if (!inflight) void run();
+		},
+		/** What the user last asked for while a change is queued or in flight; null when idle. */
+		get latest(): SoundPatch | null {
+			if (!sending) return pending;
+			return pending ? mergePatch(sending, pending) : sending;
 		},
 		get busy() {
 			return inflight;

@@ -36,6 +36,24 @@ describe('soundQueue', () => {
 		expect(q.busy).toBe(false);
 	});
 
+	test('latest reflects queued and in-flight changes, null when idle', async () => {
+		let release!: () => void;
+		const q = createSoundQueue(
+			() => new Promise<void>((r) => (release = r)),
+			() => {}
+		);
+		expect(q.latest).toBeNull();
+		q.push({ type: 'setSound', variants: { wrong: 1 }, on: false });
+		expect(q.latest).toEqual({ type: 'setSound', variants: { wrong: 1 }, on: false });
+		q.push({ type: 'setSound', variants: { wrong: 0 }, on: true });
+		expect(q.latest).toEqual({ type: 'setSound', variants: { wrong: 0 }, on: true });
+		release();
+		await new Promise((r) => setTimeout(r, 0));
+		release();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(q.latest).toBeNull();
+	});
+
 	test('a rejecting send still sends later changes and reaches idle', async () => {
 		const sent: SoundPatch[] = [];
 		let idle = 0;
