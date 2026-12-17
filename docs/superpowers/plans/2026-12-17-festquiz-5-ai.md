@@ -228,7 +228,7 @@ Schemas (all objects `additionalProperties: false`, every property required): ca
 - [ ] **Step 1: Write failing test** `call honours a per-call timeout`: with fake timers, a call with `{ timeoutMs: 90000 }` is still pending at 8 001 ms and rejects `'timeout'` at 90 001 ms.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement**, run → PASS.
 - [ ] **Step 4: Add the section** "AI-förslag" between Tider and Säkerhetskopia. Loads `ai:status` together with the timers. Copy:
-  - title `AI-förslag`; lede `Med en egen API-nyckel från Anthropic kan Claude föreslå frågor i kategori- och finaleditorn. Varje förslag kostar några ören på ditt konto. Kategorinamnet och frågorna skickas till Anthropic när du ber om förslag.`
+  - title `AI-förslag`; lede `Med en egen API-nyckel från Anthropic kan Claude föreslå frågor i kategori- och finaleditorn. Varje förslag dras från ditt konto där, oftast under en krona. Kategorinamnet och frågorna skickas till Anthropic när du ber om förslag.`
   - link `Skapa en nyckel hos Anthropic` → `https://platform.claude.com/settings/keys` (`target="_blank" rel="noopener noreferrer"`, with sr-only `(öppnas i en ny flik)`).
   - without key: label `API-nyckel`, `<input type="password" autocomplete="off" spellcheck="false">`, button `Spara nyckel` (busy: `Kontrollerar…`, `aria-disabled` + guard); success status `Nyckeln fungerar och är sparad.`
   - with key: text `Nyckel sparad ({hint}).` and secondary button `Ta bort nyckel` (busy `Tar bort…`).
