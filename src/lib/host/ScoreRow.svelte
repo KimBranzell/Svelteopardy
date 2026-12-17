@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { HostView } from '../game/view.ts';
+	import { isRoundPhase } from '../game/machine.ts';
 	import { host, ui, errorText } from '../strings.ts';
 	import Button from '../ui/Button.svelte';
 	import type { ErrorCode } from '../game/types.ts';
@@ -22,8 +23,8 @@
 	let amount = $state('');
 	let error = $state<string | null>(null);
 	const target = $derived(view.players.find((p) => p.id === targetId) ?? null);
-	// The server accepts setControl in any phase except lobby and finished.
-	const canControl = $derived(view.phase !== 'lobby' && view.phase !== 'finished');
+	// The server accepts setControl only in round phases.
+	const canControl = $derived(isRoundPhase(view.phase));
 	let confirm = $state<Confirm>();
 	let removing = $state<{ id: string; name: string } | null>(null);
 

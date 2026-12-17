@@ -644,6 +644,9 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'end':
 			if (state.phase.kind === 'finished') return { state };
+			// R8/R15: from wagering on, undo only restores scores, so ending there is final.
+			if (state.phase.kind === 'finalWagering' || state.phase.kind === 'finalAnswering')
+				return accept(state, { phase: { kind: 'finished' } });
 			return accept(state, withUndo(state, { phase: { kind: 'finished' } }));
 		default:
 			return reject(state, 'wrongPhase');

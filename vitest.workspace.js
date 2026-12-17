@@ -6,6 +6,11 @@ export default [
 	},
 	{
 		extends: './vite.config.js',
-		test: { name: 'server', include: ['tests/**/*.test.ts'], testTimeout: 20_000 }
+		test: {
+			name: 'server',
+			include: ['tests/**/*.test.ts'],
+			testTimeout: 20_000,
+			hookTimeout: 20_000
+		}
 	}
 ];

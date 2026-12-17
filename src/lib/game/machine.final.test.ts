@@ -140,6 +140,13 @@ describe('final', () => {
 		expect(ok(toAnswering(), { type: 'end' }).phase.kind).toBe('finished');
 	});
 
+	test('end during finalWagering is not undoable', () => {
+		const s = ok(toWagering(), { type: 'end' });
+		expect(s.phase.kind).toBe('finished');
+		expect(s.undo.length).toBe(0);
+		bad(s, { type: 'undo' }, 'nothingToUndo');
+	});
+
 	test('nextDeadline covers open and finalAnswering only', () => {
 		expect(nextDeadline(atCategory())).toBeNull();
 		expect(nextDeadline(toWagering())).toBeNull();
