@@ -74,6 +74,24 @@ export const host = {
 		creating: 'Skapar spel…',
 		others: 'Andra spel på den här datorn',
 		reclaim: (code: string) => `Fortsätt spel ${code}`,
+		boardsTitle: 'Välj bräde',
+		boardMeta: (n: number) => (n === 1 ? '1 kategori' : `${n} kategorier`),
+		ready: 'Klart att spela',
+		start: 'Starta',
+		startLabel: (name: string) => `Starta ${name}`,
+		unnamedBoard: 'Namnlöst bräde',
+		starting: 'Startar…',
+		links: 'Mer',
+		bank: 'Banken',
+		newBoard: 'Nytt bräde',
+		settings: 'Inställningar',
+		noBoardsTitle: 'Inget bräde är klart att spela än',
+		noBoards:
+			'Ett bräde är en uppsättning kategorier. Skapa ett bräde, fyll det med kategorier och kom tillbaka hit för att starta.',
+		noBoardsAction: 'Öppna banken',
+		boardsLoading: 'Hämtar bräden…',
+		boardsError: 'Kunde inte hämta brädena. Försöker igen…',
+		createFailed: 'Det gick inte att skapa ett bräde. Försök igen.',
 		gameMeta: (players: number, phase: string) =>
 			`${players === 1 ? '1 spelare' : `${players} spelare`} · ${
 				phase === 'lobby' ? 'väntar på start' : phase === 'finished' ? 'avslutat' : 'pågår'
@@ -499,4 +517,37 @@ export const bank = {
 		months: (n: number) => (n === 1 ? 'för 1 månad sedan' : `för ${n} månader sedan`),
 		overYear: 'för över ett år sedan'
 	}
+} as const;
+
+export const settings = {
+	title: 'Inställningar',
+	back: 'Startsidan',
+	timersTitle: 'Tider',
+	timersLede: 'Gäller nya spel. Ett spel som redan pågår behåller sina tider.',
+	buzz: 'Tid att buzza in (sekunder)',
+	buzzHelp: (min: number, max: number) => `Hela sekunder, ${min}–${max}.`,
+	answer: 'Tid att svara (sekunder)',
+	answerHelp: (min: number, max: number) => `Hela sekunder, ${min}–${max}.`,
+	rangeError: (min: number, max: number) =>
+		`Skriv ett helt antal sekunder mellan ${min} och ${max}.`,
+	saving: 'Sparar…',
+	saved: 'Sparat',
+	loading: 'Hämtar inställningarna…',
+	loadFailed: 'Kunde inte hämta inställningarna.',
+	backupTitle: 'Säkerhetskopia',
+	backupLede:
+		'Exportera hela banken till en fil, eller läs in en fil du exporterat tidigare. Import lägger till och uppdaterar, den tar aldrig bort något.',
+	export: 'Exportera banken',
+	exporting: 'Exporterar…',
+	exported: (name: string) => `Banken sparades som ${name}.`,
+	exportFailed: 'Kunde inte exportera banken. Försök igen.',
+	import: 'Importera',
+	importing: 'Importerar…',
+	importLabel: 'Importera från fil',
+	notBank: 'Filen är inte en Festquiz-bank och importerades inte.',
+	tooBig: 'Filen är för stor (högst 5 MB) och importerades inte.',
+	readFailed: 'Kunde inte läsa filen. Försök igen.',
+	summary: (added: number, updated: number, unchanged: number, skipped: number) =>
+		`${added} nya, ${updated} uppdaterade, ${unchanged} oförändrade, ${skipped} hoppades över`,
+	imported: 'Importen är klar:'
 } as const;

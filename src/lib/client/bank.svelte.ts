@@ -413,6 +413,8 @@ export function createBankClient(
 			return save;
 		},
 		open,
+		/** Fetches the bank again (after an import, which is not pushed back to its sender). */
+		refresh: runSync,
 		/** The load note is shown once: dismissing clears it for the rest of this page session. */
 		dismissNote() {
 			note = null;

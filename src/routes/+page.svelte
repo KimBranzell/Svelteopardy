@@ -3,6 +3,11 @@
 	import { goto } from '$app/navigation';
 	import type { ErrorCode } from '$lib/game/types.ts';
 	import { getSession, type Session } from '$lib/client/session.svelte.ts';
+	import { getBankClient, type BankClient } from '$lib/client/bank.svelte.ts';
+	import { startBoardGame } from '$lib/client/startGame.ts';
+	import { boardIssues, isStartable } from '$lib/bank/ops.ts';
+	import { issueText } from '$lib/bank/issueText.ts';
+	import type { SavedBoard } from '$lib/bank/types.ts';
 	import { isLocalHostname } from '$lib/client/lan.ts';
 	import { errorText, host, player } from '$lib/strings.ts';
 	import Button from '$lib/ui/Button.svelte';
@@ -14,11 +19,17 @@
 	let creating = $state(false);
 	let error = $state<string | null>(null);
 	let s = $state<Session | null>(null);
+	let client = $state<BankClient>();
+	let pendingBoard = $state<string | null>(null);
 
 	onMount(() => {
 		local = isLocalHostname(location.hostname);
 		s = getSession();
 		s.useRole(local ? 'host' : 'player');
+		if (local) {
+			client = getBankClient();
+			void client.open();
+		}
 		mounted = true;
 	});
 
@@ -62,16 +73,47 @@
 		}
 	}
 
-	async function newGame() {
-		if (!s || creating) return;
+	const data = $derived(client?.bank ?? null);
+	const boards = $derived(data ? [...data.boards].sort((x, y) => y.updatedAt - x.updatedAt) : []);
+	const anyStartable = $derived(!!data && boards.some((b) => isStartable(data, b)));
+
+	function status(b: SavedBoard): { ok: boolean; text: string } {
+		if (!data) return { ok: false, text: '' };
+		if (isStartable(data, b)) return { ok: true, text: host.start.ready };
+		const first = boardIssues(data, b)[0];
+		return { ok: false, text: first ? issueText(data, first) : '' };
+	}
+
+	function askStart(id: string) {
+		if (creating) return;
+		pendingBoard = id;
+		if (resumable) {
+			confirm?.show();
+		} else void begin(id);
+	}
+
+	async function begin(id: string | null = pendingBoard) {
+		if (!s || !id || creating) return;
 		creating = true;
 		error = null;
 		try {
-			const res = await s.call<{ code: string; secret: string }>('host:create');
-			s.remember({ code: res.code, role: 'host', secret: res.secret });
+			await startBoardGame(s, id, () => client?.flush() ?? Promise.resolve());
 			await goto('/host');
 		} catch (e) {
 			error = errorText(e as ErrorCode);
+			creating = false;
+		}
+	}
+
+	async function newBoard() {
+		if (!client || creating) return;
+		creating = true;
+		error = null;
+		try {
+			const b = await client.createBoard();
+			await goto(`/bank/brade/${b.id}`);
+		} catch {
+			error = host.start.createFailed;
 			creating = false;
 		}
 	}
@@ -85,19 +127,64 @@
 	{:else if local}
 		<h1>{host.start.title}</h1>
 		<p class="lede">{host.start.lede}</p>
-		<div class="actions">
-			{#if resumable}
+		{#if resumable}
+			<div class="actions">
 				<Button size="lg" onclick={() => goto('/host')}>{host.start.resume}</Button>
 				<p class="meta">{host.start.resumeHint(resumable.code)}</p>
-				<Button size="lg" variant="secondary" disabled={creating} onclick={() => confirm?.show()}
-					>{host.start.newGame}</Button
-				>
+			</div>
+		{/if}
+
+		<section class="boards" aria-labelledby="boards-h">
+			<h2 id="boards-h">{host.start.boardsTitle}</h2>
+			{#if client?.access === 'error'}
+				<p class="meta" role="status">{host.start.boardsError}</p>
+			{:else if !data}
+				<p class="meta" role="status">{host.start.boardsLoading}</p>
 			{:else}
-				<Button size="lg" disabled={creating} onclick={newGame}>
-					{creating ? host.start.creating : host.start.newGame}
-				</Button>
+				{#if !anyStartable}
+					<div class="empty">
+						<h3>{host.start.noBoardsTitle}</h3>
+						<p>{host.start.noBoards}</p>
+						<Button disabled={creating} onclick={() => goto('/bank?flik=braden')}
+							>{host.start.noBoardsAction}</Button
+						>
+					</div>
+				{/if}
+				{#if boards.length}
+					<ul class="board-list">
+						{#each boards as b (b.id)}
+							{@const name = b.name.trim() || host.start.unnamedBoard}
+							{@const st = status(b)}
+							<li class="board">
+								<div class="info">
+									<h3>{name}</h3>
+									<p class="meta">{host.start.boardMeta(b.round1.length)}</p>
+									<p class="state" class:ok={st.ok} id="st-{b.id}">{st.text}</p>
+								</div>
+								<Button
+									size="lg"
+									disabled={!st.ok || creating}
+									aria-describedby="st-{b.id}"
+									aria-label={host.start.startLabel(name)}
+									onclick={() => askStart(b.id)}
+									>{creating && pendingBoard === b.id
+										? host.start.starting
+										: host.start.start}</Button
+								>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			{/if}
-		</div>
+		</section>
+
+		<nav class="links" aria-label={host.start.links}>
+			<a href="/bank">{host.start.bank}</a>
+			<button type="button" class="linklike" disabled={creating || !client} onclick={newBoard}
+				>{host.start.newBoard}</button
+			>
+			<a href="/installningar">{host.start.settings}</a>
+		</nav>
 		{#if others.length}
 			<section class="others" aria-labelledby="others-h">
 				<h2 id="others-h">{host.start.others}</h2>
@@ -119,7 +206,7 @@
 			title={host.start.newGame}
 			text={host.start.newConfirm}
 			confirmLabel={host.menu.confirmYes}
-			onconfirm={newGame}
+			onconfirm={() => begin()}
 		/>
 	{:else}
 		<h1 class="join-title">{player.join.title}</h1>
@@ -130,10 +217,10 @@
 <style>
 	main {
 		display: grid;
-		align-content: center;
+		align-content: start;
 		justify-items: start;
 		gap: var(--space-4);
-		max-inline-size: 44rem;
+		max-inline-size: 48rem;
 		min-block-size: 100dvh;
 		margin-inline: auto;
 		padding: var(--space-6) var(--space-5);
@@ -198,6 +285,117 @@
 
 	.others .meta {
 		margin: 0;
+	}
+
+	.boards {
+		display: grid;
+		gap: var(--space-3);
+		inline-size: 100%;
+	}
+
+	.boards h2 {
+		margin: 0;
+		font-size: var(--text-xl);
+	}
+
+	.board-list {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.board {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3) var(--space-4);
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-l);
+		background: linear-gradient(180deg, var(--color-curtain-raised), var(--color-curtain));
+		box-shadow: var(--shadow-lift);
+	}
+
+	.info {
+		display: grid;
+		gap: var(--space-1);
+		flex: 1 1 14rem;
+		min-inline-size: 0;
+	}
+
+	.info h3 {
+		margin: 0;
+		font-size: var(--text-xl);
+		overflow-wrap: anywhere;
+	}
+
+	.info .meta {
+		margin: 0;
+		font-size: var(--text-sm);
+	}
+
+	.state {
+		margin: 0;
+		color: var(--color-wait);
+		font-weight: 650;
+	}
+
+	.state.ok {
+		color: var(--color-ok);
+	}
+
+	.empty {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-5);
+		border: 2px dashed var(--color-unlit-edge);
+		border-radius: var(--radius-l);
+	}
+
+	.empty h3,
+	.empty p {
+		margin: 0;
+	}
+
+	.empty p {
+		color: var(--color-dust);
+	}
+
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-5);
+	}
+
+	.links a,
+	.linklike {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--target-min);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-tungsten);
+		font: inherit;
+		font-weight: 650;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+
+	.linklike:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.links a:focus-visible,
+	.linklike:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 3px;
 	}
 
 	.error {

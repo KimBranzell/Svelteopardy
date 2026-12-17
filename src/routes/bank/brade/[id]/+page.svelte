@@ -5,6 +5,7 @@
 	import { getBankClient, type BankClient } from '$lib/client/bank.svelte.ts';
 	import { isLocalHostname } from '$lib/client/lan.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
+	import { startBoardGame } from '$lib/client/startGame.ts';
 	import { boardIssues, fillRest, isPlayableFinal, isStartable } from '$lib/bank/ops.ts';
 	import { issueText } from '$lib/bank/issueText.ts';
 	import { ANSWER_MAX, MAX_SLOTS, MIN_SLOTS, NAME_MAX, QUESTION_MAX } from '$lib/bank/limits.ts';
@@ -310,11 +311,7 @@
 		starting = true;
 		error = '';
 		try {
-			await client.flush();
-			const res = await session.call<{ code: string; secret: string }>('host:create', {
-				boardId: board.id
-			});
-			session.remember({ code: res.code, role: 'host', secret: res.secret });
+			await startBoardGame(session, board.id, () => client!.flush());
 			await goto('/host');
 		} catch (e) {
 			error = errorText(e as ErrorCode);
