@@ -7,7 +7,7 @@
 	import { buzzerLabel } from '$lib/client/buzzer.ts';
 	import { keepAwake } from '$lib/client/keepawake.ts';
 	import { DEFAULT_SETTINGS } from '$lib/game/constants.ts';
-	import { errorText, player } from '$lib/strings.ts';
+	import { errorText, player, ui } from '$lib/strings.ts';
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
 	import Countdown from '$lib/ui/Countdown.svelte';
 	import JoinForm from '$lib/player/JoinForm.svelte';
@@ -51,10 +51,9 @@
 		return () => clearInterval(t);
 	});
 
-	// A stale error (e.g. 'För tidigt') must not outlive the state it belongs to.
+	// An error such as 'För tidigt' goes away once the buzzer is live again.
 	$effect(() => {
-		void view?.status;
-		buzzError = null;
+		if (face?.status === 'open') buzzError = null;
 	});
 
 	const totalMs = $derived(
@@ -73,7 +72,7 @@
 		// A press while the question is still being read is allowed on purpose: the
 		// server answers tooEarly and applies the early-buzz penalty.
 		const f = buzzerLabel(view, false, now, session.offset());
-		if (!f.enabled && view.status !== 'locked') return;
+		if (!f.enabled && f.status !== 'locked') return;
 		if (session.status !== 'online') {
 			showError(player.offlineBuzz);
 			return;
@@ -101,10 +100,10 @@
 		if (e.detail === 0) buzz();
 	}
 
-	const status = $derived(view?.status ?? 'idle');
+	const status = $derived(face?.status ?? 'idle');
 </script>
 
-<svelte:head><title>{code ? `Festquiz ${code}` : 'Festquiz'}</title></svelte:head>
+<svelte:head><title>{player.title(code || undefined)}</title></svelte:head>
 
 {#if session.removed}
 	<main class="center">
@@ -133,11 +132,7 @@
 			</div>
 			<div class="stats">
 				<p class="score">
-					<span class="sr-only">{player.me.score}: </span>{fmt.format(view.me.score)}<span
-						class="sr-only"
-					>
-						poäng</span
-					>
+					{fmt.format(view.me.score)}<span class="sr-only">{` ${ui.points}`}</span>
 				</p>
 				<p class="rank">{player.me.rank(view.me.rank)}</p>
 			</div>
@@ -156,7 +151,7 @@
 		</header>
 
 		<div class="zone">
-			<p class="err" aria-live="assertive" role="status">{buzzError ?? ''}</p>
+			<p class="err" role="alert">{buzzError ?? ''}</p>
 			<button
 				type="button"
 				class="buzzer {status}"

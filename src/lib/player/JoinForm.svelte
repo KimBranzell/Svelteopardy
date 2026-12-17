@@ -25,6 +25,7 @@
 	let busy = $state(false);
 	let codeError = $state<string | null>(null);
 	let nameError = $state<string | null>(null);
+	let gone = $state(false);
 	let codeEl = $state<HTMLInputElement>();
 	let nameEl = $state<HTMLInputElement>();
 
@@ -45,6 +46,7 @@
 		if (busy) return;
 		keepAwake();
 		codeError = nameError = null;
+		gone = false;
 		const code = normalizeCode(fixedCode ?? codeInput);
 		const cleanName = normalizeName(name);
 		if (!code) {
@@ -78,6 +80,7 @@
 				codeEl?.focus();
 			} else {
 				nameError = text;
+				gone = err === 'unknownGame';
 				nameEl?.focus();
 			}
 		} finally {
@@ -130,6 +133,7 @@
 		/>
 		<p class="hint" id="{id}-name-hint">{player.join.nameHint}</p>
 		<p class="err" id="{id}-name-err" aria-live="polite">{nameError ?? ''}</p>
+		{#if gone}<a class="back" href="/">{player.removedLink}</a>{/if}
 	</div>
 
 	<Button type="submit" size="lg" disabled={busy} aria-busy={busy}>
@@ -192,6 +196,14 @@
 	input:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 1px;
+	}
+
+	.back {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--target-min);
+		color: var(--color-tungsten);
+		font-weight: 650;
 	}
 
 	.hint {

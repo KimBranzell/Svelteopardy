@@ -46,9 +46,18 @@ describe('buzzerLabel', () => {
 	});
 	it('penalty expiry reopens the buzzer without a new view', () => {
 		const open = view('penalized', { phase: 'open', penalizedUntil: 1500 });
-		expect(buzzerLabel(open, false, 1600, 0)).toMatchObject({ label: 'Buzza!', enabled: true });
+		expect(buzzerLabel(open, false, 1600, 0)).toMatchObject({
+			label: 'Buzza!',
+			enabled: true,
+			status: 'open'
+		});
+		expect(buzzerLabel(open, false, 1000, 0).status).toBe('penalized');
 		const reading = view('penalized', { phase: 'reading', penalizedUntil: 1500 });
-		expect(buzzerLabel(reading, false, 1600, 0)).toMatchObject({ label: 'Låst', enabled: false });
+		expect(buzzerLabel(reading, false, 1600, 0)).toMatchObject({
+			label: 'Låst',
+			enabled: false,
+			status: 'locked'
+		});
 	});
 	it('uses the server clock offset for the penalty', () => {
 		const v = view('penalized', { phase: 'open', penalizedUntil: 1500 });

@@ -1,10 +1,12 @@
-import type { PlayerView } from '../game/view.ts';
+import type { MyStatus, PlayerView } from '../game/view.ts';
 import { player } from '../strings.ts';
 
 export interface BuzzerFace {
 	label: string;
 	sub: string;
 	enabled: boolean;
+	/** Server status adjusted for a lapsed penalty; drives the visual state. */
+	status: MyStatus;
 }
 
 const b = player.buzzer;
@@ -16,7 +18,6 @@ export function buzzerLabel(
 	now: number,
 	offset: number
 ): BuzzerFace {
-	if (sending) return { label: b.sending, sub: '', enabled: false };
 	let status = view.status;
 	if (
 		status === 'penalized' &&
@@ -26,22 +27,23 @@ export function buzzerLabel(
 		// The server pushes no view when a penalty lapses; derive the state under it.
 		status = view.phase === 'open' ? 'open' : 'locked';
 	}
+	if (sending) return { label: b.sending, sub: '', enabled: false, status };
 	switch (status) {
 		case 'open':
-			return { label: b.open, sub: b.openSub, enabled: true };
+			return { label: b.open, sub: b.openSub, enabled: true, status };
 		case 'locked':
-			return { label: b.locked, sub: b.lockedSub, enabled: false };
+			return { label: b.locked, sub: b.lockedSub, enabled: false, status };
 		case 'penalized':
-			return { label: b.penalized, sub: b.penalizedSub, enabled: false };
+			return { label: b.penalized, sub: b.penalizedSub, enabled: false, status };
 		case 'answering':
-			return { label: b.mine, sub: b.mineSub, enabled: false };
+			return { label: b.mine, sub: b.mineSub, enabled: false, status };
 		case 'otherAnswering':
-			return { label: b.other(view.answeringName ?? '?'), sub: b.otherSub, enabled: false };
+			return { label: b.other(view.answeringName ?? '?'), sub: b.otherSub, enabled: false, status };
 		case 'lockedOut':
-			return { label: b.lockedOut, sub: b.lockedOutSub, enabled: false };
+			return { label: b.lockedOut, sub: b.lockedOutSub, enabled: false, status };
 		default:
 			if (view.phase === 'finished')
-				return { label: b.finished, sub: b.finishedSub, enabled: false };
-			return { label: b.idle, sub: b.idleSub, enabled: false };
+				return { label: b.finished, sub: b.finishedSub, enabled: false, status };
+			return { label: b.idle, sub: b.idleSub, enabled: false, status };
 	}
 }

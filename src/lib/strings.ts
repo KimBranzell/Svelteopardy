@@ -60,9 +60,7 @@ export const host = {
 		newConfirm:
 			'Starta ett nytt spel? Det pågående spelet sparas men du kommer inte åt det härifrån.',
 		resumeHint: (code: string) => `Pågående spel: ${code}`,
-		creating: 'Skapar spel…',
-		joinTitle: 'Gå med i ett spel',
-		joinPlaceholder: 'Spelet öppnas via koden eller QR-koden som visas på spelledarens skärm.'
+		creating: 'Skapar spel…'
 	},
 	lan: {
 		which: 'Vilket nätverk är mobilerna på?',
@@ -163,6 +161,7 @@ export const host = {
 
 /** Player pages (phones). */
 export const player = {
+	title: (code?: string) => (code ? `Festquiz ${code}` : 'Festquiz'),
 	join: {
 		title: 'Gå med i spelet',
 		codeLabel: 'Spelkod',
@@ -195,7 +194,6 @@ export const player = {
 	},
 	me: {
 		rank: (n: number) => `Plats ${n}`,
-		score: 'Dina poäng',
 		clue: (category: string, value: number) => `${category} · ${value}`,
 		noClue: 'Ingen fråga just nu'
 	},
