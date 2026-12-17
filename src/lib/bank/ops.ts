@@ -332,11 +332,23 @@ export function toGameBoard(bank: Bank, board: SavedBoard): Board {
 
 // --- import / seed --------------------------------------------------------
 
-function mergeItems<T extends { id: string; updatedAt: number }>(
+/** Fixed timestamp of the built-in examples: untouched seeds are identical on every install. */
+export const SEED_AT = Date.UTC(2026, 0, 1);
+
+const isSeedId = (id: string) => id.startsWith('seed-');
+const CONTENT_IGNORED = new Set(['id', 'createdAt', 'updatedAt', 'lastPlayedAt']);
+const contentOf = (item: object) =>
+	JSON.stringify(Object.entries(item).filter(([k]) => !CONTENT_IGNORED.has(k)));
+const latest = (a: number | null, b: number | null): number | null =>
+	a === null ? b : b === null ? a : Math.max(a, b);
+
+function mergeItems<T extends { id: string; updatedAt: number; lastPlayedAt?: number | null }>(
 	existing: T[],
 	incoming: T[],
 	clean: (item: unknown) => T | null,
-	summary: ImportSummary
+	summary: ImportSummary,
+	newId: () => string,
+	remap: Map<string, string>
 ): T[] {
 	const out = [...existing];
 	for (const raw of incoming) {
@@ -349,13 +361,28 @@ function mergeItems<T extends { id: string; updatedAt: number }>(
 		if (at < 0) {
 			out.push(item);
 			summary.added++;
-		} else if (
-			JSON.stringify(out[at]) === JSON.stringify(item) ||
-			item.updatedAt <= out[at]!.updatedAt
-		) {
+			continue;
+		}
+		const local = out[at]!;
+		if (JSON.stringify(local) === JSON.stringify(item) || item.updatedAt <= local.updatedAt) {
 			summary.unchanged++;
+		} else if (
+			isSeedId(local.id) &&
+			local.updatedAt > SEED_AT &&
+			contentOf(local) !== contentOf(item)
+		) {
+			// Both sides edited the same example: keep the local one, add the friend's as a copy.
+			const id = newId();
+			remap.set(item.id, id);
+			out.push({ ...item, id });
+			summary.added++;
 		} else {
-			out[at] = item;
+			out[at] = {
+				...item,
+				...('lastPlayedAt' in local || 'lastPlayedAt' in item
+					? { lastPlayedAt: latest(local.lastPlayedAt ?? null, item.lastPlayedAt ?? null) }
+					: {})
+			};
 			summary.updated++;
 		}
 	}
@@ -366,12 +393,34 @@ export function mergeImport(
 	bank: Bank,
 	incoming: Bank,
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the agreed signature
-	_now: number
+	_now: number,
+	newId: () => string
 ): { bank: Bank; summary: ImportSummary } {
 	const summary: ImportSummary = { added: 0, updated: 0, unchanged: 0, skipped: 0 };
-	const categories = mergeItems(bank.categories, incoming.categories, sanitizeCategory, summary);
-	const finals = mergeItems(bank.finals, incoming.finals, sanitizeFinal, summary);
-	const boards = mergeItems(bank.boards, incoming.boards, sanitizeBoard, summary);
+	const catMap = new Map<string, string>();
+	const finalMap = new Map<string, string>();
+	const categories = mergeItems(
+		bank.categories,
+		incoming.categories,
+		sanitizeCategory,
+		summary,
+		newId,
+		catMap
+	);
+	const finals = mergeItems(bank.finals, incoming.finals, sanitizeFinal, summary, newId, finalMap);
+	const slot = (id: string | null) => (id === null ? null : (catMap.get(id) ?? id));
+	const remapped = incoming.boards.map((b) =>
+		isRec(b)
+			? {
+					...b,
+					round1: Array.isArray(b.round1) ? b.round1.map(slot) : b.round1,
+					round2: Array.isArray(b.round2) ? b.round2.map(slot) : b.round2,
+					finalId:
+						typeof b.finalId === 'string' ? (finalMap.get(b.finalId) ?? b.finalId) : b.finalId
+				}
+			: b
+	) as SavedBoard[];
+	const boards = mergeItems(bank.boards, remapped, sanitizeBoard, summary, newId, new Map());
 	return { bank: { version: 1, categories, finals, boards }, summary };
 }
 

@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { sanitizeBank, seedBank } from '../lib/bank/ops.ts';
+import { SEED_AT, sanitizeBank, seedBank } from '../lib/bank/ops.ts';
 import type { Bank, BankLoadNote } from '../lib/bank/types.ts';
 import { writeJsonAtomic } from './persist.ts';
 
@@ -76,7 +76,7 @@ export class BankStore {
 		// Fixed ids: every fresh install seeds the same items, so a friend's export imports onto them
 		// instead of duplicating the examples.
 		let seedN = 0;
-		this.#bank = seedBank(this.#now(), () => `seed-${++seedN}`);
+		this.#bank = seedBank(SEED_AT, () => `seed-${++seedN}`);
 		if (movedTo) this.note = { kind: 'resetCorrupt', movedTo };
 		writeJsonAtomic(this.#file, this.#bank);
 	}

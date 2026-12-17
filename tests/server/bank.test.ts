@@ -9,8 +9,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { seedBank } from '../../src/lib/bank/ops.ts';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { mergeImport, seedBank } from '../../src/lib/bank/ops.ts';
 import { BANK_FILE, BankStore } from '../../src/server/bank.ts';
 import { writeJsonAtomic } from '../../src/server/persist.ts';
 
@@ -176,15 +176,97 @@ test('a new process takes a backup on its first write', () => {
 	expect(backups()).toEqual(['bank-20261217-1000.json', 'bank-20261217-1005.json']);
 });
 
-test('two fresh installs seed the same ids, so importing one into the other adds nothing', async () => {
-	const a = new BankStore({ dir, now: () => T0 });
-	const dir2 = mkdtempSync(join(tmpdir(), 'festquiz-bank-'));
-	try {
-		const b = new BankStore({ dir: dir2, now: () => T0 });
-		const { mergeImport } = await import('../../src/lib/bank/ops.ts');
-		const { summary } = mergeImport(b.get(), a.get(), T0);
+describe('importing a friend bank onto an install with different install time', () => {
+	const DAY = 86_400_000;
+	const fresh = (now: number) => {
+		const d = mkdtempSync(join(tmpdir(), 'festquiz-bank-'));
+		cleanup.push(d);
+		let n = 0;
+		return new BankStore({ dir: d, now: () => now, id: () => `new-${++n}` });
+	};
+	const cleanup: string[] = [];
+	afterEach(() => {
+		for (const d of cleanup.splice(0)) rmSync(d, { recursive: true, force: true });
+	});
+	const edit = (store: BankStore, at: number, name: string) =>
+		store.update((b) => ({
+			...b,
+			categories: b.categories.map((c, i) =>
+				i === 0 ? { ...c, name, updatedAt: at, lastPlayedAt: at } : c
+			),
+			boards: b.boards.map((x) => ({ ...x, updatedAt: at }))
+		}));
+
+	test('untouched on both sides: nothing is updated', () => {
+		const a = fresh(T0);
+		const b = fresh(T0 + 9 * DAY);
+		const { summary } = mergeImport(a.get(), b.get(), T0, a.newId.bind(a));
 		expect(summary).toEqual({ added: 0, updated: 0, unchanged: 7, skipped: 0 });
-	} finally {
-		rmSync(dir2, { recursive: true, force: true });
-	}
+	});
+
+	test('local edit and play history survive a friend with untouched examples', () => {
+		const a = fresh(T0);
+		const b = fresh(T0 + 9 * DAY);
+		edit(a, T0 + DAY, 'Mina hundar');
+		const { bank, summary } = mergeImport(a.get(), b.get(), T0, a.newId.bind(a));
+		expect(summary).toEqual({ added: 0, updated: 0, unchanged: 7, skipped: 0 });
+		expect(bank).toEqual(a.get());
+		expect(bank.categories[0]!.name).toBe('Mina hundar');
+		expect(bank.categories[0]!.lastPlayedAt).toBe(T0 + DAY);
+	});
+
+	test('untouched local examples take the friends edited version', () => {
+		const a = fresh(T0);
+		const b = fresh(T0 + 9 * DAY);
+		edit(b, T0 + 10 * DAY, 'Kompisens');
+		const { bank, summary } = mergeImport(a.get(), b.get(), T0, a.newId.bind(a));
+		expect(summary).toMatchObject({ added: 0, updated: 2 }); // category + board
+		expect(bank.categories[0]!.name).toBe('Kompisens');
+		expect(bank.categories[0]!.id).toBe('seed-1');
+	});
+
+	test('both edited: the friends version is a copy with a new id the imported board points at', () => {
+		const a = fresh(T0);
+		const b = fresh(T0 + 9 * DAY);
+		edit(a, T0 + DAY, 'Mina hundar');
+		edit(b, T0 + 10 * DAY, 'Kompisens');
+		const localBoard = a.get().boards[0]!;
+		const { bank, summary } = mergeImport(a.get(), b.get(), T0, a.newId.bind(a));
+		expect(summary).toMatchObject({ added: 2, updated: 0 }); // category copy + board copy
+		expect(bank.categories[0]!.name).toBe('Mina hundar');
+		expect(bank.categories[0]!.lastPlayedAt).toBe(T0 + DAY);
+		const copy = bank.categories.find((c) => c.name === 'Kompisens')!;
+		expect(copy.id).toMatch(/^new-/);
+		expect(bank.boards.find((x) => x.id === localBoard.id)).toEqual(localBoard);
+		const copied = bank.boards.find((x) => x.id !== localBoard.id)!;
+		expect(copied.round1[0]).toBe(copy.id);
+		expect(copied.round1.slice(1)).toEqual(localBoard.round1.slice(1));
+	});
+
+	test('re-importing an own export keeps play history', () => {
+		const a = fresh(T0);
+		a.update((b) => ({
+			...b,
+			categories: [
+				...b.categories,
+				{ ...b.categories[0]!, id: 'own-1', updatedAt: T0 + DAY, lastPlayedAt: null }
+			]
+		}));
+		const old = structuredClone(a.get());
+		a.update((b) => ({
+			...b,
+			categories: b.categories.map((c) =>
+				c.id === 'own-1'
+					? { ...c, name: 'Nytt', updatedAt: T0 + 2 * DAY, lastPlayedAt: T0 + 2 * DAY }
+					: c
+			)
+		}));
+		old.categories.find((c) => c.id === 'own-1')!.name = 'Från kompis';
+		old.categories.find((c) => c.id === 'own-1')!.updatedAt = T0 + 3 * DAY;
+		const { bank, summary } = mergeImport(a.get(), old, T0, a.newId.bind(a));
+		expect(summary.updated).toBe(1);
+		const c = bank.categories.find((x) => x.id === 'own-1')!;
+		expect(c.name).toBe('Från kompis');
+		expect(c.lastPlayedAt).toBe(T0 + 2 * DAY);
+	});
 });

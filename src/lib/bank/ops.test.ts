@@ -333,7 +333,7 @@ describe('import and seed', () => {
 			finals: [fin('f')],
 			boards: [board()]
 		} as Bank;
-		const { bank, summary } = mergeImport(current, incoming, 1000);
+		const { bank, summary } = mergeImport(current, incoming, 1000, () => 'x');
 		expect(summary).toEqual({ added: 3, updated: 1, unchanged: 2, skipped: 1 });
 		expect(bank.categories.map((c) => [c.id, c.name])).toEqual([
 			['a', 'Kat a'],
@@ -353,7 +353,7 @@ describe('import and seed', () => {
 			finals: [],
 			boards: []
 		});
-		const { bank, summary } = mergeImport(current, incoming, 1);
+		const { bank, summary } = mergeImport(current, incoming, 1, () => 'x');
 		expect(summary).toMatchObject({ added: 1, updated: 0, unchanged: 1 });
 		expect(bank.categories[0]!.name).toBe('Lokal');
 		expect(bank.categories[1]).not.toBe(incoming.categories[1]);

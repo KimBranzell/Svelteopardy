@@ -360,7 +360,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			const res = commit(
 				socket,
 				(b) => {
-					const merged = mergeImport(b, clean.bank, Date.now());
+					const merged = mergeImport(b, clean.bank, Date.now(), () => opts.bank.newId());
 					summary = { ...merged.summary, skipped: merged.summary.skipped + clean.dropped };
 					return merged.bank;
 				},
