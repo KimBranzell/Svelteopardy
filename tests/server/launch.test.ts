@@ -1,5 +1,5 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -97,5 +97,66 @@ test('a WebSocket from a foreign Origin never connects', async () => {
 		expect(outcome).toBe('refused');
 	} finally {
 		sock.close();
+	}
+});
+
+function getWithHost(port: number, path: string, host: string) {
+	return new Promise<{ status: number; body: string }>((resolve, reject) => {
+		const req = httpRequest({ host: '127.0.0.1', port, path, headers: { host } }, (res) => {
+			let body = '';
+			res.setEncoding('utf8');
+			res.on('data', (c: string) => (body += c));
+			res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+		});
+		req.on('error', reject);
+		req.end();
+	});
+}
+
+test('a hostname Host header is refused on HTTP and on the socket handshake', async () => {
+	const s = await t.start();
+	const page = await getWithHost(s.port, '/', `evil.example:${s.port}`);
+	expect(page.status).toBe(403);
+	expect(page.body).toContain('Öppna spelet via');
+	const hs = await getWithHost(s.port, '/socket.io/?EIO=4&transport=polling', 'evil.example');
+	expect(hs.status).not.toBe(200);
+	const ok = await getWithHost(
+		s.port,
+		'/socket.io/?EIO=4&transport=polling',
+		`localhost:${s.port}`
+	);
+	expect(ok.status).toBe(200);
+});
+
+test('/api/info carries instance and version', async () => {
+	const s = await t.start();
+	const body = (await (await fetch(`http://127.0.0.1:${s.port}/api/info`)).json()) as {
+		instance: string;
+		version: string;
+	};
+	expect(body.instance).toMatch(/^[0-9a-f-]{36}$/);
+	expect(body.version).toBe('dev');
+	expect(s.instance).toBe(body.instance);
+});
+
+test('a foreign loopback listener on the port moves Festquiz to a free port', async () => {
+	const other = createHttpServer((_req, res) => {
+		res.statusCode = 404;
+		res.end('nope');
+	});
+	await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+	const busy = (other.address() as AddressInfo).port;
+	try {
+		const server = await launch({
+			port: busy,
+			assets: () => null,
+			dataDir: () => dir2,
+			open: () => {}
+		});
+		expect(server).not.toBeNull();
+		t.servers.push(server!);
+		expect(server!.port).not.toBe(busy);
+	} finally {
+		await new Promise((resolve) => other.close(resolve));
 	}
 });

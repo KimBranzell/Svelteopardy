@@ -2,10 +2,12 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from 'vitest';
 import {
+	isAllowedHost,
 	isFestquizAt,
 	isLoopback,
 	lanAddresses,
 	listenWithFallback,
+	loopbackShadowed,
 	orderLan,
 	sameOrigin
 } from '../../src/server/net.ts';
@@ -106,4 +108,58 @@ test('isFestquizAt is false for a closed port and for another app', async () => 
 		await new Promise((resolve) => other.close(resolve));
 	}
 	expect(await isFestquizAt(port)).toBe(false);
+});
+
+test('isAllowedHost accepts localhost, IPv4 and bracketed IPv6 only', () => {
+	const ok = [
+		'localhost',
+		'localhost:4747',
+		'LOCALHOST',
+		'127.0.0.1:4747',
+		'192.168.1.20:4747',
+		'192.168.1.20',
+		'[::1]:4747',
+		'[fe80::1]'
+	];
+	const bad = [
+		undefined,
+		'',
+		'evil.example',
+		'evil.example:4747',
+		'kims-mac.local',
+		'localhost.evil.example',
+		'1.2.3.4.evil.example'
+	];
+	for (const h of ok) expect(isAllowedHost(h), String(h)).toBe(true);
+	for (const h of bad) expect(isAllowedHost(h), String(h)).toBe(false);
+});
+
+test('loopbackShadowed sees nothing on a closed port and ignores our own instance', async () => {
+	const own = createServer((_req, res) => {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end('{"app":"festquiz","instance":"me"}');
+	});
+	await new Promise<void>((resolve) => own.listen(0, '127.0.0.1', resolve));
+	const port = (own.address() as AddressInfo).port;
+	try {
+		expect(await loopbackShadowed(port, 'me')).toBe('none');
+		expect(await loopbackShadowed(port, 'someone-else')).toBe('festquiz');
+	} finally {
+		await new Promise((resolve) => own.close(resolve));
+	}
+	expect(await loopbackShadowed(port, 'me')).toBe('none');
+});
+
+test('loopbackShadowed reports a non-Festquiz responder as other', async () => {
+	const other = createServer((_req, res) => {
+		res.statusCode = 404;
+		res.end('nope');
+	});
+	await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+	const port = (other.address() as AddressInfo).port;
+	try {
+		expect(await loopbackShadowed(port, 'me')).toBe('other');
+	} finally {
+		await new Promise((resolve) => other.close(resolve));
+	}
 });

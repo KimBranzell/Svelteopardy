@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createServer as createHttpServer } from 'node:http';
@@ -9,7 +10,16 @@ import { migrateState } from '../lib/game/migrate.ts';
 import { createAi, type Ai } from './ai.ts';
 import { SettingsStore } from './settings.ts';
 import type { Settings } from '../lib/game/types.ts';
-import { isFestquizAt, isLoopback, lanAddresses, listenWithFallback, sameOrigin } from './net.ts';
+import { server as serverText } from '../lib/strings.ts';
+import {
+	isAllowedHost,
+	isFestquizAt,
+	isLoopback,
+	lanAddresses,
+	listenWithFallback,
+	loopbackShadowed,
+	sameOrigin
+} from './net.ts';
 import { dataDir as defaultDataDir, GAMES_FILE, readJson, writeJsonAtomic } from './persist.ts';
 import type { Registry, LiveGame } from './registry.ts';
 import { attachSockets } from './sockets.ts';
@@ -38,6 +48,8 @@ export interface ServerOptions {
 export interface RunningServer {
 	url: string;
 	port: number;
+	/** Random per process; /api/info reports it so a probe can tell us from another Festquiz. */
+	instance: string;
 	io: Server;
 	registry: Registry;
 	close(): Promise<void>;
@@ -101,10 +113,18 @@ function validGames(raw: unknown): LiveGame[] {
 export async function createServer(opts: ServerOptions): Promise<RunningServer> {
 	const handleStatic = createStaticHandler(opts.assets);
 	let boundPort = opts.port;
+	const instance = randomUUID();
 	const http = createHttpServer((req, res) => {
+		if (!isAllowedHost(req.headers.host)) {
+			res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
+			res.end(serverText.hostRefused);
+			return;
+		}
 		if (req.method === 'GET' && req.url?.split('?')[0] === '/api/info') {
 			const body = JSON.stringify({
 				app: 'festquiz',
+				instance,
+				version: 'dev',
 				lanUrls: lanAddresses().map((ip) => `http://${ip}:${boundPort}`),
 				port: boundPort
 			});
@@ -116,9 +136,25 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 	});
 	// Bind first: a refused port (strictPort) must not read or touch the data dir.
 	boundPort = await listenWithFallback(http, opts.port, opts.strictPort, opts.host);
+	if (!opts.host && (await loopbackShadowed(boundPort, instance)) !== 'none') {
+		// Another app holds 127.0.0.1 or ::1 on this port: this machine's browser would reach
+		// it instead of us. Treat it as a busy port.
+		http.closeAllConnections();
+		await new Promise<void>((resolve) => http.close(() => resolve()));
+		if (opts.strictPort) {
+			throw Object.assign(new Error(`port ${boundPort} is shadowed on loopback`), {
+				code: 'EADDRINUSE'
+			});
+		}
+		boundPort = await listenWithFallback(http, 0);
+	}
 	const io = new Server(http, {
 		maxHttpBufferSize: 6e6, // bank import accepts up to 5 MB
-		allowRequest: (req, done) => done(null, sameOrigin(req.headers.origin, req.headers.host))
+		allowRequest: (req, done) =>
+			done(
+				null,
+				isAllowedHost(req.headers.host) && sameOrigin(req.headers.origin, req.headers.host)
+			)
 	});
 	const file = join(opts.dataDir, GAMES_FILE);
 	const settings = new SettingsStore({ dir: opts.dataDir });
@@ -136,6 +172,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 	return {
 		url: `http://localhost:${boundPort}`,
 		port: boundPort,
+		instance,
 		io,
 		registry,
 		close: async () => {

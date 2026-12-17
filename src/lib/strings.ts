@@ -793,3 +793,8 @@ export const settings = {
 	aiRemove: 'Ta bort nyckel',
 	aiRemoving: 'Tar bort…'
 } as const;
+
+/** Copy shown by the Node server itself, outside the Svelte app. */
+export const server = {
+	hostRefused: 'Öppna spelet via adressen som Festquiz visar, till exempel http://localhost:4747.'
+} as const;

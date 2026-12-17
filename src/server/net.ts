@@ -103,3 +103,46 @@ export async function isFestquizAt(port: number, timeoutMs = 1500): Promise<bool
 		return false;
 	}
 }
+
+/**
+ * True for the Host headers a player can legitimately use: `localhost` or an IP literal
+ * (IPv4, or bracketed IPv6), with or without a port. Any other name is refused, which
+ * stops DNS rebinding (an attacker's hostname resolving to this machine).
+ */
+export function isAllowedHost(host: string | undefined): boolean {
+	if (!host) return false;
+	const name = host.toLowerCase().replace(/:\d+$/, '');
+	return (
+		name === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || /^\[[0-9a-f:.]+\]$/.test(name)
+	);
+}
+
+/**
+ * Probes the loopback addresses for a listener on `port` that is not this process
+ * (`instance`). A wildcard bind does not stop another app holding 127.0.0.1 or ::1 on the
+ * same port, and then the browser on this machine would reach that app instead of us.
+ * A refused or silent probe counts as nothing there.
+ */
+export async function loopbackShadowed(
+	port: number,
+	instance: string,
+	timeoutMs = 800
+): Promise<'none' | 'festquiz' | 'other'> {
+	const probe = async (host: string): Promise<'none' | 'festquiz' | 'other'> => {
+		try {
+			const res = await fetch(`http://${host}:${port}/api/info`, {
+				signal: AbortSignal.timeout(timeoutMs)
+			});
+			const body = (await res.json().catch(() => null)) as {
+				app?: unknown;
+				instance?: unknown;
+			} | null;
+			if (body?.app === 'festquiz') return body.instance === instance ? 'none' : 'festquiz';
+			return 'other';
+		} catch {
+			return 'none';
+		}
+	};
+	const results = await Promise.all(['127.0.0.1', '[::1]'].map(probe));
+	return results.find((r) => r === 'festquiz') ?? results.find((r) => r === 'other') ?? 'none';
+}
