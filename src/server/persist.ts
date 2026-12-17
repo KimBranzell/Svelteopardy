@@ -1,0 +1,55 @@
+import {
+	closeSync,
+	copyFileSync,
+	existsSync,
+	fsyncSync,
+	mkdirSync,
+	openSync,
+	readFileSync,
+	renameSync,
+	writeSync
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+export const GAMES_FILE = 'live-games.json';
+
+export function dataDir(): string {
+	return process.env.FESTQUIZ_DATA_DIR ?? join(homedir(), 'Documents', 'Festquiz');
+}
+
+function parses(file: string): boolean {
+	try {
+		JSON.parse(readFileSync(file, 'utf8'));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+export function writeJsonAtomic(file: string, data: unknown): void {
+	mkdirSync(dirname(file), { recursive: true });
+	const tmp = `${file}.tmp-${process.pid}`;
+	const fd = openSync(tmp, 'w');
+	try {
+		writeSync(fd, JSON.stringify(data));
+		fsyncSync(fd);
+	} finally {
+		closeSync(fd);
+	}
+	// Keep the previous good version; never overwrite a good .bak with a corrupt main.
+	if (existsSync(file) && parses(file)) copyFileSync(file, `${file}.bak`);
+	renameSync(tmp, file);
+}
+
+function tryRead<T>(file: string): T | null {
+	try {
+		return JSON.parse(readFileSync(file, 'utf8')) as T;
+	} catch {
+		return null;
+	}
+}
+
+export function readJson<T>(file: string): T | null {
+	return tryRead<T>(file) ?? tryRead<T>(`${file}.bak`);
+}

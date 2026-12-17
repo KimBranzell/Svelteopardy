@@ -1,0 +1,165 @@
+import { randomUUID } from 'node:crypto';
+import { generateCode, normalizeName } from '../lib/game/code.ts';
+import { createGame, reduce } from '../lib/game/machine.ts';
+import { sampleBoard } from '../lib/game/sampleBoard.ts';
+import type {
+	Action,
+	Board,
+	ErrorCode,
+	GameState,
+	PlayerId,
+	ReduceResult
+} from '../lib/game/types.ts';
+
+export interface Secrets {
+	host: string;
+	players: Record<PlayerId, string>;
+	pairTokens: { token: string; expiresAt: number }[];
+}
+export interface LiveGame {
+	state: GameState;
+	secrets: Secrets;
+	updatedAt: number;
+}
+
+const FINISHED_TTL_MS = 2 * 3_600_000;
+const IDLE_TTL_MS = 12 * 3_600_000;
+
+export class Registry {
+	#games = new Map<string, LiveGame>();
+	#timers = new Map<string, ReturnType<typeof setTimeout>>();
+	#now: () => number;
+	#onChange: (code: string) => void;
+	#save: ((games: LiveGame[]) => void) | undefined;
+
+	constructor(opts: {
+		now?: () => number;
+		onChange: (code: string) => void;
+		save?: (games: LiveGame[]) => void;
+	}) {
+		this.#now = opts.now ?? Date.now;
+		this.#onChange = opts.onChange;
+		this.#save = opts.save;
+	}
+
+	create(board: Board = sampleBoard): LiveGame {
+		this.#prune();
+		const code = generateCode(new Set(this.#games.keys()));
+		const game: LiveGame = {
+			state: createGame(code, board),
+			secrets: { host: randomUUID(), players: {}, pairTokens: [] },
+			updatedAt: this.#now()
+		};
+		this.#games.set(code, game);
+		this.#persist();
+		return game;
+	}
+
+	get(code: string): LiveGame | undefined {
+		return this.#games.get(code);
+	}
+
+	all(): LiveGame[] {
+		return [...this.#games.values()];
+	}
+
+	dispatch(code: string, action: Action): ReduceResult {
+		return this.#apply(code, action);
+	}
+
+	// `withSecrets` runs after an accepted action and before save/onChange, so state and
+	// secrets are persisted together in one write.
+	#apply(code: string, action: Action, withSecrets?: (game: LiveGame) => void): ReduceResult {
+		const game = this.#games.get(code);
+		if (!game) throw new Error(`unknown game ${code}`);
+		const now = this.#now();
+		const result = reduce(game.state, action, now);
+		// R14: a rejected action may still change state (early-buzz penalty).
+		if (!result.error) withSecrets?.(game);
+		if (result.state.version !== game.state.version) {
+			game.state = result.state;
+			game.updatedAt = now;
+			this.#schedule(code);
+			this.#onChange(code);
+			this.#persist();
+		}
+		return result;
+	}
+
+	addPlayer(
+		code: string,
+		name: string
+	): { playerId: PlayerId; secret: string } | { error: ErrorCode } {
+		const game = this.#games.get(code);
+		if (!game) return { error: 'unknownGame' };
+		const normalized = normalizeName(name);
+		if (normalized === null) return { error: 'invalidName' };
+		const lower = normalized.toLowerCase();
+		const existing = game.state.players.find((p) => p.name.toLowerCase() === lower);
+		if (existing && !existing.connected) {
+			const secret = randomUUID();
+			game.secrets.players[existing.id] = secret;
+			this.#persist();
+			return { playerId: existing.id, secret };
+		}
+		const playerId = randomUUID();
+		const secret = randomUUID();
+		const result = this.#apply(code, { type: 'join', playerId, name: normalized }, (g) => {
+			g.secrets.players[playerId] = secret;
+		});
+		if (result.error) return { error: result.error };
+		return { playerId, secret };
+	}
+
+	removePlayer(code: string, playerId: PlayerId): ReduceResult {
+		return this.#apply(code, { type: 'remove', playerId }, (g) => {
+			delete g.secrets.players[playerId];
+		});
+	}
+
+	load(games: LiveGame[]): void {
+		this.closeTimers();
+		this.#games = new Map(games.map((g) => [g.state.code, g]));
+		this.#prune();
+		for (const code of this.#games.keys()) this.#schedule(code);
+	}
+
+	closeTimers(): void {
+		for (const t of this.#timers.values()) clearTimeout(t);
+		this.#timers.clear();
+	}
+
+	#persist(): void {
+		this.#save?.(this.all());
+	}
+
+	#prune(): void {
+		const now = this.#now();
+		for (const [code, g] of this.#games) {
+			const age = now - g.updatedAt;
+			const stale =
+				age > IDLE_TTL_MS || (g.state.phase.kind === 'finished' && age > FINISHED_TTL_MS);
+			if (!stale) continue;
+			this.#games.delete(code);
+			const t = this.#timers.get(code);
+			if (t) clearTimeout(t);
+			this.#timers.delete(code);
+		}
+	}
+
+	#schedule(code: string): void {
+		const existing = this.#timers.get(code);
+		if (existing) clearTimeout(existing);
+		this.#timers.delete(code);
+		const game = this.#games.get(code);
+		if (!game || game.state.phase.kind !== 'open') return;
+		const delay = Math.max(0, game.state.phase.deadline - this.#now());
+		this.#timers.set(
+			code,
+			setTimeout(() => {
+				this.#timers.delete(code);
+				if (this.#games.has(code)) this.dispatch(code, { type: 'tick' });
+			}, delay)
+		);
+	}
+}
