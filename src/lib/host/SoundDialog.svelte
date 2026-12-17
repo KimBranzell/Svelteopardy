@@ -53,14 +53,35 @@
 	function resync() {
 		if (!root) return;
 		const r = root.querySelector<HTMLInputElement>('input[type=range]');
-		if (r) r.value = String(view.sound.volume);
+		if (r && !dragging) r.value = String(view.sound.volume);
 		for (const el of root.querySelectorAll<HTMLInputElement>('input[type=radio]'))
 			el.checked = variantOf(el.dataset.g as SoundId | 'music') === Number(el.dataset.i);
 	}
 
+	// A held range thumb is never moved under the pointer; resync when it is let go.
+	let dragging = false;
+	$effect(() => {
+		const down = (e: PointerEvent) => {
+			if ((e.target as HTMLElement | null)?.matches?.('input[type=range]')) dragging = true;
+		};
+		const up = () => {
+			if (!dragging) return;
+			dragging = false;
+			setTimeout(() => {
+				if (!queue.busy) resync();
+			}, 0);
+		};
+		window.addEventListener('pointerdown', down, true);
+		window.addEventListener('pointerup', up, true);
+		window.addEventListener('pointercancel', up, true);
+		return () => {
+			window.removeEventListener('pointerdown', down, true);
+			window.removeEventListener('pointerup', up, true);
+			window.removeEventListener('pointercancel', up, true);
+		};
+	});
+
 	async function deliver(action: SoundPatch) {
-		error = null;
-		notice = null;
 		try {
 			await call('host:action', action);
 		} catch (e) {
@@ -71,11 +92,16 @@
 	const queue = createSoundQueue(deliver, () => {
 		void tick().then(resync);
 	});
-	const send = (action: SoundPatch) => queue.push(action);
+	const send = (action: SoundPatch) => {
+		error = null;
+		notice = null;
+		queue.push(action);
+	};
 
 	// A view from elsewhere (another host device, a reload) also updates the controls.
+	const soundKey = $derived(JSON.stringify(view.sound));
 	$effect(() => {
-		void view.sound;
+		void soundKey;
 		if (!queue.busy) void tick().then(resync);
 	});
 

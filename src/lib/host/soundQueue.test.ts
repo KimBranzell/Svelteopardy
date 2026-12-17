@@ -35,4 +35,22 @@ describe('soundQueue', () => {
 		expect(idle).toBe(1);
 		expect(q.busy).toBe(false);
 	});
+
+	test('a rejecting send still sends later changes and reaches idle', async () => {
+		const sent: SoundPatch[] = [];
+		let idle = 0;
+		const q = createSoundQueue(
+			(p) => {
+				sent.push(p);
+				return sent.length === 1 ? Promise.reject(new Error('x')) : Promise.resolve();
+			},
+			() => idle++
+		);
+		q.push({ type: 'setSound', volume: 1 });
+		q.push({ type: 'setSound', volume: 2 });
+		await new Promise((r) => setTimeout(r, 0));
+		expect(sent).toHaveLength(2);
+		expect(idle).toBe(1);
+		expect(q.busy).toBe(false);
+	});
 });

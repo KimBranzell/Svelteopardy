@@ -24,7 +24,11 @@ export function createSoundQueue(send: (patch: SoundPatch) => Promise<void>, onI
 			while (pending) {
 				const p = pending;
 				pending = null;
-				await send(p);
+				try {
+					await send(p);
+				} catch {
+					/* the sender reports its own errors; keep going so we still reach idle */
+				}
 			}
 		} finally {
 			inflight = false;
