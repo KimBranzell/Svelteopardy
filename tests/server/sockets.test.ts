@@ -1,99 +1,18 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { io as connect, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { createServer, type RunningServer, type ServerOptions } from '../../src/server/main.ts';
-import type { AnyView, HostView, PlayerView, TvView } from '../../src/lib/game/view.ts';
+import type { ServerOptions } from '../../src/server/main.ts';
+import type { HostView, PlayerView, TvView } from '../../src/lib/game/view.ts';
+import { createHarness } from './helpers.ts';
 
-type Ack = { ok: true; [k: string]: unknown } | { ok: false; error: string };
+const t = createHarness();
+const start = (extra: Partial<ServerOptions> = {}) => t.start(extra);
+const client = t.client;
+const host = t.host;
+const joinGame = t.joinGame;
 
-let dir: string;
-let servers: RunningServer[] = [];
-let clients: Client[] = [];
-
-class Client {
-	socket: Socket;
-	views: AnyView[] = [];
-	removed = 0;
-	constructor(url: string) {
-		this.socket = connect(url, { transports: ['websocket'], forceNew: true, reconnection: false });
-		this.socket.on('view', (v: AnyView) => this.views.push(v));
-		this.socket.on('removed', () => this.removed++);
-		clients.push(this);
-	}
-	ready() {
-		return new Promise<void>((resolve) => {
-			if (this.socket.connected) resolve();
-			else this.socket.once('connect', () => resolve());
-		});
-	}
-	emit(event: string, payload?: unknown): Promise<Ack> {
-		return new Promise((resolve) => {
-			if (payload === undefined) this.socket.emit(event, resolve);
-			else this.socket.emit(event, payload, resolve);
-		});
-	}
-	get last(): AnyView | undefined {
-		return this.views.at(-1);
-	}
-	async until<T extends AnyView = AnyView>(pred: (v: T) => boolean, ms = 2000): Promise<T> {
-		const start = Date.now();
-		for (;;) {
-			const hit = this.views.findLast((v) => pred(v as T));
-			if (hit) return hit as T;
-			if (Date.now() - start > ms) throw new Error('timeout waiting for view');
-			await new Promise((r) => setTimeout(r, 10));
-		}
-	}
-}
-
-async function start(extra: Partial<ServerOptions> = {}): Promise<RunningServer> {
-	const server = await createServer({
-		port: 0,
-		assets: () => null,
-		dataDir: dir,
-		...extra
-	});
-	servers.push(server);
-	return server;
-}
-
-async function client(server: RunningServer): Promise<Client> {
-	const c = new Client(`http://127.0.0.1:${server.port}`);
-	await c.ready();
-	return c;
-}
-
-async function host(server: RunningServer) {
-	const c = await client(server);
-	const res = (await c.emit('host:create')) as { ok: true; code: string; secret: string };
-	expect(res.ok).toBe(true);
-	return { c, code: res.code, secret: res.secret };
-}
-
-async function joinGame(server: RunningServer, code: string, name: string) {
-	const c = await client(server);
-	const res = (await c.emit('player:join', { code, name })) as {
-		ok: true;
-		playerId: string;
-		secret: string;
-	};
-	expect(res.ok).toBe(true);
-	return { c, playerId: res.playerId, secret: res.secret };
-}
-
-beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), 'festquiz-sock-'));
-});
-
-afterEach(async () => {
-	for (const c of clients) c.socket.close();
-	clients = [];
-	for (const s of servers) await s.close();
-	servers = [];
-	rmSync(dir, { recursive: true, force: true });
-});
+beforeEach(() => t.setup());
+afterEach(() => t.teardown());
 
 test('host:create rejected from non-loopback', async () => {
 	const s = await start({ isLocal: () => false });
@@ -368,9 +287,9 @@ test('restart: new server on same dataDir resumes game and secrets', async () =>
 	const p = await joinGame(s1, h.code, 'Anna');
 	await joinGame(s1, h.code, 'Bo');
 	await h.c.emit('host:action', { type: 'start' });
-	for (const c of clients) c.socket.close();
+	for (const c of t.clients) c.socket.close();
 	await s1.close();
-	servers = [];
+	t.servers = [];
 	const s2 = await start();
 	const hc = await client(s2);
 	expect(await hc.emit('resume', { code: h.code, role: 'host', secret: h.secret })).toEqual({
@@ -440,25 +359,25 @@ test('close while a question is open leaves no timers and no writes', async () =
 	await h.c.emit('host:action', { type: 'select', cell: { category: 0, row: 0 } });
 	await h.c.emit('host:action', { type: 'openBuzzers' });
 	expect(s.registry.pendingTimers).toBe(1);
-	const file = join(dir, 'live-games.json');
+	const file = join(t.dir, 'live-games.json');
 	const before = statSync(file).mtimeMs;
 	await s.close();
-	servers = [];
+	t.servers = [];
 	expect(s.registry.pendingTimers).toBe(0);
 	expect(statSync(file).mtimeMs).toBe(before);
 });
 
 test('startup survives a parseable but wrong live-games.json', async () => {
 	for (const body of ['{}', '[{"foo":1}]', '[null, 5]']) {
-		writeFileSync(join(dir, 'live-games.json'), body);
+		writeFileSync(join(t.dir, 'live-games.json'), body);
 		const s = await start();
 		const h = await host(s);
 		expect(h.code).toHaveLength(4);
 		await s.close();
-		servers = [];
-		clients.forEach((c) => c.socket.close());
-		clients = [];
-		rmSync(join(dir, 'live-games.json.bak'), { force: true });
+		t.servers = [];
+		t.clients.forEach((c) => c.socket.close());
+		t.clients = [];
+		rmSync(join(t.dir, 'live-games.json.bak'), { force: true });
 	}
 });
 
@@ -468,13 +387,13 @@ test('claimed pair token stays consumed across a restart', async () => {
 	const pair = (await h.c.emit('host:pair')) as { ok: true; path: string };
 	const token = pair.path.split('/').pop();
 	// issuing persisted immediately: a restart before claim still honours it
-	const peek = JSON.parse(readFileSync(join(dir, 'live-games.json'), 'utf8'));
+	const peek = JSON.parse(readFileSync(join(t.dir, 'live-games.json'), 'utf8'));
 	expect(peek[0].secrets.pairTokens).toHaveLength(1);
 	const other = await client(s1);
 	expect(await other.emit('host:claim', { token })).toMatchObject({ ok: true });
-	clients.forEach((c) => c.socket.close());
+	t.clients.forEach((c) => c.socket.close());
 	await s1.close();
-	servers = [];
+	t.servers = [];
 	const s2 = await start();
 	const again = await client(s2);
 	expect(await again.emit('host:claim', { token })).toEqual({ ok: false, error: 'invalidSecret' });

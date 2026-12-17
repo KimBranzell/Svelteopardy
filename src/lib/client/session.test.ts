@@ -265,3 +265,15 @@ test('status starts online if socket already connected; remember resets removed'
 	expect(s.removed).toBe(false);
 	expect(s.creds).toBeNull();
 });
+
+test('listeners are registered once per socket, however often roles switch (finding #13)', () => {
+	const s = createSession(sock, memStorage());
+	s.useRole('host');
+	s.useRole('tv');
+	s.useRole('player');
+	sock.connect();
+	sock.disconnect();
+	sock.connect();
+	for (const ev of ['connect', 'disconnect', 'view', 'removed'])
+		expect(sock.handlers[ev]?.length).toBe(1);
+});
