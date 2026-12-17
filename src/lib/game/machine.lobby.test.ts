@@ -110,9 +110,9 @@ describe('lobby', () => {
 		expect(on.players[0].connected).toBe(true);
 	});
 
-	test('non-lobby actions are wrongPhase for now', () => {
+	test('not-yet-implemented actions are wrongPhase', () => {
 		const s = fresh();
-		expect(reduce(s, { type: 'tick' }, 0).error).toBe('wrongPhase');
+		expect(reduce(s, { type: 'undo' }, 0).error).toBe('wrongPhase');
 	});
 });
 
