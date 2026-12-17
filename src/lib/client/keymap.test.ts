@@ -25,6 +25,17 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 		lockedOut: [],
 		canUndo: true,
 		settings: { buzzMs: 10000, answerMs: 15000, earlyPenaltyMs: 500, maxPlayers: 6 },
+		round: 0,
+		roundCount: 1,
+		controlId: null,
+		wager: null,
+		final: null,
+		wagerCells: [],
+		finalWagers: {},
+		finalAnswers: {},
+		finalOrder: [],
+		options: { rounds: 1, final: false },
+		available: { rounds2: false, final: false },
 		...over
 	};
 }

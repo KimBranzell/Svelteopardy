@@ -1,5 +1,5 @@
-import { clueAt, currentBoard, valueAt } from './machine.ts';
-import type { CellRef, Clue, GameState, Phase, PlayerId, Settings } from './types.ts';
+import { availableOptions, clueAt, currentBoard, valueAt, wagerBounds } from './machine.ts';
+import type { CellRef, Clue, GameState, Phase, PlayerId, PlayOptions, Settings } from './types.ts';
 
 export interface PublicPlayer {
 	id: PlayerId;
@@ -23,7 +23,41 @@ export interface Timing {
 	buzzMs: number;
 	answerMs: number;
 }
-export interface TvView {
+/** The insats of a wager-tile clue; `amount` is null until it is public (wagerAnswering). */
+export interface WagerView {
+	playerId: PlayerId;
+	amount: number | null;
+}
+export interface FinalReveal {
+	playerId: PlayerId;
+	answer: string | null;
+	correct: boolean | null;
+	wager: number | null;
+}
+export interface FinalView {
+	category: string;
+	/** From finalAnswering on (host: always). */
+	question: string | null;
+	wageredIds: PlayerId[];
+	answeredIds: PlayerId[];
+	reveal: FinalReveal | null;
+	/** The correct answer: host always, TV and players once a reveal step is judged. */
+	answer: string | null;
+}
+/** Fields every role gets; 0-based `round` like GameState. */
+export interface RoundFields {
+	round: number;
+	roundCount: number;
+	controlId: PlayerId | null;
+	wager: WagerView | null;
+	final: FinalView | null;
+}
+export type Prompt =
+	| null
+	| { kind: 'wager'; min: number; max: number }
+	| { kind: 'finalWager'; min: 0; max: number; current: number | null }
+	| { kind: 'finalAnswer'; deadline: number; current: string };
+export interface TvView extends RoundFields {
 	role: 'tv';
 	code: string;
 	version: number;
@@ -46,6 +80,12 @@ export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	lockedOut: PlayerId[];
 	canUndo: boolean;
 	settings: Settings;
+	wagerCells: CellRef[];
+	finalWagers: Record<PlayerId, number>;
+	finalAnswers: Record<PlayerId, string>;
+	finalOrder: PlayerId[];
+	options: PlayOptions;
+	available: { rounds2: boolean; final: boolean };
 }
 export type MyStatus =
 	| 'idle'
@@ -54,8 +94,10 @@ export type MyStatus =
 	| 'open'
 	| 'answering'
 	| 'otherAnswering'
-	| 'lockedOut';
-export interface PlayerView {
+	| 'lockedOut'
+	/** Setting a wager: the phase's player in `wager`, eligible players in `finalWagering`. */
+	| 'wagering';
+export interface PlayerView extends RoundFields {
 	role: 'player';
 	code: string;
 	version: number;
@@ -71,6 +113,8 @@ export interface PlayerView {
 	timedOut: boolean;
 	timing: Timing;
 	answeringName: string | null;
+	hasControl: boolean;
+	prompt: Prompt;
 }
 export type AnyView = HostView | TvView | PlayerView;
 
@@ -112,25 +156,70 @@ function deadlineOf(phase: Phase): number | null {
 }
 
 function answeringId(phase: Phase): PlayerId | null {
-	return phase.kind === 'answering' ? phase.playerId : null;
+	return phase.kind === 'answering' || phase.kind === 'wager' || phase.kind === 'wagerAnswering'
+		? phase.playerId
+		: null;
 }
 
 function correctId(phase: Phase): PlayerId | null {
 	return phase.kind === 'revealed' ? phase.correctPlayerId : null;
 }
 
-function clueView(s: GameState, includeAnswer: boolean): CurrentClueView | null {
+function clueView(s: GameState, includeAnswer: boolean, host = false): CurrentClueView | null {
 	const cell = cellOf(s.phase);
 	if (!cell) return null;
+	const hideQuestion = s.phase.kind === 'wager' && !host;
 	const clue = clueAt(s, cell);
 	const view: CurrentClueView = {
 		cell: { category: cell.category, row: cell.row },
 		category: currentBoard(s).categories[cell.category]!.name,
 		value: valueAt(s, cell),
-		question: clue.question
+		question: hideQuestion ? '' : clue.question
 	};
 	if (includeAnswer) view.answer = clue.answer;
 	return view;
+}
+
+function wagerView(s: GameState): WagerView | null {
+	const p = s.phase;
+	if (p.kind === 'wager') return { playerId: p.playerId, amount: null };
+	if (p.kind === 'wagerAnswering') return { playerId: p.playerId, amount: p.wager };
+	return null;
+}
+
+const FINAL_SHOWN = ['finalCategory', 'finalWagering', 'finalAnswering', 'finalReveal'];
+
+/** `viewer`: a player id sees their own wager at a reveal step; 'host' sees everything. */
+function finalView(s: GameState, viewer: PlayerId | 'host' | null): FinalView | null {
+	const f = s.final;
+	if (!f || !s.options.final) return null;
+	const host = viewer === 'host';
+	const p = s.phase;
+	// Finished: only a game that really ran the final (finalOrder is set when answering ends).
+	const played = p.kind === 'finished' && s.finalOrder.length > 0;
+	if (!host && !FINAL_SHOWN.includes(p.kind) && !played) return null;
+	const questionOut = p.kind === 'finalAnswering' || p.kind === 'finalReveal' || played;
+	let reveal: FinalReveal | null = null;
+	let judged = played;
+	if (p.kind === 'finalReveal') {
+		const id = s.finalOrder[p.index];
+		judged = p.judged || p.index > 0;
+		if (id !== undefined)
+			reveal = {
+				playerId: id,
+				answer: s.finalAnswers[id] ?? '',
+				correct: p.judged ? p.correct : null,
+				wager: p.judged || id === viewer || host ? (s.finalWagers[id] ?? 0) : null
+			};
+	}
+	return {
+		category: f.category,
+		question: host || questionOut ? f.question : null,
+		wageredIds: s.finalPlayers.filter((id) => id in s.finalWagers),
+		answeredIds: s.finalPlayers.filter((id) => (s.finalAnswers[id] ?? '') !== ''),
+		reveal,
+		answer: host || judged ? f.answer : null
+	};
 }
 
 function common(s: GameState, now: number) {
@@ -144,7 +233,11 @@ function common(s: GameState, now: number) {
 		correctPlayerId: correctId(s.phase),
 		deadline: deadlineOf(s.phase),
 		timedOut: s.phase.kind === 'revealed' && s.phase.timedOut === true,
-		timing: { buzzMs: s.settings.buzzMs, answerMs: s.settings.answerMs }
+		timing: { buzzMs: s.settings.buzzMs, answerMs: s.settings.answerMs },
+		round: s.round,
+		roundCount: s.options.rounds,
+		controlId: s.controlId,
+		wager: wagerView(s)
 	};
 }
 
@@ -153,7 +246,8 @@ export function tvView(s: GameState, now: number): TvView {
 		role: 'tv',
 		...common(s, now),
 		board: boardView(s),
-		clue: clueView(s, s.phase.kind === 'revealed')
+		clue: clueView(s, s.phase.kind === 'revealed'),
+		final: finalView(s, null)
 	};
 }
 
@@ -165,10 +259,17 @@ export function hostView(s: GameState, now: number): HostView {
 			...boardView(s),
 			clues: currentBoard(s).categories.map((c) => c.clues.map((q) => ({ ...q })))
 		},
-		clue: clueView(s, true),
+		clue: clueView(s, true, true),
+		final: finalView(s, 'host'),
 		lockedOut: [...s.lockedOut],
 		canUndo: s.undo.length > 0,
-		settings: { ...s.settings }
+		settings: { ...s.settings },
+		wagerCells: (s.wagerCells[s.round] ?? []).map((c) => ({ ...c })),
+		finalWagers: { ...s.finalWagers },
+		finalAnswers: { ...s.finalAnswers },
+		finalOrder: [...s.finalOrder],
+		options: { ...s.options },
+		available: availableOptions(s)
 	};
 }
 
@@ -188,9 +289,30 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 	)
 		status = 'lockedOut';
 	else if ((phase.kind === 'reading' || phase.kind === 'open') && penalized) status = 'penalized';
+	else if (phase.kind === 'wager' && answering === playerId) status = 'wagering';
 	else if (answering !== null) status = 'otherAnswering';
+	else if (phase.kind === 'finalWagering' && s.finalPlayers.includes(playerId)) status = 'wagering';
+	else if (phase.kind === 'finalAnswering' && s.finalPlayers.includes(playerId))
+		status = 'answering';
 	else if (phase.kind === 'reading') status = 'locked';
 	else if (phase.kind === 'open') status = 'open';
+
+	let prompt: Prompt = null;
+	if (phase.kind === 'wager' && phase.playerId === playerId)
+		prompt = { kind: 'wager', ...wagerBounds(s, playerId) };
+	else if (phase.kind === 'finalWagering' && s.finalPlayers.includes(playerId))
+		prompt = {
+			kind: 'finalWager',
+			min: 0,
+			max: Math.max(0, me.score),
+			current: s.finalWagers[playerId] ?? null
+		};
+	else if (phase.kind === 'finalAnswering' && s.finalPlayers.includes(playerId))
+		prompt = {
+			kind: 'finalAnswer',
+			deadline: phase.deadline,
+			current: s.finalAnswers[playerId] ?? ''
+		};
 
 	const cell = cellOf(phase);
 	const rank = 1 + s.players.filter((p) => p.score > me.score).length;
@@ -202,7 +324,11 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 		players,
 		deadline,
 		timedOut,
-		timing
+		timing,
+		round,
+		roundCount,
+		controlId,
+		wager
 	} = common(s, now);
 	return {
 		role: 'player',
@@ -221,6 +347,13 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 		deadline,
 		timedOut,
 		timing,
+		round,
+		roundCount,
+		controlId,
+		wager,
+		final: finalView(s, playerId),
+		hasControl: s.controlId === playerId,
+		prompt,
 		answeringName: answering ? (s.players.find((p) => p.id === answering)?.name ?? null) : null
 	};
 }

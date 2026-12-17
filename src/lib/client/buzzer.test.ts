@@ -19,6 +19,13 @@ function view(status: MyStatus, extra: Partial<PlayerView> = {}): PlayerView {
 		timedOut: false,
 		timing: { buzzMs: 10000, answerMs: 15000 },
 		answeringName: null,
+		round: 0,
+		roundCount: 1,
+		controlId: null,
+		wager: null,
+		final: null,
+		hasControl: false,
+		prompt: null,
 		...extra
 	};
 }
