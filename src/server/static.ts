@@ -38,6 +38,20 @@ export function diskAssets(root: string): AssetReader {
 	};
 }
 
+/** Reads assets embedded in a Node single-executable app; null when not running as one. */
+export function seaAssets(): AssetReader | null {
+	// getBuiltinModule instead of a static import: Vite (vitest) does not know `node:sea`.
+	const sea = process.getBuiltinModule?.('node:sea') as typeof import('node:sea') | undefined;
+	if (!sea?.isSea()) return null;
+	return (path) => {
+		try {
+			return Buffer.from(sea.getAsset(path));
+		} catch {
+			return null;
+		}
+	};
+}
+
 function send(
 	res: ServerResponse,
 	status: number,

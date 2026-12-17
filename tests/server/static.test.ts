@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createStaticHandler, diskAssets } from '../../src/server/static.ts';
+import { createStaticHandler, diskAssets, seaAssets } from '../../src/server/static.ts';
 
 const files = new Map<string, Buffer>([
 	['index.html', Buffer.from('<!doctype html><title>spa</title>')],
@@ -135,5 +135,11 @@ describe('diskAssets', () => {
 		const read = diskAssets(join(tmp, 'build'));
 		expect(read('../outside.txt')).toBeNull();
 		expect(read('../build-secret/s.txt')).toBeNull();
+	});
+});
+
+describe('seaAssets', () => {
+	test('returns null when not running as a single-executable app', () => {
+		expect(seaAssets()).toBeNull();
 	});
 });
