@@ -49,11 +49,16 @@ export function createSession(
 	interface Queued {
 		send: () => void;
 		expired: () => boolean;
+		drop: () => void;
 	}
 	let queue: Queued[] = [];
 	let ready = socket.connected;
+	// Bumped on every connect/disconnect so a resume from an earlier connection can't
+	// release the queue (it may settle by timeout while we are offline again).
+	let connection = 0;
 
 	function flush() {
+		if (!socket.connected) return;
 		ready = true;
 		const due = queue;
 		queue = [];
@@ -63,6 +68,12 @@ export function createSession(
 	function request<T>(event: string, payload: unknown, direct: boolean): Promise<{ ok: true } & T> {
 		return new Promise((resolve, reject) => {
 			let done = false;
+			const drop = () => {
+				if (done) return;
+				done = true;
+				clearTimeout(timer);
+				reject('notAllowed' as ErrorCode);
+			};
 			const timer = setTimeout(() => {
 				if (done) return;
 				done = true;
@@ -87,7 +98,7 @@ export function createSession(
 				else socket.emit(event, payload, ack);
 			};
 			if (direct || (socket.connected && ready)) send();
-			else queue.push({ send, expired: () => done });
+			else queue.push({ send, expired: () => done, drop });
 		});
 	}
 
@@ -150,6 +161,10 @@ export function createSession(
 		if (role !== r) {
 			view = null;
 			offset = 0;
+			// Calls queued under another role must never go out under this one.
+			const stale = queue;
+			queue = [];
+			for (const q of stale) q.drop();
 		}
 		role = r;
 		removed = false;
@@ -160,11 +175,15 @@ export function createSession(
 	socket.on('connect', () => {
 		status = 'online';
 		ready = false;
-		resume().finally(flush);
+		const mine = ++connection;
+		resume().finally(() => {
+			if (mine === connection) flush();
+		});
 	});
 	socket.on('disconnect', () => {
 		status = 'offline';
 		ready = false;
+		connection++;
 	});
 	socket.on('view', (v: AnyView) => {
 		if (role && v.role !== role) return;

@@ -311,6 +311,48 @@ test('a call made while offline waits for resume, then is sent once', async () =
 	expect(sock.sent.map((x) => x.ev)).toEqual(['resume', 'resume', 'host:action']);
 });
 
+// R39: a resume from a connection that has since dropped must not release the queue.
+test('a stale resume settling while offline does not send queued calls', async () => {
+	const st = memStorage({ [KEY]: JSON.stringify(creds) });
+	const acks: ((r: unknown) => void)[] = [];
+	const real = sock.emit.bind(sock);
+	sock.emit = (ev: string, ...a: any[]) => {
+		if (ev === 'resume') {
+			sock.sent.push({ ev, args: a });
+			acks.push(a.at(-1));
+			return;
+		}
+		real(ev, ...a);
+	};
+	const s = createSession(sock, st);
+	s.useRole('host');
+	sock.connect();
+	sock.disconnect();
+	const p = s.call('host:action', { type: 'judge', correct: true });
+	acks[0]({ ok: true });
+	await flush();
+	expect(sock.sent.filter((x) => x.ev === 'host:action')).toHaveLength(0);
+	sock.connect();
+	await flush();
+	// The new connection's resume is still pending: hold back.
+	expect(sock.sent.filter((x) => x.ev === 'host:action')).toHaveLength(0);
+	acks[1]({ ok: true });
+	await expect(p).resolves.toEqual({ ok: true });
+	expect(sock.sent.map((x) => x.ev)).toEqual(['resume', 'resume', 'host:action']);
+});
+
+test('switching role drops calls queued for the previous role', async () => {
+	const s = createSession(sock, memStorage());
+	s.useRole('host');
+	const p = s.call('host:action', { type: 'undo' });
+	const assertion = expect(p).rejects.toBe('notAllowed');
+	s.useRole('player');
+	await assertion;
+	sock.connect();
+	await flush();
+	expect(sock.sent.filter((x) => x.ev === 'host:action')).toHaveLength(0);
+});
+
 test('a queued call whose timeout fired is never sent', async () => {
 	vi.useFakeTimers();
 	const s = createSession(sock, memStorage());
