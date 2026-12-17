@@ -3,13 +3,15 @@ import { clueAt, createGame, reduce, valueAt } from './machine.ts';
 import { sampleBoard, sampleGameBoard } from './sampleBoard.ts';
 import type { Action, CellRef, GameState } from './types.ts';
 
+/** These tests script plain clues; wager tiles are covered in machine.wager.test.ts. */
+const noTiles = (s: GameState): GameState => ({ ...s, wagerCells: s.wagerCells.map(() => []) });
 const ok = (s: GameState, a: Action, now = 0) => {
 	const r = reduce(s, a, now);
 	expect(r.error).toBeUndefined();
 	return r.state;
 };
 const started = (): GameState => {
-	let s = createGame('KXTP', sampleGameBoard);
+	let s = noTiles(createGame('KXTP', sampleGameBoard));
 	for (const [id, name] of [
 		['A', 'Anna'],
 		['B', 'Bo'],
@@ -117,7 +119,12 @@ describe('question flow', () => {
 	});
 
 	test('tick elsewhere is a silent no-op', () => {
-		for (const s of [createGame('KXTP', sampleGameBoard), started(), reading(), answering()]) {
+		for (const s of [
+			noTiles(createGame('KXTP', sampleGameBoard)),
+			started(),
+			reading(),
+			answering()
+		]) {
 			const r = reduce(s, { type: 'tick' }, 1e9);
 			expect(r.state).toBe(s);
 			expect(r.error).toBeUndefined();
@@ -202,7 +209,7 @@ describe('question flow', () => {
 	});
 
 	test('end from any phase → finished', () => {
-		for (const s of [createGame('KXTP', sampleGameBoard), started(), open(), answering()])
+		for (const s of [noTiles(createGame('KXTP', sampleGameBoard)), started(), open(), answering()])
 			expect(ok(s, { type: 'end' }).phase).toEqual({ kind: 'finished' });
 	});
 

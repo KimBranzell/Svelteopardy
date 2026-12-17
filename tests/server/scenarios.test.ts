@@ -89,7 +89,7 @@ test('3. A and B buzz, A wrong: B is not locked out and can answer', async () =>
 test('4. host judges many buzzes on one question: wrong, wrong, right', async () => {
 	const { h, players } = await lobby(['Anna', 'Bo', 'Cy']);
 	const [a, b, c] = players;
-	await openQuestion(h, 0, 1); // 200
+	await openQuestion(h, 0, 0); // 100; row 0 never holds a wager tile
 	for (const p of [a!, b!]) {
 		expect(await p.c.emit('player:buzz')).toEqual({ ok: true });
 		expect(await act(h, { type: 'judge', correct: false })).toEqual({ ok: true });
@@ -98,7 +98,7 @@ test('4. host judges many buzzes on one question: wrong, wrong, right', async ()
 	expect(await act(h, { type: 'judge', correct: true })).toEqual({ ok: true });
 	const hv = await h.c.until<HostView>((v) => v.phase === 'revealed');
 	const score = (id: string) => hv.players.find((p) => p.id === id)!.score;
-	expect([score(a!.playerId), score(b!.playerId), score(c!.playerId)]).toEqual([-200, -200, 200]);
+	expect([score(a!.playerId), score(b!.playerId), score(c!.playerId)]).toEqual([-100, -100, 100]);
 });
 
 test('5. server owns time: views carry serverNow + deadline and the server closes the question', async () => {
@@ -115,7 +115,7 @@ test('5. server owns time: views carry serverNow + deadline and the server close
 	expect(revealed.phase).toBe('revealed');
 	// and an early buzz in `reading` carries a 500 ms server-side penalty
 	await act(h, { type: 'backToBoard' });
-	await act(h, cell(0, 1));
+	await act(h, cell(1, 0)); // row 0 never holds a wager tile
 	expect(await a!.c.emit('player:buzz')).toEqual({ ok: false, error: 'tooEarly' });
 	const pen = await a!.c.until<PlayerView>((v) => v.penalizedUntil !== null);
 	expect(pen.penalizedUntil! - pen.serverNow).toBeGreaterThan(0);

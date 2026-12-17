@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MIN_PLAYERS } from './constants.ts';
+import { DEFAULT_SETTINGS, MIN_PLAYERS, MIN_WAGER, WAGER_TILES } from './constants.ts';
 import { normalizeName } from './code.ts';
 import type {
 	Action,
@@ -26,14 +26,26 @@ function finiteOnly(settings?: Partial<Settings>): Partial<Settings> {
 const emptyGrid = (board: Board): boolean[][] =>
 	board.categories.map((c) => c.clues.map(() => false));
 
+/** Hidden wager tiles per round: never row 0, never two in one category. */
+export function placeWagerCells(board: GameBoard, random: () => number): CellRef[][] {
+	return board.rounds.map((round, i) => {
+		const categories = round.categories.map((_, c) => c);
+		const rows = round.values.length - 1;
+		const cells: CellRef[] = [];
+		for (let n = 0; n < Math.min(WAGER_TILES[i] ?? 1, categories.length); n++) {
+			const [category] = categories.splice(Math.floor(random() * categories.length), 1);
+			cells.push({ category: category!, row: 1 + Math.floor(random() * rows) });
+		}
+		return cells;
+	});
+}
+
 export function createGame(
 	code: string,
 	board: GameBoard,
 	settings?: Partial<Settings>,
 	random: () => number = Math.random
 ): GameState {
-	// Wager tiles are placed by a later task; `random` is accepted for it.
-	void random;
 	return {
 		code,
 		rounds: board.rounds,
@@ -41,7 +53,7 @@ export function createGame(
 		round: 0,
 		options: { rounds: board.rounds.length === 2 ? 2 : 1, final: board.final !== null },
 		controlId: null,
-		wagerCells: board.rounds.map(() => []),
+		wagerCells: placeWagerCells(board, random),
 		finalWagers: {},
 		finalAnswers: {},
 		finalOrder: [],
@@ -78,6 +90,18 @@ function afterRound(state: GameState): Phase {
 	if (state.options.rounds > state.round + 1)
 		return { kind: 'intermission', nextRound: state.round + 1 };
 	return { kind: 'finished' }; // the final is wired in a later task
+}
+
+export function wagerBounds(s: GameState, playerId: PlayerId): { min: number; max: number } {
+	const score = s.players.find((p) => p.id === playerId)?.score ?? 0;
+	return { min: MIN_WAGER, max: Math.max(score, ...currentBoard(s).values) };
+}
+
+/** Lowest score among present players; ties go to the earliest joiner. */
+function lowestFirst(players: Player[]): PlayerId | null {
+	let best: Player | null = null;
+	for (const p of players) if (!best || p.score < best.score) best = p;
+	return best?.id ?? null;
 }
 
 function reject(state: GameState, error: NonNullable<ReduceResult['error']>): ReduceResult {
@@ -166,6 +190,14 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 						phase: { kind: 'open', cell: phase.cell, deadline: now + state.settings.buzzMs }
 					});
 			}
+			if (
+				(phase.kind === 'wager' || phase.kind === 'wagerAnswering') &&
+				phase.playerId === action.playerId
+			)
+				return accept(state, {
+					players,
+					phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: null }
+				});
 			return accept(state, { players });
 		}
 		case 'setConnected': {
@@ -227,7 +259,36 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (state.phase.kind !== 'board') return reject(state, 'wrongPhase');
 			if (!validCell(state, action.cell)) return reject(state, 'wrongPhase');
 			if (state.played[action.cell.category]![action.cell.row]) return reject(state, 'cellPlayed');
+			const isWager = state.wagerCells[state.round]?.some(
+				(c) => c.category === action.cell.category && c.row === action.cell.row
+			);
+			if (isWager) {
+				const holder = state.players.some((p) => p.id === state.controlId)
+					? state.controlId
+					: lowestFirst(state.players);
+				if (holder === null) return reject(state, 'wrongPhase');
+				return accept(state, {
+					phase: { kind: 'wager', cell: action.cell, playerId: holder },
+					lockedOut: []
+				});
+			}
 			return accept(state, { phase: { kind: 'reading', cell: action.cell }, lockedOut: [] });
+		}
+		case 'wager': {
+			const phase = state.phase;
+			if (phase.kind !== 'wager') return reject(state, 'wrongPhase');
+			if (action.playerId !== phase.playerId) return reject(state, 'notYourTurn');
+			const { min, max } = wagerBounds(state, phase.playerId);
+			if (!Number.isInteger(action.amount) || action.amount < min || action.amount > max)
+				return reject(state, 'invalidWager');
+			return accept(state, {
+				phase: {
+					kind: 'wagerAnswering',
+					cell: phase.cell,
+					playerId: phase.playerId,
+					wager: action.amount
+				}
+			});
 		}
 		case 'openBuzzers': {
 			if (state.phase.kind !== 'reading') return reject(state, 'wrongPhase');
@@ -269,6 +330,26 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'judge': {
 			const phase = state.phase;
+			if (phase.kind === 'wagerAnswering') {
+				if (action.expect !== undefined && action.expect !== phase.playerId)
+					return reject(state, 'answererChanged');
+				const delta = action.correct ? phase.wager : -phase.wager;
+				return accept(
+					state,
+					withUndo(state, {
+						players: state.players.map((p) =>
+							p.id === phase.playerId ? { ...p, score: p.score + delta } : p
+						),
+						...(action.correct ? { controlId: phase.playerId } : {}),
+						phase: {
+							kind: 'revealed',
+							cell: phase.cell,
+							correctPlayerId: action.correct ? phase.playerId : null,
+							wager: phase.wager
+						}
+					})
+				);
+			}
 			if (phase.kind !== 'answering') return reject(state, 'wrongPhase');
 			if (action.expect !== undefined && action.expect !== phase.playerId)
 				return reject(state, 'answererChanged');
@@ -309,7 +390,13 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'reveal': {
 			const phase = state.phase;
-			if (phase.kind !== 'reading' && phase.kind !== 'open' && phase.kind !== 'answering')
+			if (
+				phase.kind !== 'reading' &&
+				phase.kind !== 'open' &&
+				phase.kind !== 'answering' &&
+				phase.kind !== 'wager' &&
+				phase.kind !== 'wagerAnswering'
+			)
 				return reject(state, 'wrongPhase');
 			return accept(state, {
 				phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: null }
@@ -364,6 +451,11 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 						? { kind: 'open', cell: phase.cell, deadline: now + state.settings.buzzMs }
 						: { kind: 'revealed', cell: phase.cell, correctPlayerId: null };
 			}
+			if (
+				(phase.kind === 'wager' || phase.kind === 'wagerAnswering') &&
+				!players.some((p) => p.id === (phase as { playerId: PlayerId }).playerId)
+			)
+				phase = { kind: 'revealed', cell: phase.cell, correctPlayerId: null };
 			return accept(state, {
 				players,
 				lockedOut,

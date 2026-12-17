@@ -10,6 +10,8 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
 	notEnoughPlayers: 'Det krävs minst 2 spelare för att starta.',
 	wrongPhase: 'Det går inte att göra just nu.',
 	cellPlayed: 'Den frågan är redan spelad.',
+	invalidWager: 'Ogiltig insats. Välj ett helt belopp inom gränserna.',
+	notYourTurn: 'Det är inte din tur.',
 	unknownPlayer: 'Spelaren finns inte längre i spelet.',
 	tooEarly: 'För tidigt! Vänta tills knappen lyser.',
 	penalized: 'Du låstes en kort stund efter förtidstrycket.',

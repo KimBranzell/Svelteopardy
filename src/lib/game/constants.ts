@@ -9,3 +9,5 @@ export const DEFAULT_SETTINGS: Settings = {
 	earlyPenaltyMs: 500,
 	maxPlayers: 6
 };
+export const MIN_WAGER = 5;
+export const WAGER_TILES = [1, 2];

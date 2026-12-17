@@ -43,7 +43,7 @@ describe('options and control at start', () => {
 		expect(s.rounds).toHaveLength(2);
 		expect(s.round).toBe(0);
 		expect(s.final).toEqual(full.final);
-		expect(s.wagerCells).toEqual([[], []]);
+		expect(s.wagerCells.map((r) => r.length)).toEqual([1, 2]);
 		expect(s.controlId).toBeNull();
 		expect(s.finalOrder).toEqual([]);
 		expect(currentBoard(s)).toBe(sampleBoard);
@@ -161,11 +161,11 @@ describe('rounds', () => {
 	test('round 2 clues use round 2 values', () => {
 		let s = ok(started(full), { type: 'endRound' });
 		s = ok(s, { type: 'nextRound' });
-		s = ok(s, { type: 'select', cell: { category: 0, row: 1 } });
+		s = ok(s, { type: 'select', cell: { category: 0, row: 0 } }); // row 0 never holds a tile
 		s = ok(s, { type: 'openBuzzers' });
 		s = ok(s, { type: 'buzz', playerId: 'A' });
 		s = ok(s, { type: 'judge', correct: true });
-		expect(score(s, 'A')).toBe(400);
+		expect(score(s, 'A')).toBe(200);
 	});
 
 	test('undo of the last backToBoard returns to the same round board', () => {

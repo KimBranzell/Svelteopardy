@@ -41,12 +41,18 @@ export type Phase =
 	| { kind: 'reading'; cell: CellRef }
 	| { kind: 'open'; cell: CellRef; deadline: number }
 	| { kind: 'answering'; cell: CellRef; playerId: PlayerId; deadline: number }
+	/** A wager tile (insatsruta) was picked; `playerId` sets the wager. */
+	| { kind: 'wager'; cell: CellRef; playerId: PlayerId }
+	/** No buzzing and no time limit; the host judges. */
+	| { kind: 'wagerAnswering'; cell: CellRef; playerId: PlayerId; wager: number }
 	| {
 			kind: 'revealed';
 			cell: CellRef;
 			correctPlayerId: PlayerId | null;
 			/** Set when the buzz window ran out (tick), for "Tiden ute". */
 			timedOut?: boolean;
+			/** Set when the clue came from a wager tile. */
+			wager?: number;
 	  }
 	| { kind: 'intermission'; nextRound: number }
 	| { kind: 'finished' };
@@ -100,6 +106,7 @@ export type Action =
 	| { type: 'endRound' }
 	| { type: 'nextRound'; rand?: number }
 	| { type: 'select'; cell: CellRef }
+	| { type: 'wager'; playerId: PlayerId; amount: number }
 	| { type: 'openBuzzers' }
 	| { type: 'buzz'; playerId: PlayerId }
 	/** `expect`: the player the host is judging; rejected if someone else answers now. */
@@ -117,6 +124,8 @@ export type ErrorCode =
 	| 'notEnoughPlayers'
 	| 'wrongPhase'
 	| 'cellPlayed'
+	| 'invalidWager'
+	| 'notYourTurn'
 	| 'unknownPlayer'
 	| 'tooEarly'
 	| 'penalized'

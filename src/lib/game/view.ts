@@ -96,6 +96,8 @@ function cellOf(phase: Phase): CellRef | null {
 		case 'reading':
 		case 'open':
 		case 'answering':
+		case 'wager':
+		case 'wagerAnswering':
 		case 'revealed':
 			return phase.cell;
 		default:
