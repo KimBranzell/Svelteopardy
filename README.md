@@ -7,7 +7,26 @@ Ett svenskt festquiz i Jeopardy-stil. En person är värd och styr spelet, en TV
 1. Starta programmet (dubbelklicka på `Festquiz.command` eller `festquiz`). Startsidan öppnas i webbläsaren.
 2. Välj ett bräde på startsidan och tryck **Starta**. Öppna TV-vyn på TV:n eller en andra skärm.
 3. Spelarna skannar QR-koden på TV:n med mobilen och skriver sitt namn. Det går också att öppna adressen som visas och skriva in den fyrtecknade spelkoden.
-4. När minst två har gått med trycker värden på **Starta**. Värden styr med tangentbordet: kolumnsiffra och radsiffra väljer ruta, mellanslag öppnar buzzers, `R` är rätt, `F` är fel, `Z` ångrar och `Esc` visar svaret och går tillbaka till spelplanen.
+4. När minst två har gått med väljer värden hur kvällen ser ut (se nedan) och trycker på **Starta**. Värden styr med tangentbordet: kolumnsiffra och radsiffra väljer ruta, mellanslag öppnar buzzers, `R` är rätt, `F` är fel, `Z` ångrar och `Esc` visar svaret och går tillbaka till spelplanen.
+
+### En kväll: kontroll, omgångar, insatsruta och final
+
+- **Alternativ i lobbyn:** _En omgång_ eller _Två omgångar_, och _Med final_. Valen är bara öppna när brädet har en komplett omgång 2 respektive en final.
+- **Kontroll:** den som svarade rätt senast väljer nästa ruta (markerat `Väljer` på spelarkortet). Vid start av en omgång får den med lägst poäng kontrollen, vid lika slumpas den. Värden kan ge kontrollen till någon annan under **Justera**.
+- **Insatsruta:** några dolda rutor per omgång (en i omgång 1, två i omgång 2, aldrig översta raden) är insatsrutor. Den som har kontrollen satsar själv i mobilen, eller värden gör det åt hen, innan frågan visas. Insatsen är minst 5 och högst det större av spelarens poäng och omgångens högsta rutvärde. Rätt ger insatsen, fel drar den, och ingen annan får buzza. Insatsrutorna syns bara för värden.
+- **Omgångsbyte:** värden väljer **Meny → Avsluta omgången**. Efter omgång 1 kommer ett mellanspel och sedan omgång 2 med nya kategorier.
+- **Final:** först visas kategorin. Alla med mer än 0 poäng när insatserna öppnas deltar; de satsar i mobilen mellan 0 och sina poäng. Den som inte hinner satsa satsar 0. Sedan visas frågan och spelarna har 30 sekunder på sig att skriva sitt svar (max 120 tecken); det som står i rutan när tiden är ute räknas. Svaren avslöjas ett i taget, den med lägst poäng först (vid lika i den ordning de gick med), och värden dömer varje svar med `R` eller `F`. Insatsen läggs till eller dras av, och därefter är kvällen slut.
+
+### Värdens tangenter
+
+| Tangent                                 | Gör                                                              |
+| --------------------------------------- | ---------------------------------------------------------------- |
+| Kolumnsiffra, radsiffra (t.ex. `3` `2`) | Väljer ruta. Kolumnsiffran väntar 1,5 s på radsiffran            |
+| Mellanslag                              | Öppnar buzzers                                                   |
+| `R` / `F`                               | Rätt / fel på den som svarar, en insatsfråga eller ett finalsvar |
+| `Esc`                                   | Visar svaret, och sedan tillbaka till spelplanen                 |
+| `Z`                                     | Ångrar senaste poängändringen                                    |
+| `Enter`                                 | Går vidare på den markerade knappen (mellanspel, final)          |
 
 Stänger du programmet och startar det igen fortsätter pågående spel där de var, och spelare och TV hittar tillbaka av sig själva.
 
@@ -31,7 +50,7 @@ Allt du skriver sparas i **frågebanken**. Öppna den från startsidan (**Banken
 - **Bräde:** 3–6 kategorier i kolumner. Välj kategorier ur banken, skapa en ny direkt på brädet (**Ny kategori här**) eller låt **Fyll resten** lägga till kategorier du inte spelat på länge. Ändringar sparas automatiskt. En kategori kan ligga på flera bräden, och ändrar du den ändras den på alla.
 - **Starta:** när brädet visar **Klart att spela** startar du det från brädets sida eller från startsidan. Raderar du en kategori som ett bräde använder blir platsen tom och brädet går inte att starta förrän du fyllt den.
 - **Pågående spel:** ett spel behåller sina frågor från start. Ändrar du en kategori mitt under kvällen märker spelarna ingenting.
-- Omgång 2 och final kan redan läggas in på ett bräde, men än så länge spelas bara omgång 1.
+- **Omgång 2 och final:** ett bräde kan ha en andra omgång och en final (kategori, fråga och svar). Då kan värden välja _Två omgångar_ och _Med final_ i lobbyn.
 
 ### Var banken ligger
 
@@ -69,4 +88,4 @@ Mer: [designspecen](docs/superpowers/specs/2026-12-16-festquiz-omtag-design.md) 
 
 ## Status
 
-Plan 1 (kärnan) och plan 2 (frågebank, brädeditor, export och import, tidsinställningar) är klara. Nästa steg: flera omgångar med insatsruta och final, ljud, AI-förslag på frågor och släppta versioner.
+Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar) och plan 3 (kontroll, två omgångar, insatsrutor och final) är klara. Nästa steg: ljud, AI-förslag på frågor och släppta versioner.
