@@ -2,9 +2,20 @@
 
 Ett svenskt festquiz i Jeopardy-stil. En person är värd och styr spelet, en TV visar spelplanen och 2–6 spelare buzzar in från sina mobiler. Allt går via det lokala nätverket, så det fungerar utan internet.
 
+## Ladda ner
+
+Hämta den senaste versionen på [GitHub Releases](https://github.com/KimBranzell/Svelteopardy/releases/latest). Du behöver inget konto. Välj filen som passar din dator:
+
+- **Mac med Apple-chip (M1 och senare):** `Festquiz-<version>-mac-arm64.zip`
+- **Äldre Mac med Intel-chip:** `Festquiz-<version>-mac-intel.zip`
+- **Windows:** `Festquiz-<version>-windows-x64.exe`
+- **Linux:** `Festquiz-<version>-linux-x64.tar.gz`
+
+![Startsidan med ett bräde som är klart att spela](static/help/start.png)
+
 ## Så spelar du
 
-1. Starta programmet (dubbelklicka på `Festquiz.command` eller `festquiz`). Startsidan öppnas i webbläsaren.
+1. Starta programmet: dubbelklicka på `Festquiz` (Mac) eller på `.exe`-filen (Windows). Startsidan öppnas i webbläsaren. Första gången kan datorn varna, se [Hjälp](#hjälp).
 2. Välj ett bräde på startsidan och tryck **Starta**. Öppna TV-vyn på TV:n eller en andra skärm.
 3. Spelarna skannar QR-koden på TV:n med mobilen och skriver sitt namn. Det går också att öppna adressen som visas och skriva in den fyrtecknade spelkoden.
 4. När minst två har gått med väljer värden hur kvällen ser ut (se nedan) och trycker på **Starta**. Värden styr med tangentbordet: kolumnsiffra och radsiffra väljer ruta, mellanslag öppnar buzzers, `R` är rätt, `F` är fel, `Z` ångrar och `Esc` visar svaret och går tillbaka till spelplanen.
@@ -41,17 +52,41 @@ Ljudet kommer från TV:n, som har högtalarna. Alla ljud skapas i själva progra
 
 Stänger du programmet och startar det igen fortsätter pågående spel där de var, och spelare och TV hittar tillbaka av sig själva.
 
-### macOS och Gatekeeper
-
-Programmet är inte signerat av en registrerad utvecklare. Första gången: försök öppna det, gå sedan till Systeminställningar → Integritet och säkerhet och välj **Öppna ändå**. Alternativt, i Terminal:
-
-```bash
-xattr -cr /sökväg/till/festquiz /sökväg/till/Festquiz.command
-```
-
-Spel och frågebank sparas i `~/Documents/Festquiz` (ändra med miljövariabeln `FESTQUIZ_DATA_DIR`).
-
 Startar du programmet en gång till medan det redan körs öppnas det pågående spelet i webbläsaren i stället för ett nytt program.
+
+![TV-vyn med QR-kod och spelkod](static/help/tv.png)
+![Mobilen där spelaren går med](static/help/mobil.png)
+
+## Hjälp
+
+Samma text finns i programmet under **Hjälp** på startsidan (`/hjalp`).
+
+### Första gången: varningen
+
+Festquiz är inte signerat med ett betalt utvecklarkonto, så datorn varnar första gången. Du behöver bara göra det här en gång.
+
+- **Mac (macOS 15 eller senare):** när du ser ”Apple kunde inte kontrollera…” trycker du på **Klar**. Gå sedan till Systeminställningar → Integritet och säkerhet, scrolla till Säkerhet och tryck på **Öppna ändå**. Skriv ditt lösenord.
+- **Windows:** när du ser ”Windows skyddade datorn” trycker du på **Mer information** och sedan **Kör ändå**.
+
+### Brandväggen
+
+Första gången frågar datorn om Festquiz får ta emot anslutningar. Svara ja, annars kan mobilerna inte gå med. På Windows: **Tillåt åtkomst** för privata nätverk. På Mac: **Tillåt**.
+
+### Mobilerna hittar inte spelet
+
+- Datorn och mobilerna är på samma wifi, inte ett gästnätverk.
+- VPN är avstängt på datorn.
+- Skriv adressen under QR-koden för hand i mobilen.
+- Kolla brandväggen enligt ovan.
+- Stäng Festquiz och starta det igen.
+
+### Stänga Festquiz
+
+På Mac har programmet inget fönster: tryck på **Stäng Festquiz** på startsidan. På Windows trycker du på samma knapp eller stänger det svarta fönstret. Pågående spel sparas.
+
+### Var sparas allt
+
+Spel och frågebank sparas i `Dokument/Festquiz` (`~/Documents/Festquiz`). På Mac frågar datorn första gången om Festquiz får använda Dokument. Programmets logg på Mac ligger i `~/Library/Logs/Festquiz.log`. Mappen kan ändras med miljövariabeln `FESTQUIZ_DATA_DIR`.
 
 ## Frågebanken: egna kategorier och bräden
 
@@ -92,7 +127,9 @@ pnpm install
 pnpm dev          # servern på :4747 och Vite med proxy
 pnpm test         # Vitest: tillståndsmaskin, register, sockets, klient
 pnpm lint && pnpm check
-pnpm build:sea    # dist/festquiz + dist/Festquiz.command (en enda körbar fil)
+pnpm build:sea    # dist/festquiz + dist/Festquiz.app (en enda körbar fil)
+pnpm package      # bygger och skriver releasefilen för den här datorn till dist/release/
+node scripts/smoke.mjs dist/festquiz   # startar bygget och kontrollerar att det svarar
 ```
 
 Node 26. Serverkoden är TypeScript som kan köras direkt av Node (inga `enum`, importer med `.ts`).

@@ -108,6 +108,7 @@ export const host = {
 		quit: 'Stäng Festquiz',
 		quitConfirm: 'Stänga Festquiz? Pågående spel sparas och du fortsätter nästa gång du startar.',
 		quitDone: 'Festquiz är stängt. Du kan stänga fliken.',
+		help: 'Hjälp',
 		gameMeta: (players: number, phase: string) =>
 			`${players === 1 ? '1 spelare' : `${players} spelare`} · ${
 				phase === 'lobby' ? 'väntar på start' : phase === 'finished' ? 'avslutat' : 'pågår'
@@ -795,6 +796,76 @@ export const settings = {
 	aiHasKey: (hint: string) => `Nyckel sparad (${hint}).`,
 	aiRemove: 'Ta bort nyckel',
 	aiRemoving: 'Tar bort…'
+} as const;
+
+export const help = {
+	title: 'Hjälp',
+	back: 'Startsidan',
+	lede: 'Så startar du Festquiz och vad du gör om något krånglar.',
+	version: (v: string) => `Version ${v}`,
+	downloadTitle: 'Ladda ner och starta',
+	downloadLede: 'Hämta rätt fil för din dator på sidan för den senaste versionen.',
+	downloadLink: 'Till nedladdningarna',
+	downloadNewTab: '(öppnas i en ny flik)',
+	macTitle: 'Mac',
+	macSteps: [
+		'Packa upp zip-filen. Du får programmet Festquiz.',
+		'Flytta det till mappen Program om du vill.',
+		'Dubbelklicka på Festquiz. Startsidan öppnas i webbläsaren.'
+	],
+	macPick:
+		'Välj filen med mac-arm64 om din Mac har Apple-chip (M1 eller senare). Välj mac-intel om den är äldre.',
+	winTitle: 'Windows',
+	winSteps: [
+		'Dubbelklicka på filen som slutar på .exe.',
+		'Ett svart fönster öppnas. Det är Festquiz som kör, så låt det vara öppet.',
+		'Startsidan öppnas i webbläsaren.'
+	],
+	warnTitle: 'Första gången: varningen',
+	warnWhy:
+		'Festquiz är inte signerat med ett betalt utvecklarkonto. Därför varnar datorn första gången. Programmet är detsamma ändå, och du behöver bara göra det här en gång.',
+	warnMacTitle: 'Mac (macOS 15 eller senare)',
+	warnMacSteps: [
+		'Du ser texten ”Apple kunde inte kontrollera…”. Tryck på Klar.',
+		'Öppna Systeminställningar och välj Integritet och säkerhet.',
+		'Scrolla ner till Säkerhet. Där står att Festquiz blockerades. Tryck på Öppna ändå.',
+		'Skriv ditt lösenord till datorn. Festquiz startar.'
+	],
+	warnWinTitle: 'Windows',
+	warnWinSteps: [
+		'Du ser texten ”Windows skyddade datorn”. Tryck på Mer information.',
+		'Tryck på Kör ändå.'
+	],
+	firewallTitle: 'Brandväggen',
+	firewallLede:
+		'Första gången frågar datorn om Festquiz får ta emot anslutningar. Svara ja. Annars kan mobilerna inte gå med.',
+	firewallWin: 'Windows: kryssa i Privata nätverk och tryck på Tillåt åtkomst.',
+	firewallMac:
+		'Mac: tryck på Tillåt när det står att Festquiz vill acceptera inkommande nätverksanslutningar.',
+	lostTitle: 'Mobilerna hittar inte spelet',
+	lostLede: 'Gå igenom listan uppifrån.',
+	lostSteps: [
+		'Datorn och mobilerna är på samma wifi. Använd inte ett gästnätverk.',
+		'VPN är avstängt på datorn.',
+		'Skriv adressen under QR-koden för hand i mobilens webbläsare.',
+		'Kolla brandväggen enligt avsnittet ovan.',
+		'Stäng Festquiz och starta det igen.'
+	],
+	quitTitle: 'Stänga Festquiz',
+	quitMac: 'Mac: tryck på Stäng Festquiz på startsidan. Programmet har inget eget fönster.',
+	quitWin: 'Windows: tryck på Stäng Festquiz på startsidan, eller stäng det svarta fönstret.',
+	quitSaved: 'Pågående spel sparas och du fortsätter nästa gång.',
+	savedTitle: 'Var sparas allt',
+	savedText:
+		'Frågor, bräden, inställningar och pågående spel sparas i mappen Dokument/Festquiz på datorn.',
+	savedMac:
+		'På Mac frågar datorn första gången om Festquiz får använda mappen Dokument. Tryck på Tillåt.',
+	savedLog:
+		'På Mac finns en loggfil i Bibliotek/Logs/Festquiz.log. Den kan vara bra att skicka med om du ber om hjälp.',
+	shotsTitle: 'Så ser det ut',
+	shotStart: 'Startsidan med ett bräde som är klart att spela och en Starta-knapp.',
+	shotTv: 'TV-vyn när spelarna samlas, med QR-kod, spelkod och adress.',
+	shotPhone: 'Mobilen där spelaren skriver spelkod och namn för att gå med.'
 } as const;
 
 /** Copy shown by the Node server itself, outside the Svelte app. */

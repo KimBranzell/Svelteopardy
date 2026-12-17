@@ -210,6 +210,7 @@
 				onclick={newBoard}>{host.start.newBoard}</button
 			>
 			<a href="/installningar">{host.start.settings}</a>
+			<a href="/hjalp">{host.start.help}</a>
 		</nav>
 		{#if others.length}
 			<section class="others" aria-labelledby="others-h">
@@ -253,6 +254,7 @@
 	{:else}
 		<h1 class="join-title">{player.join.title}</h1>
 		<JoinForm onjoined={(code) => goto(`/${code}`)} />
+		<p class="helplink"><a href="/hjalp">{host.start.help}</a></p>
 	{/if}
 </main>
 
@@ -445,6 +447,15 @@
 	.linklike:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 3px;
+	}
+
+	.helplink a {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--target-min);
+		color: var(--color-dust);
+		font-weight: 650;
+		text-underline-offset: 0.2em;
 	}
 
 	.quit {
