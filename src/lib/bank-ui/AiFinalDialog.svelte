@@ -30,6 +30,8 @@
 	// 'first' while the first suggestion is fetched, 'again' while it is redone.
 	let busy = $state<'first' | 'again' | null>(null);
 	let problem = $state('');
+	// Announced in the status region when a reply is accepted.
+	let ready = $state('');
 
 	// A reply that carries an older token arrived after close or leave: ignore it.
 	let token = 0;
@@ -40,6 +42,7 @@
 		suggestion = null;
 		busy = null;
 		problem = '';
+		ready = '';
 		dialog?.show();
 	}
 
@@ -57,6 +60,7 @@
 		const mine = token;
 		busy = kind;
 		problem = '';
+		ready = '';
 		try {
 			const res = await session.call<{ final: FinalSuggestion }>(
 				'ai:final',
@@ -66,6 +70,7 @@
 			if (mine !== token) return;
 			const { category, question, answer } = res.final;
 			suggestion = { category, question, answer };
+			ready = t.finalReady;
 		} catch (err) {
 			if (mine !== token) return;
 			problem = errorText(err as ErrorCode);
@@ -118,7 +123,7 @@
 		</div>
 	</form>
 
-	<p class="busy" role="status">{busy !== null ? t.thinking : ''}</p>
+	<p class="busy" role="status">{busy !== null ? t.thinking : ready}</p>
 	{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
 	{#if suggestion}

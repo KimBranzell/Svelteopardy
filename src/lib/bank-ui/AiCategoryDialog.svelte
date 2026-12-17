@@ -34,6 +34,8 @@
 	// 'all' while the first suggestion is fetched, a row index while one row is redone.
 	let busy = $state<'all' | number | null>(null);
 	let problem = $state('');
+	// Announced in the status region when a reply is accepted.
+	let ready = $state('');
 
 	// A reply that carries an older token arrived after close or leave: ignore it.
 	let token = 0;
@@ -45,6 +47,7 @@
 		picks = null;
 		busy = null;
 		problem = '';
+		ready = '';
 		dialog?.show();
 	}
 
@@ -67,6 +70,7 @@
 		const mine = token;
 		busy = 'all';
 		problem = '';
+		ready = '';
 		try {
 			const res = await session.call<{ clues: BankClue[] }>(
 				'ai:category',
@@ -75,6 +79,7 @@
 			);
 			if (mine !== token) return;
 			picks = initialPicks(category, res.clues);
+			ready = t.ready;
 		} catch (err) {
 			if (mine !== token) return;
 			fail(err);
@@ -88,6 +93,7 @@
 		const mine = token;
 		busy = row;
 		problem = '';
+		ready = '';
 		try {
 			const res = await session.call<{ clue: BankClue }>(
 				'ai:clue',
@@ -102,6 +108,7 @@
 			);
 			if (mine !== token || !picks) return;
 			picks[row] = { ...picks[row], clue: res.clue };
+			ready = t.rowReady(values[row] ?? 0);
 		} catch (err) {
 			if (mine !== token) return;
 			fail(err);
@@ -163,7 +170,7 @@
 		</div>
 	</form>
 
-	<p class="busy" role="status">{busy === 'all' ? t.thinking : ''}</p>
+	<p class="busy" role="status">{busy === 'all' ? t.thinking : ready}</p>
 	{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
 	{#if picks}

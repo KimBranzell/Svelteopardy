@@ -85,7 +85,7 @@ test('saveKey rejects a key the API refuses', async () => {
 	expect(await c.emit('ai:status')).toMatchObject({ ok: true, enabled: false });
 	expect(await c.emit('ai:saveKey', { key: 'has space' })).toMatchObject({
 		ok: false,
-		error: 'invalidSettings'
+		error: 'aiBadKey'
 	});
 });
 

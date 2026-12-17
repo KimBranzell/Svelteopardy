@@ -621,7 +621,10 @@ export const bank = {
 		suggestFinal: '✨ Föreslå en finalfråga',
 		topic: 'Ämne (valfritt)',
 		replaceFinal: 'Ersätt med förslaget',
-		finalApplied: 'Förslaget är inlagt.'
+		finalApplied: 'Förslaget är inlagt.',
+		ready: 'Fem förslag är klara.',
+		rowReady: (value: number) => `Nytt förslag för ${value} poäng.`,
+		finalReady: 'Förslaget är klart.'
 	},
 	board: {
 		title: 'Redigera bräde',

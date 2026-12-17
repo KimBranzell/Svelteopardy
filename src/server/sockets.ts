@@ -531,7 +531,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		}),
 		'ai:saveKey': admin(async (_socket, payload) => {
 			const key = isObj(payload) ? payload.key : undefined;
-			if (!isValidAiKey(key)) return fail('invalidSettings');
+			if (!isValidAiKey(key)) return fail('aiBadKey');
 			if (!opts.ai) return fail('aiNoKey');
 			const checked = await opts.ai.checkKey(key);
 			if (!checked.ok) return fail(checked.error);

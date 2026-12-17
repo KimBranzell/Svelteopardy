@@ -5,6 +5,7 @@
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import {
 		AI_CALL_TIMEOUT_MS,
+		AI_KEY_MAX,
 		ANSWER_MS_MAX,
 		ANSWER_MS_MIN,
 		BUZZ_MS_MAX,
@@ -312,6 +313,7 @@
 								type="password"
 								autocomplete="off"
 								spellcheck="false"
+								maxlength={AI_KEY_MAX}
 								bind:value={aiKey}
 							/>
 						</div>

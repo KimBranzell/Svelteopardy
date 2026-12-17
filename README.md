@@ -79,7 +79,7 @@ Under **Inställningar** väljer du hur länge buzzers är öppna (5–30 sekund
 
 Claude kan föreslå frågor åt dig i banken. I kategorieditorn ger **✨ Föreslå frågor** fem frågor med stigande svårighet utifrån kategorinamnet, eventuella önskemål och vald svårighet. Du bockar för vilka du vill ha och kan be om **Nytt förslag** på en enskild rad. I finaleditorn ger **✨ Föreslå en finalfråga** en kategori, en fråga och ett svar.
 
-- **Nyckel:** skapa en API-nyckel hos Anthropic på [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) och klistra in den under **Inställningar → AI-förslag**. Knapparna syns först när en nyckel är sparad. Nyckeln sparas bara i `settings.json` på datorn som kör Festquiz och följer inte med när du exporterar banken.
+- **Nyckel:** skapa en API-nyckel hos Anthropic på [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) och klistra in den under **Inställningar → AI-förslag**. Knapparna syns först när en nyckel är sparad. Nyckeln sparas bara i `settings.json` på datorn som kör Festquiz och följer inte med när du exporterar banken. Mappen är Festquiz datamapp (Dokument/Festquiz), så om Dokument synkas till iCloud synkas filen med nyckeln också.
 - **Kostnad:** varje förslag dras från ditt konto hos Anthropic, oftast under en krona.
 - **Vad som skickas:** kategorinamnet eller ämnet, dina önskemål och svårigheten. När du ber om ett nytt förslag på en rad skickas också kategorins övriga föreslagna frågor, så att det inte blir dubbletter. Inget annat ur banken skickas.
 - **Inget sparas förrän du godkänner:** förslagen hamnar i banken först när du trycker **Lägg in valda** eller **Använd** (**Ersätt med förslaget** om finalen redan har text). Avbryter du händer ingenting.

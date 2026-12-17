@@ -103,4 +103,23 @@ describe('createAi', () => {
 		const logged = JSON.stringify([...err.mock.calls, ...warn.mock.calls]);
 		expect(logged).not.toContain(KEY);
 	});
+
+	it('a call that outlives the deadline gives aiBusy, not aiOffline', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const fetch = vi.fn(
+			(_url: string | URL | Request, init?: RequestInit) =>
+				new Promise<Response>((_resolve, reject) => {
+					init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+				})
+		) as unknown as typeof globalThis.fetch;
+		const ai = createAi({ getKey: () => KEY, fetch, maxRetries: 1, deadlineMs: 50 });
+		expect(await ai.suggestCategory(req)).toEqual({ ok: false, error: 'aiBusy' });
+		expect(await ai.checkKey(KEY)).toEqual({ ok: false, error: 'aiBusy' });
+	});
+
+	it('maps SDK timeout (an aborted fetch) to aiBusy', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const aborted = setup(() => Promise.reject(new DOMException('aborted', 'AbortError')));
+		expect(await aborted.ai.suggestCategory(req)).toEqual({ ok: false, error: 'aiBusy' });
+	});
 });

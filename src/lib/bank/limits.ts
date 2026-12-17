@@ -15,4 +15,5 @@ export const AI_KEY_MAX = 300;
 export const AI_TONE_MAX = 80;
 export const AI_TOPIC_MAX = NAME_MAX;
 export const AI_CALL_TIMEOUT_MS = 90_000;
+// Total server deadline per AI call (all retries); must stay below AI_CALL_TIMEOUT_MS.
 export const AI_SERVER_TIMEOUT_MS = 75_000;
