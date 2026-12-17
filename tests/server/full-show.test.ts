@@ -168,7 +168,7 @@ test('a whole show: two rounds, wager tiles, restart mid-final, hand-computed sc
 	const wagering = await host.until<HostView>(
 		(v) => v.role === 'host' && v.phase === 'finalWagering'
 	);
-	expect(wagering.finalPlayers).toHaveLength(3);
+	expect(wagering.final?.playerIds).toHaveLength(3);
 	expect(wagering.finalWagers).toEqual({ [P.anna.playerId]: 1000, [P.bo.playerId]: 400 });
 
 	// --- restart the server between wagering and answering
@@ -185,7 +185,8 @@ test('a whole show: two rounds, wager tiles, restart mid-final, hand-computed sc
 	expect(await host2.emit('resume', { code, role: 'host', secret: stored.host })).toEqual({
 		ok: true
 	});
-	const back = [];
+	type Back = (typeof stored.players)[number] & { c: Awaited<ReturnType<typeof t.client>> };
+	const back: Back[] = [];
 	for (const p of stored.players) {
 		const c = await t.client(s);
 		expect(await c.emit('resume', { code, role: 'player', secret: p.secret })).toMatchObject({
@@ -193,12 +194,7 @@ test('a whole show: two rounds, wager tiles, restart mid-final, hand-computed sc
 		});
 		back.push({ ...p, c });
 	}
-	const [anna2, bo2, cia2, dan2] = back as [
-		(typeof back)[0],
-		(typeof back)[0],
-		(typeof back)[0],
-		(typeof back)[0]
-	];
+	const [anna2, bo2, cia2, dan2] = back as [Back, Back, Back, Back];
 	const act2 = (a: object) => host2.emit('host:action', a);
 	const wv = await anna2.c.until<PlayerView>(
 		(v) => v.role === 'player' && v.phase === 'finalWagering'
@@ -212,19 +208,20 @@ test('a whole show: two rounds, wager tiles, restart mid-final, hand-computed sc
 	// --- answering: entering it arms the registry timer for deadline + grace
 	expect(s.registry.pendingTimers).toBe(0);
 	const realSetTimeout = globalThis.setTimeout;
-	const armed: { fn: () => void; ms: number }[] = [];
+	const armed: { fn: () => void; handle: ReturnType<typeof setTimeout> }[] = [];
 	vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
 		fn: () => void,
 		ms?: number,
 		...a: unknown[]
 	) => {
+		const handle = realSetTimeout(fn, ms, ...a) as unknown as ReturnType<typeof setTimeout>;
 		if (
 			typeof ms === 'number' &&
 			ms > FINAL_ANSWER_MS &&
 			ms <= FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS
 		)
-			armed.push({ fn, ms });
-		return realSetTimeout(fn, ms, ...a);
+			armed.push({ fn, handle });
+		return handle;
 	}) as typeof setTimeout);
 	expect(await act2({ type: 'finalNext' })).toEqual({ ok: true });
 	vi.restoreAllMocks();
@@ -255,6 +252,7 @@ test('a whole show: two rounds, wager tiles, restart mid-final, hand-computed sc
 		phase: { kind: 'finalAnswering', deadline: Date.now() - FINAL_ANSWER_GRACE_MS - 50 }
 	};
 	armed[0]!.fn();
+	clearTimeout(armed[0]!.handle); // the real timer would fire the same callback again
 	const reveal = await host2.until<HostView>((v) => v.role === 'host' && v.phase === 'finalReveal');
 	// lowest score first: Cia 300, Bo 400, Anna 1900
 	expect(reveal.finalOrder).toEqual([P.cia.playerId, P.bo.playerId, P.anna.playerId]);

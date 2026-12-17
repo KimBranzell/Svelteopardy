@@ -53,10 +53,18 @@ test('a corrupt main is never backed up over a good .bak', () => {
 });
 
 test('dataDir honours FESTQUIZ_DATA_DIR', () => {
-	vi.stubEnv('FESTQUIZ_DATA_DIR', '/x/y');
-	expect(dataDir()).toBe('/x/y');
-	vi.unstubAllEnvs();
-	expect(dataDir().endsWith(join('Documents', 'Festquiz'))).toBe(true);
+	const saved = process.env.FESTQUIZ_DATA_DIR;
+	try {
+		vi.stubEnv('FESTQUIZ_DATA_DIR', '/x/y');
+		expect(dataDir()).toBe('/x/y');
+		// The default must not depend on what the caller's environment holds.
+		delete process.env.FESTQUIZ_DATA_DIR;
+		expect(dataDir().endsWith(join('Documents', 'Festquiz'))).toBe(true);
+	} finally {
+		vi.unstubAllEnvs();
+		if (saved === undefined) delete process.env.FESTQUIZ_DATA_DIR;
+		else process.env.FESTQUIZ_DATA_DIR = saved;
+	}
 });
 
 test('load reschedules expired open deadline → revealed on next tick', () => {
