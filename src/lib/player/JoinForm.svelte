@@ -4,6 +4,7 @@
 	import { normalizeCode, normalizeName } from '$lib/game/code.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { keepAwake } from '$lib/client/keepawake.ts';
+	import { browserClick } from './click.ts';
 	import { errorText, player } from '$lib/strings.ts';
 	import Button from '$lib/ui/Button.svelte';
 	import { uid } from '$lib/ui/uid.ts';
@@ -45,6 +46,7 @@
 		e.preventDefault();
 		if (busy) return;
 		keepAwake();
+		browserClick().unlock();
 		codeError = nameError = null;
 		gone = false;
 		const code = normalizeCode(fixedCode ?? codeInput);

@@ -57,6 +57,40 @@ describe('createClick', () => {
 		expect(raw.resume).toHaveBeenCalled();
 	});
 
+	it('resumes an interrupted context (Safari)', () => {
+		const { ctx, raw } = fakeCtx('interrupted');
+		createClick(() => ctx).play();
+		expect(raw.resume).toHaveBeenCalled();
+	});
+
+	it('unlock creates the context once, resumes it and plays nothing', () => {
+		const { ctx, raw, log } = fakeCtx('suspended');
+		const make = vi.fn(() => ctx);
+		const click = createClick(make);
+		click.unlock();
+		click.unlock();
+		expect(make).toHaveBeenCalledTimes(1);
+		expect(raw.resume).toHaveBeenCalledTimes(2);
+		expect(log).toEqual([]);
+		click.play();
+		expect(make).toHaveBeenCalledTimes(1);
+		expect(log).toContain('start');
+	});
+
+	it('unlock never throws', () => {
+		expect(() => createClick(() => null).unlock()).not.toThrow();
+		expect(() =>
+			createClick(() => {
+				throw new Error('refused');
+			}).unlock()
+		).not.toThrow();
+		const { raw } = fakeCtx('suspended');
+		raw.resume = vi.fn(() => {
+			throw new Error('x');
+		}) as never;
+		expect(() => createClick(() => raw as unknown as AudioContextLike).unlock()).not.toThrow();
+	});
+
 	it('is silent when there is no Web Audio or the factory throws', () => {
 		expect(() => createClick(() => null).play()).not.toThrow();
 		const make = vi.fn(() => {

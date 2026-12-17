@@ -6,7 +6,7 @@
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { buzzerLabel } from '$lib/client/buzzer.ts';
 	import { keepAwake } from '$lib/client/keepawake.ts';
-	import { createClick } from '$lib/player/click.ts';
+	import { browserClick } from '$lib/player/click.ts';
 	import { errorText, player, ui } from '$lib/strings.ts';
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
 	import Countdown from '$lib/ui/Countdown.svelte';
@@ -18,14 +18,7 @@
 	const code = $derived(normalizeCode($page.params.code ?? '') ?? '');
 	const fmt = new Intl.NumberFormat('sv-SE');
 
-	const click = createClick(() => {
-		const w = globalThis as {
-			AudioContext?: typeof AudioContext;
-			webkitAudioContext?: typeof AudioContext;
-		};
-		const Ctor = w.AudioContext ?? w.webkitAudioContext;
-		return Ctor ? new Ctor() : null;
-	});
+	const click = browserClick();
 
 	let mounted = $state(false);
 	let sending = $state(false);
@@ -121,6 +114,7 @@
 
 	// Pointer and keyboard are handled above; a click with detail 0 comes from AT.
 	function onclick(e: MouseEvent) {
+		click.unlock(); // a click is a real activation, even if pointerup was missed
 		if (e.detail === 0) buzz();
 	}
 
@@ -221,6 +215,7 @@
 						if (e.pointerType === 'mouse' && e.button !== 0) return;
 						buzz();
 					}}
+					onpointerup={() => click.unlock()}
 					oncontextmenu={(e) => e.preventDefault()}
 				>
 					<span class="label">{face.label}</span>

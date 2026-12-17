@@ -263,7 +263,7 @@ export function createEngine(ctx: AudioContextLike, opts: EngineOptions = {}): E
 	const previewSynth = synthFor(previewBucket);
 
 	function wake() {
-		if (ctx.state === 'suspended') ctx.resume?.()?.catch?.(() => {});
+		if (ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {});
 	}
 	const soon = () => ctx.currentTime + LEAD;
 
