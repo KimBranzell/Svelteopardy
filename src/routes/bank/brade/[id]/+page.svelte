@@ -5,7 +5,7 @@
 	import { getBankClient, type BankClient } from '$lib/client/bank.svelte.ts';
 	import { isLocalHostname } from '$lib/client/lan.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
-	import { startBoardGame } from '$lib/client/startGame.ts';
+	import { saveBank, startBoardGame } from '$lib/client/startGame.ts';
 	import { boardIssues, fillRest, isPlayableFinal, isStartable } from '$lib/bank/ops.ts';
 	import { issueText } from '$lib/bank/issueText.ts';
 	import { ANSWER_MAX, MAX_SLOTS, MIN_SLOTS, NAME_MAX, QUESTION_MAX } from '$lib/bank/limits.ts';
@@ -311,7 +311,7 @@
 		starting = true;
 		error = '';
 		try {
-			await startBoardGame(session, board.id, () => client!.flush());
+			await startBoardGame(session, board.id, () => saveBank(client));
 			await goto('/host');
 		} catch (e) {
 			error = errorText(e as ErrorCode);
@@ -373,7 +373,7 @@
 					{/if}
 					<p class="note">{t.board.note}</p>
 					{#if startable && local}
-						<Button size="lg" disabled={starting} onclick={start}
+						<Button size="lg" aria-disabled={starting ? 'true' : undefined} onclick={start}
 							>{starting ? t.board.starting : t.board.start}</Button
 						>
 					{:else if startable}

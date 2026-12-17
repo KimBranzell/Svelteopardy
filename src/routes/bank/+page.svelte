@@ -13,6 +13,7 @@
 		searchFinals,
 		usage
 	} from '$lib/bank/ops.ts';
+	import { CLUES_PER_CATEGORY } from '$lib/bank/limits.ts';
 	import { issueText } from '$lib/bank/issueText.ts';
 	import { lastPlayedText } from '$lib/bank/relative.ts';
 	import type { BankCategory, SavedBoard } from '$lib/bank/types.ts';
@@ -164,7 +165,7 @@
 	function completeness(c: BankCategory): string {
 		if (isPlayableCategory(c)) return t.page.ready;
 		const n = readyClues(c);
-		return n === 5 ? t.page.needsName : t.page.clueProgress(n);
+		return n === CLUES_PER_CATEGORY ? t.page.needsName : t.page.clueProgress(n);
 	}
 
 	// Announce the result count shortly after typing stops.
@@ -250,15 +251,15 @@
 					</div>
 				{/if}
 				{#if tab === 'kategorier'}
-					<Button disabled={busy} onclick={() => create('category')}
+					<Button aria-disabled={busy ? 'true' : undefined} onclick={() => create('category')}
 						>{busy ? t.page.creating : t.page.newCategory}</Button
 					>
 				{:else if tab === 'finaler'}
-					<Button disabled={busy} onclick={() => create('final')}
+					<Button aria-disabled={busy ? 'true' : undefined} onclick={() => create('final')}
 						>{busy ? t.page.creating : t.page.newFinal}</Button
 					>
 				{:else}
-					<Button disabled={busy} onclick={() => create('board')}
+					<Button aria-disabled={busy ? 'true' : undefined} onclick={() => create('board')}
 						>{busy ? t.page.creating : t.page.newBoard}</Button
 					>
 				{/if}

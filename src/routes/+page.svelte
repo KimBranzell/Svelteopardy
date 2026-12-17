@@ -4,7 +4,7 @@
 	import type { ErrorCode } from '$lib/game/types.ts';
 	import { getSession, type Session } from '$lib/client/session.svelte.ts';
 	import { getBankClient, type BankClient } from '$lib/client/bank.svelte.ts';
-	import { startBoardGame } from '$lib/client/startGame.ts';
+	import { saveBank, startBoardGame } from '$lib/client/startGame.ts';
 	import { boardIssues, isStartable } from '$lib/bank/ops.ts';
 	import { issueText } from '$lib/bank/issueText.ts';
 	import type { SavedBoard } from '$lib/bank/types.ts';
@@ -97,7 +97,7 @@
 		creating = true;
 		error = null;
 		try {
-			await startBoardGame(s, id, () => client?.flush() ?? Promise.resolve());
+			await startBoardGame(s, id, () => saveBank(client));
 			await goto('/host');
 		} catch (e) {
 			error = errorText(e as ErrorCode);
@@ -145,7 +145,9 @@
 					<div class="empty">
 						<h3>{host.start.noBoardsTitle}</h3>
 						<p>{host.start.noBoards}</p>
-						<Button disabled={creating} onclick={() => goto('/bank?flik=braden')}
+						<Button
+							aria-disabled={creating ? 'true' : undefined}
+							onclick={() => !creating && goto('/bank?flik=braden')}
 							>{host.start.noBoardsAction}</Button
 						>
 					</div>
@@ -163,7 +165,8 @@
 								</div>
 								<Button
 									size="lg"
-									disabled={!st.ok || creating}
+									disabled={!st.ok}
+									aria-disabled={creating ? 'true' : undefined}
 									aria-describedby="st-{b.id}"
 									aria-label={host.start.startLabel(name)}
 									onclick={() => askStart(b.id)}
@@ -180,8 +183,12 @@
 
 		<nav class="links" aria-label={host.start.links}>
 			<a href="/bank">{host.start.bank}</a>
-			<button type="button" class="linklike" disabled={creating || !client} onclick={newBoard}
-				>{host.start.newBoard}</button
+			<button
+				type="button"
+				class="linklike"
+				disabled={!client}
+				aria-disabled={creating ? 'true' : undefined}
+				onclick={newBoard}>{host.start.newBoard}</button
 			>
 			<a href="/installningar">{host.start.settings}</a>
 		</nav>
@@ -191,8 +198,10 @@
 				<ul>
 					{#each others as g (g.code)}
 						<li>
-							<Button variant="secondary" disabled={creating} onclick={() => reclaim(g.code)}
-								>{host.start.reclaim(g.code)}</Button
+							<Button
+								variant="secondary"
+								aria-disabled={creating ? 'true' : undefined}
+								onclick={() => reclaim(g.code)}>{host.start.reclaim(g.code)}</Button
 							>
 							<span class="meta">{host.start.gameMeta(g.players, g.phase)}</span>
 						</li>
@@ -393,7 +402,8 @@
 		cursor: pointer;
 	}
 
-	.linklike:disabled {
+	.linklike:disabled,
+	.linklike[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: not-allowed;
 	}

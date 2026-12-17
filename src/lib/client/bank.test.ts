@@ -412,6 +412,24 @@ test('a full snapshot with a lower rev (server restart) resets rev so later push
 	expect(c.bank!.categories.map((x) => x.id)).toEqual(['after']);
 });
 
+test('a push newer than the bank:get snapshot, arriving mid-sync, is not overwritten', async () => {
+	const c = await opened();
+	const pushed = mkBank([cat('c1'), cat('c2'), cat('pushed')], [fin('f1')]);
+	const base = sock.respond;
+	sock.respond = (ev, p) => {
+		if (ev === 'bank:get') {
+			sock.fire('bank', { rev: 7, bank: pushed });
+			return { ok: true, rev: 6, bank: structuredClone(serverBank) }; // snapshot taken before the change
+		}
+		return base(ev, p);
+	};
+	sock.disconnect();
+	sock.connect();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(c.rev).toBe(7);
+	expect(c.bank!.categories.map((x) => x.id)).toEqual(['c1', 'c2', 'pushed']);
+});
+
 test('a sync in flight at dispose schedules no retry and does not touch the session', async () => {
 	sock.respond = () => ({ ok: false, error: 'saveFailed' });
 	const session = createSession(sock, memStorage());

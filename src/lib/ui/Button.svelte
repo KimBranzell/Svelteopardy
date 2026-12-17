@@ -82,25 +82,25 @@
 	}
 
 	@media (hover: hover) {
-		.primary:hover:not(:disabled) {
+		.primary:hover:not(:disabled, [aria-disabled='true']) {
 			background: #fff6ea;
 			box-shadow:
 				0 0 2rem rgb(255 170 120 / 0.5),
 				var(--shadow-lift);
 		}
 
-		.secondary:hover:not(:disabled),
-		.ghost:hover:not(:disabled) {
+		.secondary:hover:not(:disabled, [aria-disabled='true']),
+		.ghost:hover:not(:disabled, [aria-disabled='true']) {
 			border-color: var(--color-tungsten);
 			background: rgb(255 233 207 / 0.08);
 		}
 
-		.danger:hover:not(:disabled) {
+		.danger:hover:not(:disabled, [aria-disabled='true']) {
 			background: rgb(255 138 138 / 0.12);
 		}
 	}
 
-	.btn:active:not(:disabled) {
+	.btn:active:not(:disabled, [aria-disabled='true']) {
 		transform: scale(0.97);
 	}
 
@@ -109,7 +109,8 @@
 		outline-offset: var(--focus-offset);
 	}
 
-	.btn:disabled {
+	.btn:disabled,
+	.btn[aria-disabled='true'] {
 		border-color: var(--color-unlit-edge);
 		border-style: dashed;
 		background: var(--color-unlit);

@@ -1,4 +1,13 @@
+import type { ErrorCode } from '../game/types.ts';
 import type { Session } from './session.svelte.ts';
+
+/** Sends pending bank edits; throws saveFailed when they could not be stored (never start from a stale bank). */
+export async function saveBank(
+	client: { flush(): Promise<void>; readonly save: string } | undefined
+): Promise<void> {
+	await client?.flush();
+	if (client?.save === 'error') throw 'saveFailed' satisfies ErrorCode;
+}
 
 /** Creates a live game from a saved board and remembers the host credentials. */
 export async function startBoardGame(

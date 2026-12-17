@@ -3,13 +3,17 @@
 	import type { ErrorCode } from '$lib/game/types.ts';
 	import { getBankClient, type BankClient, type SaveState } from '$lib/client/bank.svelte.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
-	import { ANSWER_MS_MAX, ANSWER_MS_MIN, BUZZ_MS_MAX, BUZZ_MS_MIN } from '$lib/bank/limits.ts';
+	import {
+		ANSWER_MS_MAX,
+		ANSWER_MS_MIN,
+		BUZZ_MS_MAX,
+		BUZZ_MS_MIN,
+		IMPORT_MAX
+	} from '$lib/bank/limits.ts';
 	import AdminGate from '$lib/bank-ui/AdminGate.svelte';
 	import SaveStatus from '$lib/bank-ui/SaveStatus.svelte';
 	import Button from '$lib/ui/Button.svelte';
 	import { errorText, settings as t } from '$lib/strings.ts';
-
-	const IMPORT_MAX = 5 * 1024 * 1024;
 
 	let session = $state<ReturnType<typeof getSession>>();
 	let client = $state<BankClient>();
@@ -151,12 +155,7 @@
 			}>('bank:import', { data });
 			const s = res.summary;
 			message = `${t.imported} ${t.summary(s.added, s.updated, s.unchanged, s.skipped)}`;
-			try {
-				await client?.refresh();
-			} catch {
-				message = '';
-				problem = t.refreshFailed;
-			}
+			await client?.refresh(); // never rejects: a failed sync retries on its own
 		} catch (err) {
 			problem = errorText(err as ErrorCode);
 		} finally {
@@ -374,11 +373,6 @@
 		margin: 0;
 		color: var(--color-ok);
 		font-weight: 600;
-	}
-
-	.row :global([aria-disabled='true']) {
-		opacity: 0.6;
-		cursor: not-allowed;
 	}
 
 	.row {

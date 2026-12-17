@@ -10,3 +10,4 @@ export const ANSWER_MS_MIN = 5000;
 export const ANSWER_MS_MAX = 60000;
 export const BUZZ_MS_DEFAULT = 10000;
 export const ANSWER_MS_DEFAULT = 15000;
+export const IMPORT_MAX = 5 * 1024 * 1024;

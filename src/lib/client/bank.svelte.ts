@@ -132,6 +132,8 @@ export function createBankClient(
 	let focused: Focus = null;
 	let opened = false;
 	let syncing: Promise<void> | null = null;
+	// Highest rev pushed while the current sync is in flight (a stale bank:get must not undo it).
+	let pushedDuringSync = 0;
 
 	// key = `${kind}:${id}`
 	const pending = new Map<string, { kind: Kind; id: string }>();
@@ -258,13 +260,17 @@ export function createBankClient(
 
 	async function sync(): Promise<void> {
 		try {
+			pushedDuringSync = 0;
 			const hello = await session.call<{ rev: number; note: BankLoadNote | null }>('admin:hello');
 			if (!noteDismissed) note = hello.note ?? null;
 			const got = await session.call<{ rev: number; bank: Bank }>('bank:get');
-			bank = bank ? mergeIncoming(bank, got.bank, pendingIds(), focused) : got.bank;
 			if (disposed) return;
-			// A full snapshot is authoritative; the server's counter restarts at 0 on restart.
-			rev = got.rev;
+			// A full snapshot is authoritative (the server's counter restarts at 0 on restart), unless a
+			// push with a higher rev arrived while this sync was in flight: that state is newer.
+			if (!bank || got.rev >= pushedDuringSync) {
+				bank = bank ? mergeIncoming(bank, got.bank, pendingIds(), focused) : got.bank;
+				rev = got.rev;
+			}
 			access = 'granted';
 			opened = true;
 			attempts = 0;
@@ -306,6 +312,7 @@ export function createBankClient(
 			if (bank && msg.rev <= rev) return;
 			bank = bank ? mergeIncoming(bank, msg.bank, pendingIds(), focused) : msg.bank;
 			rev = msg.rev;
+			pushedDuringSync = Math.max(pushedDuringSync, msg.rev);
 		}),
 		// Room membership is lost on reconnect: say hello again and catch up.
 		session.subscribe('connect', () => {
