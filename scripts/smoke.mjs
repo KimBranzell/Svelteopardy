@@ -1,7 +1,15 @@
 // Starts a built Festquiz binary and checks that it serves: node scripts/smoke.mjs <binary>
 // macOS: dist/Festquiz.app/Contents/MacOS/festquiz-server (festquiz there is the launcher).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+	closeSync,
+	existsSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	readSync,
+	rmSync
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -15,7 +23,17 @@ if (!binary || !existsSync(binary)) {
 	console.error(`smoke: no binary at ${process.argv[2] ?? '(missing argument)'}`);
 	process.exit(1);
 }
-if (readFileSync(binary).subarray(0, 2).toString() === '#!') {
+function startsWithShebang(file) {
+	const head = Buffer.alloc(2);
+	const fd = openSync(file, 'r');
+	try {
+		readSync(fd, head, 0, 2, 0);
+	} finally {
+		closeSync(fd);
+	}
+	return head.toString() === '#!';
+}
+if (startsWithShebang(binary)) {
 	// Festquiz.app's launcher backgrounds the server with no output to read.
 	console.error(`smoke: ${binary} is a launcher script; pass the server binary`);
 	console.error('  (on macOS: dist/Festquiz.app/Contents/MacOS/festquiz-server)');
@@ -67,7 +85,8 @@ void exited.then(({ code, signal }) => {
 async function run() {
 	const url = await new Promise((done) => {
 		const check = () => {
-			const m = output.match(/Spelet körs på (http:\/\/localhost:\d+)/);
+			// Whole lines only: a pipe read can end in the middle of the port.
+			const m = output.match(/^Spelet körs på (http:\/\/localhost:\d+)\r?$/m);
 			if (m) done(m[1]);
 		};
 		child.stdout.on('data', check);

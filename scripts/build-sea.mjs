@@ -96,7 +96,17 @@ function buildMacApp() {
 	copyFileSync(out, server);
 	chmodSync(server, 0o755);
 	const launcher = join(contents, 'MacOS', 'festquiz');
-	writeFileSync(launcher, '#!/bin/sh\nnohup "$(dirname "$0")/festquiz-server" >/dev/null 2>&1 &\n');
+	// Output goes to ~/Library/Logs/Festquiz.log (Console.app shows it), appended per start.
+	writeFileSync(
+		launcher,
+		[
+			'#!/bin/sh',
+			'logs="$HOME/Library/Logs"',
+			'mkdir -p "$logs"',
+			'nohup "$(dirname "$0")/festquiz-server" >>"$logs/Festquiz.log" 2>&1 &',
+			''
+		].join('\n')
+	);
 	chmodSync(launcher, 0o755);
 
 	const iconset = join('dist', 'Festquiz.iconset');

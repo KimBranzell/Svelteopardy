@@ -1,13 +1,13 @@
 // Builds Festquiz and writes this platform's release file to dist/release/.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const win = process.platform === 'win32';
 
-// pnpm is a .cmd shim on Windows, which needs a shell.
-execFileSync('pnpm', ['build:sea'], { stdio: 'inherit', shell: win });
+// One command string through the shell: pnpm is a .cmd shim on Windows.
+execSync('pnpm build:sea', { stdio: 'inherit' });
 
 const release = join('dist', 'release');
 rmSync(release, { recursive: true, force: true });
