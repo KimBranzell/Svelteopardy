@@ -16,7 +16,8 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
 	unknownGame: 'Hittade inget spel med den koden.',
 	invalidSecret: 'Inloggningen gäller inte längre. Gå med igen.',
 	notAllowed: 'Du har inte behörighet att göra det.',
-	invalidCode: 'Koden ska vara 4 bokstäver.'
+	invalidCode: 'Koden ska vara 4 bokstäver.',
+	timeout: 'Ingen kontakt med spelet. Försök igen.'
 };
 
 export function errorText(code: ErrorCode): string {

@@ -84,7 +84,8 @@ export type ErrorCode =
 	| 'unknownGame'
 	| 'invalidSecret'
 	| 'notAllowed'
-	| 'invalidCode';
+	| 'invalidCode'
+	| 'timeout';
 export interface ReduceResult {
 	state: GameState;
 	error?: ErrorCode;
