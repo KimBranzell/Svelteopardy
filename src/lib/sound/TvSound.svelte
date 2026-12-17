@@ -3,6 +3,7 @@
 	import type { TvView } from '$lib/game/view.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { tv } from '$lib/strings.ts';
+	import { createBaseline } from './baseline.ts';
 	import { cuesFor } from './cues.ts';
 	import { createEngine, type AudioContextLike, type Engine } from './engine.ts';
 	import { timelineFor, toAudioTime } from './timeline.ts';
@@ -14,8 +15,7 @@
 
 	let ctx: AudioContext | null = null;
 	let engine: Engine | null = null;
-	let prev: TvView | null = null;
-	let epoch = -1;
+	const baseline = createBaseline<TvView>();
 	let timelineKey: string | null = null;
 	let musicOn = false;
 	let lobbyOn = false;
@@ -23,7 +23,9 @@
 
 	let ctxState = $state<string>('none');
 	let skipped = $state(false);
-	const locked = $derived(view.sound.on && !skipped && ctxState !== 'running');
+	const locked = $derived(
+		view.sound.on && !skipped && ctxState !== 'none' && ctxState !== 'running'
+	);
 
 	/** Test hook: with `window.__festquizSoundLog` set to an array, every Engine call is recorded. */
 	function logged(e: Engine): Engine {
@@ -56,7 +58,13 @@
 					if (view) untrack(() => process(view));
 				}
 			};
-			engine = logged(createEngine(c as unknown as AudioContextLike));
+			try {
+				engine = logged(createEngine(c as unknown as AudioContextLike));
+			} catch (err) {
+				c.close().catch(() => {});
+				ctx = null;
+				throw err;
+			}
 		} catch {
 			skipped = true; // no Web Audio: no overlay, no sound
 		}
@@ -110,20 +118,16 @@
 	function process(v: TvView) {
 		const e = ensure();
 		if (!e) return;
-		if (session.epoch !== epoch) {
-			epoch = session.epoch;
-			prev = null;
-			timelineKey = null;
-		}
+		const step = baseline.step(session.epoch, v);
+		if (step.fresh) timelineKey = null;
 		e.setLevel(v.sound.on, v.sound.volume);
 		e.setChoice(v.sound.variants, v.sound.music);
-		if (running()) for (const cue of cuesFor(prev, v)) e.play(cue);
+		if (running()) for (const cue of cuesFor(step.prev, v)) e.play(cue);
 		const key = `${v.phase}|${v.deadline}`;
 		if (key !== timelineKey) {
 			timelineKey = key;
 			rebuild(e, v);
 		}
-		prev = v;
 	}
 
 	$effect(() => {
@@ -157,18 +161,21 @@
 <style>
 	.unlock {
 		position: absolute;
-		inset-block-end: 3vh;
-		inset-inline: 0;
+		inset-block-start: 2vh;
+		inset-inline-start: 50%;
+		transform: translateX(-50%);
 		z-index: 6;
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		gap: 2vw;
-		pointer-events: none;
+		gap: 1.2vw;
+		padding: 0.8vh 0.8vw;
+		border: 2px solid rgb(255 233 207 / 0.35);
+		border-radius: var(--radius-pill);
+		background: rgb(18 7 12 / 0.94);
+		box-shadow: var(--shadow-lift);
 	}
 
 	button {
-		pointer-events: auto;
 		min-block-size: var(--target-min);
 		margin: 0;
 		border: 2px solid transparent;
