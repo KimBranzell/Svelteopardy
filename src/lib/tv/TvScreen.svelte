@@ -21,6 +21,7 @@
 	let mounted = $state(false);
 	let unknown = $state<string | null>(null);
 	let retry = $state(0);
+	let soundPrompt = $state(false);
 	const RETRY_MS = 3000;
 
 	onMount(() => {
@@ -118,50 +119,52 @@
 <svelte:head><title>{title}</title></svelte:head>
 
 <div class="stage">
-	{#if unknown}
-		<main class="center"><TvCodeForm message={unknown} /></main>
-	{:else if !view}
-		<main class="center"><p class="wait" role="status">{tv.connecting}</p></main>
-	{:else}
-		{#key scene}
-			<main class="scene {scene.startsWith('clue') ? 'clue' : scene.split('-')[0]}">
-				{#if view.phase === 'lobby'}
-					<TvLobby {view} />
-				{:else if view.phase === 'finished'}
-					<TvFinished {view} />
-				{:else if view.phase === 'intermission'}
-					<TvRoundBreak {view} />
-				{:else if view.final && scene === 'final'}
-					<TvFinal {view} final={view.final} />
-				{:else if clue && scene.startsWith('wager')}
-					<TvWager {view} {clue} />
-				{:else if clue && scene.startsWith('clue')}
-					<TvClue {view} {clue} />
-				{:else}
-					<h1 class="sr-only">{tv.scene.board}</h1>
-					<div class="board"><BoardGrid board={view.board} size="tv" /></div>
-					<div class="bar">
-						{#if controlName}
-							<p class="picks">{tv.control.picks(controlName)}</p>
-						{:else}
-							<span></span>
-						{/if}
-						{#if view.roundCount > 1}
-							<p class="round">{tv.control.round(view.round + 1, view.roundCount)}</p>
-						{/if}
-					</div>
-					<div class="scores">
-						<Scoreline players={view.players} size="tv" controlId={view.controlId} />
-					</div>
-				{/if}
-			</main>
-		{/key}
-	{/if}
+	<div class="view" class:reserved={soundPrompt}>
+		{#if unknown}
+			<main class="center"><TvCodeForm message={unknown} /></main>
+		{:else if !view}
+			<main class="center"><p class="wait" role="status">{tv.connecting}</p></main>
+		{:else}
+			{#key scene}
+				<main class="scene {scene.startsWith('clue') ? 'clue' : scene.split('-')[0]}">
+					{#if view.phase === 'lobby'}
+						<TvLobby {view} />
+					{:else if view.phase === 'finished'}
+						<TvFinished {view} />
+					{:else if view.phase === 'intermission'}
+						<TvRoundBreak {view} />
+					{:else if view.final && scene === 'final'}
+						<TvFinal {view} final={view.final} />
+					{:else if clue && scene.startsWith('wager')}
+						<TvWager {view} {clue} />
+					{:else if clue && scene.startsWith('clue')}
+						<TvClue {view} {clue} />
+					{:else}
+						<h1 class="sr-only">{tv.scene.board}</h1>
+						<div class="board"><BoardGrid board={view.board} size="tv" /></div>
+						<div class="bar">
+							{#if controlName}
+								<p class="picks">{tv.control.picks(controlName)}</p>
+							{:else}
+								<span></span>
+							{/if}
+							{#if view.roundCount > 1}
+								<p class="round">{tv.control.round(view.round + 1, view.roundCount)}</p>
+							{/if}
+						</div>
+						<div class="scores">
+							<Scoreline players={view.players} size="tv" controlId={view.controlId} />
+						</div>
+					{/if}
+				</main>
+			{/key}
+		{/if}
+	</div>
 
 	<p class="sr-only" role="status">{summary}</p>
 
 	{#if view}
-		<TvSound {view} />
+		<TvSound {view} bind:locked={soundPrompt} />
 	{/if}
 
 	{#if session.status !== 'online' && view}
@@ -177,6 +180,16 @@
 		position: fixed;
 		inset: 0;
 		overflow: hidden;
+	}
+
+	.view {
+		position: absolute;
+		inset: 0;
+	}
+
+	/* Room for the sound prompt, so it never covers the scene. */
+	.view.reserved {
+		inset-block-end: 10vh;
 	}
 
 	.center {

@@ -4,8 +4,8 @@
  * it must never become the baseline, or the snapshot one version later would play a cue
  * that spans two connections.
  */
-export function createBaseline<V>() {
-	let epoch = -1;
+export function createBaseline<V>(initialEpoch: number) {
+	let epoch = initialEpoch;
 	let prev: V | null = null;
 	return {
 		/** `fresh` is true on the first call of an epoch: rebuild timelines, play no cues, keep no baseline. */

@@ -8,14 +8,14 @@
 	import { createEngine, type AudioContextLike, type Engine } from './engine.ts';
 	import { timelineFor, toAudioTime } from './timeline.ts';
 
-	let { view }: { view: TvView } = $props();
+	let { view, locked = $bindable(false) }: { view: TvView; locked?: boolean } = $props();
 
 	const session = getSession();
 	const LEAD_MS = 200; // fire a timed sound this long before it is due, then schedule it on the audio clock
 
 	let ctx: AudioContext | null = null;
 	let engine: Engine | null = null;
-	const baseline = createBaseline<TvView>();
+	const baseline = createBaseline<TvView>(untrack(() => session.epoch));
 	let timelineKey: string | null = null;
 	let musicOn = false;
 	let lobbyOn = false;
@@ -23,9 +23,12 @@
 
 	let ctxState = $state<string>('none');
 	let skipped = $state(false);
-	const locked = $derived(
+	const prompting = $derived(
 		view.sound.on && !skipped && ctxState !== 'none' && ctxState !== 'running'
 	);
+	$effect(() => {
+		locked = prompting;
+	});
 
 	/** Test hook: with `window.__festquizSoundLog` set to an array, every Engine call is recorded. */
 	function logged(e: Engine): Engine {
@@ -151,7 +154,7 @@
 	});
 </script>
 
-{#if locked}
+{#if prompting}
 	<div class="unlock">
 		<button type="button" class="go" onclick={unlock}>{tv.sound.unlock}</button>
 		<button type="button" class="skip" onclick={() => (skipped = true)}>{tv.sound.skip}</button>
@@ -159,16 +162,17 @@
 {/if}
 
 <style>
+	/* Sits in the band TvScreen reserves below the scene, so it never covers content. */
 	.unlock {
 		position: absolute;
-		inset-block-start: 2vh;
+		inset-block-end: 1.2vh;
 		inset-inline-start: 50%;
 		transform: translateX(-50%);
 		z-index: 6;
 		display: flex;
 		align-items: center;
 		gap: 1.2vw;
-		padding: 0.8vh 0.8vw;
+		padding: 0.6vh 0.6vw;
 		border: 2px solid rgb(255 233 207 / 0.35);
 		border-radius: var(--radius-pill);
 		background: rgb(18 7 12 / 0.94);
