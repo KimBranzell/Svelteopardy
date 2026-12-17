@@ -28,6 +28,17 @@ import type { Bank } from '../lib/bank/types.ts';
 import type { BankStore } from './bank.ts';
 import { Registry, type LiveGame } from './registry.ts';
 import type { SettingsStore } from './settings.ts';
+import { aiHint, isValidAiKey } from './settings.ts';
+import type { Ai, AiResult } from './ai.ts';
+import type { AiDifficulty } from './aiPrompt.ts';
+import {
+	AI_TONE_MAX,
+	AI_TOPIC_MAX,
+	ANSWER_MAX,
+	CLUES_PER_CATEGORY,
+	NAME_MAX,
+	QUESTION_MAX
+} from '../lib/bank/limits.ts';
 
 export interface SocketData {
 	code?: string;
@@ -39,6 +50,8 @@ export interface SocketOptions {
 	isLocal: (socket: Socket) => boolean;
 	bank: BankStore;
 	settings: SettingsStore;
+	/** Absent: every generate event fails with aiNoKey. */
+	ai?: Ai;
 	onQuit: () => void;
 	save?: (games: LiveGame[]) => void;
 	gameSettings?: Partial<Settings>;
@@ -47,7 +60,7 @@ export interface SocketOptions {
 
 type Reply = { ok: true; [key: string]: unknown } | { ok: false; error: ErrorCode };
 type Ack = (res: Reply) => void;
-type Handler = (socket: Socket, payload: unknown) => Reply;
+type Handler = (socket: Socket, payload: unknown) => Reply | Promise<Reply>;
 
 const PAIR_TTL_MS = 10 * 60_000;
 const MAX_STR = 200;
@@ -65,6 +78,47 @@ function safeEqual(a: string, b: string): boolean {
 	const ha = createHash('sha256').update(a).digest();
 	const hb = createHash('sha256').update(b).digest();
 	return timingSafeEqual(ha, hb);
+}
+
+const DIFFICULTIES: readonly string[] = ['easy', 'mixed', 'hard'];
+
+/** Optional text field: missing becomes '', anything else must be a string within max. */
+function optText(v: unknown, max: number): string | null {
+	if (v === undefined) return '';
+	return typeof v === 'string' && v.length <= max ? v : null;
+}
+
+function parseCategoryReq(p: unknown) {
+	if (!isObj(p) || typeof p.name !== 'string') return null;
+	const name = p.name.trim();
+	const tone = optText(p.tone, AI_TONE_MAX);
+	const difficulty = p.difficulty === undefined ? 'mixed' : p.difficulty;
+	if (name.length < 1 || name.length > NAME_MAX || tone === null) return null;
+	if (typeof difficulty !== 'string' || !DIFFICULTIES.includes(difficulty)) return null;
+	return { name, tone, difficulty: difficulty as AiDifficulty };
+}
+
+function parseClueReq(p: unknown) {
+	const base = parseCategoryReq(p);
+	if (!base || !isObj(p)) return null;
+	const row = p.row;
+	if (typeof row !== 'number' || !Number.isInteger(row) || row < 0 || row >= CLUES_PER_CATEGORY)
+		return null;
+	if (!Array.isArray(p.clues) || p.clues.length !== CLUES_PER_CATEGORY) return null;
+	const clues = [];
+	for (const c of p.clues as unknown[]) {
+		if (!isObj(c) || typeof c.question !== 'string' || typeof c.answer !== 'string') return null;
+		if (c.question.length > QUESTION_MAX || c.answer.length > ANSWER_MAX) return null;
+		clues.push({ question: c.question, answer: c.answer });
+	}
+	return { ...base, clues, row };
+}
+
+function parseFinalReq(p: unknown) {
+	if (!isObj(p)) return null;
+	const topic = optText(p.topic, AI_TOPIC_MAX);
+	const tone = optText(p.tone, AI_TONE_MAX);
+	return topic === null || tone === null ? null : { topic: topic.trim(), tone };
 }
 
 function parseOptions(raw: unknown): PlayOptions | null {
@@ -347,6 +401,26 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		return result.error ? fail(result.error) : { ok: true };
 	}
 
+	// One AI call per socket at a time; a second one is answered aiBusy.
+	const aiBusy = new WeakSet<Socket>();
+	async function generate<R, T>(
+		socket: Socket,
+		req: R | null,
+		call: (ai: Ai, r: R) => Promise<AiResult<T>>,
+		field: string
+	): Promise<Reply> {
+		if (req === null) return fail('invalidItem');
+		if (opts.settings.getAiKey() === null || !opts.ai) return fail('aiNoKey');
+		if (aiBusy.has(socket)) return fail('aiBusy');
+		aiBusy.add(socket);
+		try {
+			const res = await call(opts.ai, req);
+			return res.ok ? { ok: true, [field]: res.value } : fail(res.error);
+		} finally {
+			aiBusy.delete(socket);
+		}
+	}
+
 	const handlers: Record<string, Handler> = {
 		'admin:hello': admin((socket) => {
 			socket.join(ADMIN_ROOM);
@@ -451,6 +525,42 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			}
 			return saved ? { ok: true, settings: saved } : fail('invalidSettings');
 		}),
+		'ai:status': admin(() => {
+			const key = opts.settings.getAiKey();
+			return { ok: true, enabled: key !== null, hint: key === null ? null : aiHint(key) };
+		}),
+		'ai:saveKey': admin(async (_socket, payload) => {
+			const key = isObj(payload) ? payload.key : undefined;
+			if (!isValidAiKey(key)) return fail('invalidSettings');
+			if (!opts.ai) return fail('aiNoKey');
+			const checked = await opts.ai.checkKey(key);
+			if (!checked.ok) return fail(checked.error);
+			try {
+				opts.settings.saveAiKey(key);
+			} catch (err) {
+				console.error('[sockets] ai key save failed', err);
+				return fail('saveFailed');
+			}
+			return { ok: true, enabled: true, hint: aiHint(key) };
+		}),
+		'ai:removeKey': admin(() => {
+			try {
+				opts.settings.saveAiKey(null);
+			} catch (err) {
+				console.error('[sockets] ai key removal failed', err);
+				return fail('saveFailed');
+			}
+			return { ok: true, enabled: false, hint: null };
+		}),
+		'ai:category': admin((socket, payload) =>
+			generate(socket, parseCategoryReq(payload), (ai, r) => ai.suggestCategory(r), 'clues')
+		),
+		'ai:clue': admin((socket, payload) =>
+			generate(socket, parseClueReq(payload), (ai, r) => ai.suggestClue(r), 'clue')
+		),
+		'ai:final': admin((socket, payload) =>
+			generate(socket, parseFinalReq(payload), (ai, r) => ai.suggestFinal(r), 'final')
+		),
 		'host:create': (socket, payload) => {
 			if (!opts.isLocal(socket)) return fail('notAllowed');
 			const settings = { ...DEFAULT_SETTINGS, ...opts.settings.get(), ...opts.gameSettings };
@@ -678,18 +788,26 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 				const last = args.at(-1);
 				const ack: Ack | null = typeof last === 'function' ? (last as Ack) : null;
 				const payload = typeof args[0] === 'function' ? undefined : args[0];
-				let reply: Reply;
+				const send = (reply: Reply) => {
+					try {
+						ack?.(reply);
+					} catch {
+						// a misbehaving client must not take the server down
+					}
+				};
+				let reply: Reply | Promise<Reply>;
 				try {
 					reply = handler(socket, payload);
 				} catch (err) {
 					console.error('[sockets]', event, err);
 					reply = fail('notAllowed');
 				}
-				try {
-					ack?.(reply);
-				} catch {
-					// a misbehaving client must not take the server down
-				}
+				if (reply instanceof Promise) {
+					reply.then(send, (err) => {
+						console.error('[sockets]', event, err);
+						send(fail('aiFailed'));
+					});
+				} else send(reply);
 			});
 		}
 		socket.on('disconnect', () => {

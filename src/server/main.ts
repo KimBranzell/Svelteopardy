@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { BankStore } from './bank.ts';
 import { migrateState } from '../lib/game/migrate.ts';
+import { createAi, type Ai } from './ai.ts';
 import { SettingsStore } from './settings.ts';
 import type { Settings } from '../lib/game/types.ts';
 import { isFestquizAt, isLoopback, lanAddresses, listenWithFallback, sameOrigin } from './net.ts';
@@ -30,6 +31,8 @@ export interface ServerOptions {
 	host?: string;
 	/** Randomness for wager tile placement; tests inject a seeded one. */
 	random?: () => number;
+	/** Replaces the Claude client; tests inject a fake. */
+	ai?: Ai;
 }
 
 export interface RunningServer {
@@ -118,9 +121,11 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 		allowRequest: (req, done) => done(null, sameOrigin(req.headers.origin, req.headers.host))
 	});
 	const file = join(opts.dataDir, GAMES_FILE);
+	const settings = new SettingsStore({ dir: opts.dataDir });
 	const { registry, beginClose } = attachSockets(io, {
 		bank: new BankStore({ dir: opts.dataDir }),
-		settings: new SettingsStore({ dir: opts.dataDir }),
+		settings,
+		ai: opts.ai ?? createAi({ getKey: () => settings.getAiKey() }),
 		isLocal: opts.isLocal ?? ((socket) => isLoopback(socket.handshake.address)),
 		onQuit: opts.onQuit ?? (() => setTimeout(() => process.exit(0), 200)),
 		save: (games) => writeJsonAtomic(file, games),
