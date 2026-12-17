@@ -56,6 +56,28 @@ describe('draft sending', () => {
 		expect(sent).toEqual(['sent late']);
 	});
 
+	it('sends an edit made after the lead point (deadline - 300 ms) before the deadline', async () => {
+		const { draft, sent } = setup();
+		await vi.advanceTimersByTimeAsync(29_700);
+		sent.length = 0;
+		draft.input('last second');
+		await vi.advanceTimersByTimeAsync(299);
+		expect(sent).toEqual(['last second']);
+	});
+
+	it('reports the error code from a failed send', async () => {
+		const codes: unknown[] = [];
+		const { draft } = setup({
+			send: async () => {
+				throw 'tooLate';
+			},
+			onError: (c) => codes.push(c)
+		});
+		draft.input('a');
+		await vi.advanceTimersByTimeAsync(500);
+		expect(codes).toEqual(['tooLate']);
+	});
+
 	it('never sends after the deadline', async () => {
 		const { draft, sent } = setup();
 		await vi.advanceTimersByTimeAsync(31_000);

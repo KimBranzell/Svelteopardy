@@ -149,18 +149,20 @@
 				</p>
 				<p class="rank">{player.me.rank(view.me.rank)}</p>
 			</div>
-			<div class="clue">
-				{#if view.clue}
-					<p class="clue-text">{player.me.clue(view.clue.category, view.clue.value)}</p>
-				{:else}
-					<p class="clue-text muted">{player.me.noClue}</p>
-				{/if}
-				{#if view.deadline !== null && (view.phase === 'open' || view.phase === 'answering')}
-					<div class="cd" style="--countdown-size: 3.25rem">
-						<Countdown deadline={view.deadline} offset={session.offset()} {totalMs} />
-					</div>
-				{/if}
-			</div>
+			{#if view.clue || !view.final}
+				<div class="clue">
+					{#if view.clue}
+						<p class="clue-text">{player.me.clue(view.clue.category, view.clue.value)}</p>
+					{:else if !view.final}
+						<p class="clue-text muted">{player.me.noClue}</p>
+					{/if}
+					{#if view.deadline !== null && (view.phase === 'open' || view.phase === 'answering')}
+						<div class="cd" style="--countdown-size: 3.25rem">
+							<Countdown deadline={view.deadline} offset={session.offset()} {totalMs} />
+						</div>
+					{/if}
+				</div>
+			{/if}
 		</header>
 
 		{#if view.hasControl && !view.prompt}

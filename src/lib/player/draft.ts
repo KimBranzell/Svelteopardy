@@ -17,6 +17,8 @@ export interface DraftOptions {
 	offset: () => number;
 	send: (text: string) => Promise<unknown>;
 	onStatus?: (status: DraftStatus) => void;
+	/** The rejection from a failed send (e.g. an ErrorCode), for the UI to explain. */
+	onError?: (error: unknown) => void;
 	debounceMs?: number;
 	leadMs?: number;
 }
@@ -51,8 +53,11 @@ export function createDraft(opts: DraftOptions) {
 			if (mine !== seq || disposed) return; // a newer send owns the status
 			acked = sending;
 			setStatus(text === sending ? 'sent' : 'pending');
-		} catch {
-			if (mine === seq && !disposed) setStatus('error');
+		} catch (err) {
+			if (mine === seq && !disposed) {
+				opts.onError?.(err);
+				setStatus('error');
+			}
 		}
 	}
 
@@ -71,7 +76,11 @@ export function createDraft(opts: DraftOptions) {
 			clearTimeout(debounce);
 			if (!open()) return;
 			setStatus('pending');
-			debounce = setTimeout(() => void push(), debounceMs);
+			// Past the lead point there is no time for the full debounce: send almost at once,
+			// but always before the deadline.
+			const left = opts.deadline - (Date.now() + opts.offset());
+			const delay = left <= leadMs ? Math.min(100, Math.max(0, left - 20)) : debounceMs;
+			debounce = setTimeout(() => void push(), delay);
 		},
 		/** Server copy from a view. Returns the text to show, or null to keep the field as is. */
 		adopt(server: string): string | null {

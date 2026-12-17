@@ -332,7 +332,7 @@ export const player = {
 		submit: 'Sätt insats',
 		submitting: 'Skickar…',
 		change: 'Ändra insats',
-		set: (n: number) => `Din insats är ${n} poäng.`,
+		picked: (n: number) => `Insats satt till ${n} poäng. Tryck på Sätt insats för att skicka.`,
 		finalSet: (n: number) => `Din insats är ${n} poäng. Du kan ändra den tills finalen går vidare.`,
 		invalid: (min: number, max: number) => `Skriv ett heltal mellan ${min} och ${max}.`,
 		offline: 'Ingen anslutning. Försök igen när den är tillbaka.'
@@ -347,8 +347,7 @@ export const player = {
 		typing: 'Skickas strax…',
 		error: 'Det gick inte att skicka just nu. Vi försöker igen medan du skriver.',
 		timeUp: 'Tiden är ute. Det som stod i rutan räknas.',
-		notIn: 'Du är inte med i finalen eftersom du inte har poäng över 0. Titta på TV:n.',
-		waitingOthers: 'Väntar på de andra spelarna…'
+		notIn: 'Du är inte med i finalen eftersom du inte har poäng över 0. Titta på TV:n.'
 	},
 	removed: 'Du har tagits bort från spelet.',
 	removedLink: 'Till startsidan',

@@ -28,13 +28,17 @@
 	let value = $state(untrack(() => (current === null ? '' : String(current))));
 	let busy = $state(false);
 	let error = $state<string | null>(null);
+	// Quick picks change the field silently: say so (polite status, focus stays put).
+	let picked = $state<number | null>(null);
 	let headingEl = $state<HTMLHeadingElement>();
 	const quick = $derived(quickAmounts(min, max));
 
 	onMount(() => headingEl?.focus({ preventScroll: true }));
 
 	function pick(n: number) {
-		value = String(clampWager(n, min, max));
+		const v = clampWager(n, min, max);
+		value = String(v);
+		picked = v;
 		error = null;
 	}
 
@@ -55,6 +59,7 @@
 		try {
 			await session.call(isFinal ? 'player:finalWager' : 'player:wager', { amount });
 			value = String(amount);
+			picked = null;
 		} catch (err) {
 			error = errorText(err as ErrorCode);
 		} finally {
@@ -80,7 +85,10 @@
 				bind:value
 				aria-invalid={error ? 'true' : undefined}
 				aria-describedby="{id}-b{error ? ` ${id}-e` : ''}"
-				oninput={() => (error = null)}
+				oninput={() => {
+					error = null;
+					picked = null;
+				}}
 			/>
 			<p class="bounds" id="{id}-b">{w.bounds(min, max)}</p>
 		</div>
@@ -93,13 +101,15 @@
 
 		<p class="err" id="{id}-e" role="alert">{error ?? ''}</p>
 
-		<Button type="submit" size="lg" disabled={busy} aria-busy={busy}>
+		<Button type="submit" size="lg" aria-disabled={busy ? 'true' : undefined} aria-busy={busy}>
 			{busy ? w.submitting : isFinal && current !== null ? w.change : w.submit}
 		</Button>
 	</form>
 
 	<p class="ok" role="status">
-		{#if isFinal && current !== null}{w.finalSet(current)}{/if}
+		{#if picked !== null}{w.picked(picked)}{:else if isFinal && current !== null}{w.finalSet(
+				current
+			)}{/if}
 	</p>
 </section>
 

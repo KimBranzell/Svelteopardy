@@ -2,7 +2,8 @@
 	import { onMount, untrack } from 'svelte';
 	import { FINAL_ANSWER_MAX, FINAL_ANSWER_MS } from '$lib/game/constants.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
-	import { player } from '$lib/strings.ts';
+	import type { ErrorCode } from '$lib/game/types.ts';
+	import { errorText, player } from '$lib/strings.ts';
 	import Countdown from '$lib/ui/Countdown.svelte';
 	import { uid } from '$lib/ui/uid.ts';
 	import { createDraft, type DraftStatus } from './draft.ts';
@@ -25,6 +26,8 @@
 	let value = $state(untrack(() => current));
 	let status = $state<DraftStatus>('idle');
 	let over = $state(false);
+	let errorCode = $state<ErrorCode | null>(null);
+	let announced = $state('');
 	let headingEl = $state<HTMLHeadingElement>();
 
 	// Drafts go straight out (never through the offline queue): only the latest text
@@ -38,7 +41,8 @@
 				if (session.status !== 'online') throw 'timeout';
 				await session.call('player:finalAnswer', { text });
 			},
-			onStatus: (s) => (status = s)
+			onStatus: (s) => (status = s),
+			onError: (e) => (errorCode = typeof e === 'string' ? (e as ErrorCode) : null)
 		})
 	);
 
@@ -65,6 +69,11 @@
 		if (session.status === 'online') untrack(() => draft.flush());
 	});
 
+	// Announce only settled states, and only when the text changes (never '' -> text -> '').
+	$effect(() => {
+		if (over || status === 'sent' || status === 'error') announced = note;
+	});
+
 	const note = $derived(
 		over
 			? f.timeUp
@@ -75,7 +84,9 @@
 					: status === 'pending'
 						? f.typing
 						: status === 'error'
-							? f.error
+							? errorCode && errorCode !== 'timeout'
+								? errorText(errorCode)
+								: f.error
 							: ''
 	);
 </script>
@@ -120,7 +131,7 @@
 		{note}
 	</p>
 	<!-- Screen readers hear only the settled states, not every keystroke's "sending". -->
-	<p class="sr-only" role="status">{over || status === 'sent' || status === 'error' ? note : ''}</p>
+	<p class="sr-only" role="status">{announced}</p>
 </section>
 
 <style>
