@@ -73,6 +73,12 @@
 		}
 	}
 
+	async function revokeDevices() {
+		const res = await session.call<{ secret: string }>('host:revokeDevices');
+		const c = session.creds;
+		if (c) session.remember({ ...c, secret: res.secret });
+	}
+
 	async function adjust(playerId: string, delta: number) {
 		await session.call('host:action', { type: 'adjustScore', playerId, delta });
 	}
@@ -123,17 +129,20 @@
 		if (handled && (action || pending !== null || e.key === ' ')) e.preventDefault();
 		if (action) act(action);
 	}
-
-	const phaseTitle = $derived(view ? `${view.code}` : '');
 </script>
 
 <svelte:head>
-	<title>{phaseTitle ? `${phaseTitle} · Spelledare · Festquiz` : 'Spelledare · Festquiz'}</title>
+	<title>{host.pageTitle(view?.code)}</title>
 </svelte:head>
 <svelte:window {onkeydown} />
 
 {#if !mounted}
 	<main class="shell"></main>
+{:else if session.removed}
+	<main class="shell center">
+		<h1>{host.revoked}</h1>
+		<p><a class="home" href="/">{host.toStart}</a></p>
+	</main>
 {:else if !creds}
 	<main class="shell center">
 		<h1>{host.notHost}</h1>
@@ -181,7 +190,7 @@
 								? (cell) => act({ type: 'select', cell })
 								: undefined}
 						/>
-						<ScoreRow {view} onadjust={adjust} />
+						<ScoreRow {view} onadjust={adjust} onremove={(id) => remove(id)} />
 					</div>
 					<div class="side">
 						<Panel {view} offset={session.offset()} {pending} {error} {busy} onact={act} />
@@ -201,6 +210,7 @@
 		finished={view.phase === 'finished'}
 		{call}
 		onend={() => act({ type: 'end' })}
+		onrevoke={revokeDevices}
 	/>
 {/if}
 

@@ -58,9 +58,15 @@ export const host = {
 		newGame: 'Nytt spel',
 		resume: 'Fortsätt spelet',
 		newConfirm:
-			'Starta ett nytt spel? Det pågående spelet sparas men du kommer inte åt det härifrån.',
+			'Starta ett nytt spel? Det pågående spelet sparas och finns kvar här på startsidan.',
 		resumeHint: (code: string) => `Pågående spel: ${code}`,
-		creating: 'Skapar spel…'
+		creating: 'Skapar spel…',
+		others: 'Andra spel på den här datorn',
+		reclaim: (code: string) => `Fortsätt spel ${code}`,
+		gameMeta: (players: number, phase: string) =>
+			`${players === 1 ? '1 spelare' : `${players} spelare`} · ${
+				phase === 'lobby' ? 'väntar på start' : phase === 'finished' ? 'avslutat' : 'pågår'
+			}`
 	},
 	lan: {
 		which: 'Vilket nätverk är mobilerna på?',
@@ -131,7 +137,12 @@ export const host = {
 		correctTag: 'Rätt',
 		addPreset: (v: number) => `Lägg till ${v}`,
 		subPreset: (v: number) => `Dra av ${v}`,
-		close: 'Stäng'
+		close: 'Stäng',
+		remove: 'Ta bort spelaren',
+		removeLabel: (name: string) => `Ta bort ${name} från spelet`,
+		removeTitle: (name: string) => `Ta bort ${name}?`,
+		removeConfirm: (name: string) =>
+			`${name} tas bort från spelet och poängen försvinner. Det går inte att ångra.`
 	},
 	menu: {
 		open: 'Meny',
@@ -145,14 +156,24 @@ export const host = {
 		endConfirm: 'Avsluta spelet och visa slutställningen? Poängen ligger kvar.',
 		quit: 'Stäng programmet',
 		quitConfirm: 'Stänga Festquiz? Spelet sparas och du kan fortsätta nästa gång du startar.',
+		revoke: 'Koppla bort andra enheter',
+		revokeHelp:
+			'Surfplattor och mobiler som styr spelet tappar kontakten. Gamla QR-koder slutar gälla.',
+		revokeConfirm:
+			'Koppla bort alla andra enheter som styr spelet? Den här datorn fortsätter som spelledare.',
+		revoked: 'Andra enheter är bortkopplade.',
 		confirmYes: 'Ja, gör det',
 		cancel: 'Avbryt',
 		close: 'Stäng'
 	},
+	revoked: 'Den här enheten är inte längre spelledare.',
 	claim: {
+		pageTitle: 'Ansluter · Festquiz',
 		title: 'Ansluter som spelledare…',
 		failed: 'Koden gäller inte längre. Skapa en ny kod i menyn på spelledarens enhet.'
 	},
+	pageTitle: (code?: string) =>
+		code ? `${code} · Spelledare · Festquiz` : 'Spelledare · Festquiz',
 	keyhelp: 'Tangenter',
 	codeLabel: (code: string) => `Spelkod ${code.split('').join(' ')}`,
 	stale: 'Fortfarande ingen kontakt med spelet.',

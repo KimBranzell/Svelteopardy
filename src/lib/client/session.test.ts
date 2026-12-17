@@ -356,3 +356,14 @@ test('the first view after a resume is accepted even with a lower version', asyn
 	sock.fire('view', view(4));
 	expect(s.view?.version).toBe(4);
 });
+
+test('removed does not wipe newer creds another tab stored meanwhile (host:revokeDevices)', () => {
+	const st = memStorage({ [KEY]: JSON.stringify(creds) });
+	const s = createSession(sock, st);
+	s.useRole('host');
+	st.setItem(KEY, JSON.stringify({ ...creds, secret: 'rotated' }));
+	sock.fire('removed');
+	expect(s.removed).toBe(true);
+	expect(s.creds).toBeNull();
+	expect(JSON.parse(st.m.get(KEY)!).secret).toBe('rotated');
+});

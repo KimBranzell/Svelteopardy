@@ -12,18 +12,23 @@
 		finished: boolean;
 		call: (event: string, payload?: unknown) => Promise<object>;
 		onend: () => void;
+		/** Disconnects every other host device (loopback only). */
+		onrevoke: () => Promise<void>;
 	}
-	let { base, local, finished, call, onend }: Props = $props();
+	let { base, local, finished, call, onend, onrevoke }: Props = $props();
 
 	let dialog = $state<Dialog>();
 	let endConfirm = $state<Confirm>();
 	let quitConfirm = $state<Confirm>();
+	let revokeConfirm = $state<Confirm>();
+	let notice = $state<string | null>(null);
 	let pairPath = $state<string | null>(null);
 	let error = $state<string | null>(null);
 	let quitting = $state(false);
 
 	export function show() {
 		error = null;
+		notice = null;
 		dialog?.show();
 	}
 
@@ -41,6 +46,23 @@
 			error = errorText(e as ErrorCode);
 		} finally {
 			working = false;
+		}
+	}
+
+	async function revoke() {
+		if (working) return;
+		working = true;
+		error = null;
+		notice = null;
+		try {
+			await onrevoke();
+			pairPath = null;
+			notice = host.menu.revoked;
+		} catch (e) {
+			error = errorText(e as ErrorCode);
+		} finally {
+			working = false;
+			dialog?.show();
 		}
 	}
 
@@ -72,6 +94,22 @@
 			</div>
 		{/if}
 	</section>
+	{#if local}
+		<section class="blk">
+			<h3>{host.menu.revoke}</h3>
+			<p>{host.menu.revokeHelp}</p>
+			<div>
+				<Button
+					variant="secondary"
+					disabled={working}
+					onclick={() => {
+						dialog?.close();
+						revokeConfirm?.show();
+					}}>{host.menu.revoke}</Button
+				>
+			</div>
+		</section>
+	{/if}
 	<div class="row">
 		{#if !finished}
 			<Button
@@ -93,7 +131,7 @@
 		{/if}
 		<Button variant="ghost" onclick={() => dialog?.close()}>{host.menu.close}</Button>
 	</div>
-	<p class="err" aria-live="polite">{error ?? ''}</p>
+	<p class="err" class:ok={!error && notice} aria-live="polite">{error ?? notice ?? ''}</p>
 </Dialog>
 
 <Confirm
@@ -102,6 +140,13 @@
 	text={host.menu.endConfirm}
 	confirmLabel={host.menu.confirmYes}
 	onconfirm={onend}
+/>
+<Confirm
+	bind:this={revokeConfirm}
+	title={host.menu.revoke}
+	text={host.menu.revokeConfirm}
+	confirmLabel={host.menu.confirmYes}
+	onconfirm={revoke}
 />
 <Confirm
 	bind:this={quitConfirm}
@@ -141,5 +186,9 @@
 		min-block-size: 1.5em;
 		color: var(--color-bad);
 		font-weight: 600;
+	}
+
+	.err.ok {
+		color: var(--color-ok);
 	}
 </style>

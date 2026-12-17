@@ -141,6 +141,16 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		sendView(socket);
 	}
 
+	/** Tells matching sockets they are out ('removed') and unbinds them from the game. */
+	function evict(code: string, match: (s: Socket) => boolean) {
+		for (const s of socketsIn(code)) {
+			if (!match(s)) continue;
+			s.emit('removed');
+			s.leave(room(code));
+			s.data = {};
+		}
+	}
+
 	function lookup(payload: unknown): { code: string; game: LiveGame } | Reply {
 		const raw = isObj(payload) ? str(payload.code) : null;
 		const code = raw === null ? null : normalizeCode(raw);
@@ -194,6 +204,39 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			}
 			return fail('invalidSecret');
 		},
+		// Loopback only: lets the host machine get back into any live game, e.g. from
+		// another browser that has no saved credentials.
+		'host:list': (socket) => {
+			if (!opts.isLocal(socket)) return fail('notAllowed');
+			const games = registry
+				.all()
+				.sort((a, b) => b.updatedAt - a.updatedAt)
+				.map((g) => ({
+					code: g.state.code,
+					phase: g.state.phase.kind,
+					players: g.state.players.length
+				}));
+			return { ok: true, games };
+		},
+		'host:reclaim': (socket, payload) => {
+			if (!opts.isLocal(socket)) return fail('notAllowed');
+			const found = lookup(payload);
+			if ('ok' in found) return found;
+			bind(socket, { code: found.code, role: 'host' });
+			return { ok: true, code: found.code, secret: found.game.secrets.host };
+		},
+		// Spec §4: host devices can be revoked from the computer. Rotates the host secret,
+		// voids unused pair links and evicts every other host socket of the game.
+		'host:revokeDevices': (socket) => {
+			const h = requireHost(socket);
+			if ('ok' in h) return h;
+			if (!opts.isLocal(socket)) return fail('notAllowed');
+			h.game.secrets.host = randomUUID();
+			h.game.secrets.pairTokens = [];
+			registry.persist();
+			evict(h.code, (s) => s !== socket && (s.data as SocketData).role === 'host');
+			return { ok: true, secret: h.game.secrets.host };
+		},
 		'host:action': (socket, payload) => {
 			const h = requireHost(socket);
 			if ('ok' in h) return h;
@@ -209,12 +252,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			if (playerId === null) return fail('unknownPlayer');
 			const result = registry.removePlayer(h.code, playerId);
 			if (result.error) return fail(result.error);
-			for (const s of socketsIn(h.code)) {
-				if ((s.data as SocketData).playerId !== playerId) continue;
-				s.emit('removed');
-				s.leave(room(h.code));
-				s.data = {};
-			}
+			evict(h.code, (s) => (s.data as SocketData).playerId === playerId);
 			return { ok: true };
 		},
 		'host:quit': (socket) => {

@@ -175,7 +175,11 @@ export function createSession(
 		offset = v.serverNow - Date.now();
 	});
 	socket.on('removed', () => {
-		forget();
+		// Another tab may already have stored newer creds (e.g. it revoked the other host
+		// devices and got a new secret): only drop what this tab was using.
+		const stored = role ? load(role) : null;
+		if (stored && creds && stored.code === creds.code && stored.secret === creds.secret) forget();
+		else creds = null;
 		removed = true;
 		view = null;
 	});

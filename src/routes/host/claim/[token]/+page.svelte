@@ -24,7 +24,7 @@
 	});
 </script>
 
-<svelte:head><title>Ansluter · Festquiz</title></svelte:head>
+<svelte:head><title>{host.claim.pageTitle}</title></svelte:head>
 
 <main>
 	<h1>{host.claim.title}</h1>

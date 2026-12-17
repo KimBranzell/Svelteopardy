@@ -398,3 +398,85 @@ test('claimed pair token stays consumed across a restart', async () => {
 	const again = await client(s2);
 	expect(await again.emit('host:claim', { token })).toEqual({ ok: false, error: 'invalidSecret' });
 });
+
+// Final review #3b (R35): the host machine can get back into a game from any browser.
+test('host:list and host:reclaim are loopback-only and give host rights', async () => {
+	let local = true;
+	const s = await start({ isLocal: () => local });
+	const h = await host(s);
+	await joinGame(s, h.code, 'Anna');
+	const other = await client(s);
+	const list = (await other.emit('host:list')) as {
+		ok: true;
+		games: { code: string; phase: string; players: number }[];
+	};
+	expect(list).toEqual({ ok: true, games: [{ code: h.code, phase: 'lobby', players: 1 }] });
+	expect(await other.emit('host:reclaim', { code: 'ZZZZ' })).toEqual({
+		ok: false,
+		error: 'unknownGame'
+	});
+	const back = (await other.emit('host:reclaim', { code: h.code.toLowerCase() })) as {
+		ok: true;
+		code: string;
+		secret: string;
+	};
+	expect(back).toEqual({ ok: true, code: h.code, secret: h.secret });
+	expect(other.last?.role).toBe('host');
+	expect(await other.emit('host:action', { type: 'start' })).toEqual({
+		ok: false,
+		error: 'notEnoughPlayers'
+	});
+	local = false;
+	const remote = await client(s);
+	expect(await remote.emit('host:list')).toEqual({ ok: false, error: 'notAllowed' });
+	expect(await remote.emit('host:reclaim', { code: h.code })).toEqual({
+		ok: false,
+		error: 'notAllowed'
+	});
+	expect(remote.last).toBeUndefined();
+});
+
+// Final review #4 (R36): spec §4 "Värdtoken kan återkallas från datorn".
+test('host:revokeDevices rotates the secret and evicts other host devices', async () => {
+	let local = true;
+	const s = await start({ isLocal: () => local });
+	const h = await host(s);
+	const pair = (await h.c.emit('host:pair')) as { ok: true; path: string };
+	const unused = (await h.c.emit('host:pair')) as { ok: true; path: string };
+	const tablet = await client(s);
+	await tablet.emit('host:claim', { token: pair.path.split('/').pop() });
+	expect(tablet.last?.role).toBe('host');
+
+	local = false;
+	expect(await tablet.emit('host:revokeDevices')).toEqual({ ok: false, error: 'notAllowed' });
+	local = true;
+	const res = (await h.c.emit('host:revokeDevices')) as { ok: true; secret: string };
+	expect(res.ok).toBe(true);
+	expect(res.secret).not.toBe(h.secret);
+
+	await expect.poll(() => tablet.removed).toBe(1);
+	expect(h.c.removed).toBe(0);
+	expect(await tablet.emit('host:action', { type: 'end' })).toEqual({
+		ok: false,
+		error: 'notAllowed'
+	});
+	const n = tablet.views.length;
+	expect(await h.c.emit('host:action', { type: 'end' })).toEqual({ ok: true });
+	await h.c.until((v) => v.phase === 'finished');
+	expect(tablet.views.length).toBe(n);
+
+	const again = await client(s);
+	expect(await again.emit('resume', { code: h.code, role: 'host', secret: h.secret })).toEqual({
+		ok: false,
+		error: 'invalidSecret'
+	});
+	expect(await again.emit('host:claim', { token: unused.path.split('/').pop() })).toEqual({
+		ok: false,
+		error: 'invalidSecret'
+	});
+	expect(await again.emit('resume', { code: h.code, role: 'host', secret: res.secret })).toEqual({
+		ok: true
+	});
+	const saved = JSON.parse(readFileSync(join(t.dir, 'live-games.json'), 'utf8'));
+	expect(saved[0].secrets.host).toBe(res.secret);
+});

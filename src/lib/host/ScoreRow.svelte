@@ -4,13 +4,15 @@
 	import Button from '../ui/Button.svelte';
 	import type { ErrorCode } from '../game/types.ts';
 	import { uid } from '../ui/uid.ts';
+	import Confirm from './Confirm.svelte';
 	import Dialog from './Dialog.svelte';
 
 	interface Props {
 		view: HostView;
 		onadjust: (playerId: string, delta: number) => Promise<void>;
+		onremove: (playerId: string) => void;
 	}
-	let { view, onadjust }: Props = $props();
+	let { view, onadjust, onremove }: Props = $props();
 
 	const id = uid('score');
 	const fmt = new Intl.NumberFormat('sv-SE');
@@ -19,6 +21,15 @@
 	let amount = $state('');
 	let error = $state<string | null>(null);
 	const target = $derived(view.players.find((p) => p.id === targetId) ?? null);
+	let confirm = $state<Confirm>();
+	let removing = $state<{ id: string; name: string } | null>(null);
+
+	function askRemove() {
+		if (!target) return;
+		removing = { id: target.id, name: target.name };
+		dialog?.close();
+		confirm?.show();
+	}
 
 	function openFor(playerId: string) {
 		targetId = playerId;
@@ -127,11 +138,27 @@
 			</div>
 		</div>
 		<p id="{id}-err" class="err" aria-live="polite">{error ?? ''}</p>
-		<div class="row">
+		<div class="row end">
 			<Button variant="ghost" onclick={() => dialog?.close()}>{host.score.close}</Button>
+			<Button
+				variant="danger"
+				disabled={saving}
+				aria-label={host.score.removeLabel(target.name)}
+				onclick={askRemove}>{host.score.remove}</Button
+			>
 		</div>
 	{/if}
 </Dialog>
+
+<Confirm
+	bind:this={confirm}
+	title={removing ? host.score.removeTitle(removing.name) : ''}
+	text={removing ? host.score.removeConfirm(removing.name) : ''}
+	confirmLabel={host.score.remove}
+	onconfirm={() => {
+		if (removing) onremove(removing.id);
+	}}
+/>
 
 <style>
 	.scores {
@@ -259,6 +286,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-3);
+	}
+
+	.row.end {
+		justify-content: space-between;
 	}
 
 	.err {

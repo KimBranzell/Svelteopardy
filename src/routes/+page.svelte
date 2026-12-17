@@ -30,6 +30,38 @@
 
 	let confirm = $state<Confirm>();
 
+	// Loopback only: live games this browser has no credentials for (another browser,
+	// cleared storage). The server refuses host:list from anywhere else.
+	interface LiveGameInfo {
+		code: string;
+		phase: string;
+		players: number;
+	}
+	let games = $state<LiveGameInfo[]>([]);
+	const others = $derived(games.filter((g) => g.code !== s?.creds?.code));
+
+	$effect(() => {
+		if (!s || !local || s.status !== 'online') return;
+		s.call<{ games: LiveGameInfo[] }>('host:list').then(
+			(res) => (games = res.games),
+			() => (games = [])
+		);
+	});
+
+	async function reclaim(code: string) {
+		if (!s || creating) return;
+		creating = true;
+		error = null;
+		try {
+			const res = await s.call<{ code: string; secret: string }>('host:reclaim', { code });
+			s.remember({ code: res.code, role: 'host', secret: res.secret });
+			await goto('/host');
+		} catch (e) {
+			error = errorText(e as ErrorCode);
+			creating = false;
+		}
+	}
+
 	async function newGame() {
 		if (!s || creating) return;
 		creating = true;
@@ -66,6 +98,21 @@
 				</Button>
 			{/if}
 		</div>
+		{#if others.length}
+			<section class="others" aria-labelledby="others-h">
+				<h2 id="others-h">{host.start.others}</h2>
+				<ul>
+					{#each others as g (g.code)}
+						<li>
+							<Button variant="secondary" disabled={creating} onclick={() => reclaim(g.code)}
+								>{host.start.reclaim(g.code)}</Button
+							>
+							<span class="meta">{host.start.gameMeta(g.players, g.phase)}</span>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 		<p class="error" aria-live="polite">{error ?? ''}</p>
 		<Confirm
 			bind:this={confirm}
@@ -121,6 +168,36 @@
 	.meta {
 		margin: calc(var(--space-2) * -1) 0 0;
 		color: var(--color-dust);
+	}
+
+	.others {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	.others h2 {
+		margin: 0;
+		font-size: var(--text-lg);
+		color: var(--color-dust);
+	}
+
+	.others ul {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.others li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	.others .meta {
+		margin: 0;
 	}
 
 	.error {
