@@ -343,3 +343,59 @@ test('mergeIncoming keeps a pending local-only item', () => {
 	const out = mergeIncoming(mkBank([cat('new')]), mkBank([cat('a')]), new Set(['new']), null);
 	expect(out.categories.map((x) => x.id)).toEqual(['a', 'new']);
 });
+
+test('dispose flushes a pending edit', async () => {
+	const c = await opened();
+	c.editCategory({ ...c.bank!.categories[0]!, name: 'last words' });
+	c.dispose();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(saves()).toHaveLength(1);
+	expect(saves()[0]!.args[0].category.name).toBe('last words');
+});
+
+test('invalidItem marks error and is not retried on reconnect or by timers', async () => {
+	const c = await opened({ debounceMs: 10 });
+	const ok = sock.respond;
+	sock.respond = (ev, p) =>
+		ev === 'bank:saveCategory' ? { ok: false, error: 'invalidItem' } : ok(ev, p);
+	c.editCategory({ ...c.bank!.categories[0]!, name: 'bad' });
+	await vi.advanceTimersByTimeAsync(11);
+	expect(c.save).toBe('error');
+	sock.disconnect();
+	sock.connect();
+	await vi.advanceTimersByTimeAsync(60000);
+	expect(saves()).toHaveLength(1);
+});
+
+test('remove failure keeps local edits pending', async () => {
+	const c = await opened({ debounceMs: 10 });
+	const ok = sock.respond;
+	sock.respond = (ev, p) =>
+		ev === 'bank:deleteCategory' ? { ok: false, error: 'saveFailed' } : ok(ev, p);
+	c.editCategory({ ...c.bank!.categories[0]!, name: 'keep me' });
+	await expect(c.remove('category', 'c1')).rejects.toBe('saveFailed');
+	// a push must not overwrite the unsaved edit
+	sock.fire('bank', { rev: 50, bank: mkBank([cat('c1', 'theirs'), cat('c2')], [fin('f1')]) });
+	expect(c.bank!.categories[0]!.name).toBe('keep me');
+	await vi.advanceTimersByTimeAsync(11);
+	expect(saves().at(-1)!.args[0].category.name).toBe('keep me');
+});
+
+test('first sync failure exposes error and retries with backoff until granted', async () => {
+	const ok = sock.respond;
+	let fail = 2;
+	sock.respond = (ev, p) =>
+		ev === 'admin:hello' && fail-- > 0 ? { ok: false, error: 'saveFailed' } : ok(ev, p);
+	const c = await opened();
+	expect(c.access).toBe('error');
+	await vi.advanceTimersByTimeAsync(1999);
+	expect(sock.count('admin:hello')).toBe(1);
+	await vi.advanceTimersByTimeAsync(2);
+	expect(sock.count('admin:hello')).toBe(2);
+	expect(c.access).toBe('error');
+	await vi.advanceTimersByTimeAsync(4001);
+	expect(sock.count('admin:hello')).toBe(3);
+	expect(c.access).toBe('granted');
+	await vi.advanceTimersByTimeAsync(60000);
+	expect(sock.count('admin:hello')).toBe(3);
+});

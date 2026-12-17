@@ -3,9 +3,9 @@ import { CLUES_PER_CATEGORY } from '../bank/limits.ts';
 import { deleteCategory, deleteFinal } from '../bank/ops.ts';
 import type { Bank, BankCategory, BankFinal, BankLoadNote, SavedBoard } from '../bank/types.ts';
 import { isLocalHostname } from './lan.ts';
-import type { Session } from './session.svelte.ts';
+import { getSession, type Session } from './session.svelte.ts';
 
-export type Access = 'checking' | 'granted' | 'denied';
+export type Access = 'checking' | 'granted' | 'denied' | 'error';
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 export type Kind = 'category' | 'final' | 'board';
 export type Focus = { id: string; field?: string } | null;
@@ -135,6 +135,10 @@ export function createBankClient(
 	// key = `${kind}:${id}`
 	const pending = new Map<string, { kind: Kind; id: string }>();
 	const failed = new Set<string>();
+	// Rejected by the server as invalid: not retried until edited again.
+	const invalid = new Set<string>();
+	let retryTimer: ReturnType<typeof setTimeout> | null = null;
+	let attempts = 0;
 	const versions = new Map<string, number>();
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 	const inflight = new Map<string, Promise<boolean>>();
@@ -192,8 +196,9 @@ export function createBankClient(
 				}
 				refreshSave();
 				return true;
-			} catch {
+			} catch (err) {
 				failed.add(key);
+				if ((err as ErrorCode) === 'invalidItem') invalid.add(key);
 				refreshSave();
 				return false;
 			}
@@ -212,6 +217,7 @@ export function createBankClient(
 		pending.set(key, { kind, id: item.id });
 		versions.set(key, (versions.get(key) ?? 0) + 1);
 		failed.delete(key);
+		invalid.delete(key);
 		save = 'saving';
 		refreshSave();
 		clearTimeout(timers.get(key));
@@ -241,6 +247,7 @@ export function createBankClient(
 
 	function retryPending() {
 		for (const key of pending.keys()) {
+			if (invalid.has(key)) continue;
 			clearTimeout(timers.get(key));
 			timers.delete(key);
 			void send(key);
@@ -253,16 +260,30 @@ export function createBankClient(
 			note = hello.note ?? null;
 			const got = await session.call<{ rev: number; bank: Bank }>('bank:get');
 			bank = bank ? mergeIncoming(bank, got.bank, pendingIds(), focused) : got.bank;
-			rev = got.rev;
+			applyRev(got.rev);
 			access = 'granted';
 			opened = true;
+			attempts = 0;
 			retryPending();
 		} catch (err) {
-			if ((err as ErrorCode) === 'notAllowed') access = 'denied';
-			// Other failures (timeout, offline): stay as we were; the next connect retries.
+			if ((err as ErrorCode) === 'notAllowed') {
+				access = 'denied';
+				return;
+			}
+			if (access !== 'granted') access = 'error';
+			// Timeout, saveFailed, offline: back off 2 s, 4 s, 8 s ... capped at 30 s.
+			const delay = Math.min(30000, 2000 * 2 ** attempts++);
+			retryTimer = setTimeout(() => {
+				retryTimer = null;
+				void runSync();
+			}, delay);
 		}
 	}
 	function runSync(): Promise<void> {
+		if (retryTimer) {
+			clearTimeout(retryTimer);
+			retryTimer = null;
+		}
 		syncing ??= sync().finally(() => (syncing = null));
 		return syncing;
 	}
@@ -314,13 +335,34 @@ export function createBankClient(
 
 	async function remove(kind: Kind, id: string): Promise<void> {
 		const key = keyOf(kind, id);
+		const was = pending.get(key);
+		const wasVersion = versions.get(key);
 		clearTimeout(timers.get(key));
 		timers.delete(key);
 		pending.delete(key);
 		failed.delete(key);
+		invalid.delete(key);
 		versions.delete(key);
 		refreshSave();
-		const res = await session.call<{ rev: number }>(SPEC[kind].del, { id });
+		let res: { rev: number };
+		try {
+			res = await session.call<{ rev: number }>(SPEC[kind].del, { id });
+		} catch (err) {
+			// Keep unsaved local edits protected from the next merge and try saving them again.
+			if (was && find(kind, id)) {
+				pending.set(key, was);
+				versions.set(key, wasVersion ?? 1);
+				save = 'saving';
+				timers.set(
+					key,
+					setTimeout(() => {
+						timers.delete(key);
+						void send(key);
+					}, debounceMs)
+				);
+			}
+			throw err;
+		}
 		applyRev(res.rev);
 		if (!bank) return;
 		if (kind === 'category') bank = deleteCategory(bank, id);
@@ -329,9 +371,13 @@ export function createBankClient(
 	}
 
 	function dispose() {
+		// Send pending edits now (acks come through session.call, not our subscriptions).
+		void flush();
 		for (const off of unsubscribers) off();
 		for (const t of timers.values()) clearTimeout(t);
 		timers.clear();
+		if (retryTimer) clearTimeout(retryTimer);
+		retryTimer = null;
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('beforeunload', onLeave);
 			window.removeEventListener('pagehide', onLeave);
@@ -376,3 +422,10 @@ export function createBankClient(
 }
 
 export type BankClient = ReturnType<typeof createBankClient>;
+
+let instance: BankClient | null = null;
+/** Lazy browser singleton shared across navigation; never disposed. */
+export function getBankClient(): BankClient {
+	instance ??= createBankClient(getSession());
+	return instance;
+}
