@@ -5,13 +5,14 @@ import { server } from '../lib/strings.ts';
 const DENIED = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 /** Swedish, human-readable explanation of why startup failed. */
-export function fatalText(err: unknown, dir: string): string {
+export function fatalText(err: unknown, dir: string, platform: string = process.platform): string {
 	const code = (err as NodeJS.ErrnoException | null)?.code;
-	if (code && DENIED.has(code)) return server.dataDenied(dir);
+	if (code && DENIED.has(code)) return server.dataDenied(dir, platform);
 	return server.startFailed(err instanceof Error ? err.message : String(err));
 }
 
-const appleScriptString = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+export const appleScriptString = (s: string) =>
+	`"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 /** Tells the person why Festquiz did not start, where a double-clicked program has no console. */
 export function showFatal(text: string): void {
