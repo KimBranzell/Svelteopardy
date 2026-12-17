@@ -433,10 +433,18 @@ export const bank = {
 		pickClose: 'Avbryt',
 		pickFinalNotReady: 'inte klar',
 		confirmTitle: 'Ta bort kategorier från brädet?',
-		confirmShrink: (n: number) =>
-			n === 1
-				? 'Den sista kolumnen har en kategori på sig. Den tas bort från brädet men finns kvar i banken.'
-				: `De sista ${n} kolumnerna har kategorier på sig. De tas bort från brädet men finns kvar i banken.`,
+		confirmShrink: (filled: number) =>
+			filled === 1
+				? 'En av kolumnerna som tas bort har en kategori. Den tas bort från brädet men finns kvar i banken.'
+				: `${filled} av kolumnerna som tas bort har kategorier. De tas bort från brädet men finns kvar i banken.`,
+		slotFilled: 'Kategorin lades på brädet.',
+		slotRemoved: 'Kategorin togs bort från brädet.',
+		finalPicked: 'Finalfrågan lades på brädet.',
+		finalRemoved: 'Finalen togs bort från brädet.',
+		round2Added: 'Omgång 2 lades till.',
+		round2Removed: 'Omgång 2 togs bort.',
+		nowReady: 'Brädet är klart att spela.',
+		notReady: 'Brädet är inte längre klart att spela.',
 		confirmRound2:
 			'Omgång 2 har kategorier på sig. De tas bort från brädet men finns kvar i banken.',
 		confirmYes: 'Ta bort',

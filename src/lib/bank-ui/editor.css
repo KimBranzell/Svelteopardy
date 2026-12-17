@@ -36,3 +36,69 @@ textarea.ed-input {
 	outline: var(--focus-ring);
 	outline-offset: 2px;
 }
+
+/* Picker dialogs (category and final): search, count and a list of choice buttons. */
+.pk-count,
+.pk-empty {
+	margin: 0;
+	color: var(--color-dust);
+}
+
+.pk-count {
+	font-size: var(--text-sm);
+}
+
+.pk-list {
+	display: grid;
+	gap: var(--space-2);
+	max-block-size: 45dvh;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.pk-item {
+	display: grid;
+	gap: 0.15em;
+	inline-size: 100%;
+	min-block-size: var(--target-min);
+	padding: var(--space-2) var(--space-3);
+	border: 2px solid rgb(255 233 207 / 0.45);
+	border-radius: var(--radius-m);
+	background: var(--color-unlit);
+	color: var(--color-tungsten);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.pk-item:hover:not(:disabled) {
+	border-color: var(--color-tungsten);
+}
+
+.pk-item:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.pk-item:disabled {
+	border-style: dashed;
+	opacity: 0.7;
+	cursor: not-allowed;
+}
+
+.pk-name {
+	font-weight: 700;
+}
+
+.pk-meta {
+	color: var(--color-dust);
+	font-size: var(--text-sm);
+}
+
+.pk-why {
+	color: var(--color-wait);
+	font-size: var(--text-sm);
+	font-weight: 650;
+}

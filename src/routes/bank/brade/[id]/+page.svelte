@@ -90,6 +90,15 @@
 	const slotEl = (round: Round, slot: number) =>
 		root?.querySelector<HTMLElement>(`[data-slot="${round}-${slot}"]`) ?? null;
 
+	// Announce when the board becomes (or stops being) startable.
+	let wasStartable: boolean | null = null;
+	$effect(() => {
+		const now = startable;
+		if (wasStartable !== null && wasStartable !== now)
+			void say(now ? t.board.nowReady : t.board.notReady);
+		wasStartable = now;
+	});
+
 	// --- slots -------------------------------------------------------------
 
 	function setSlot(round: Round, slot: number, cid: string | null) {
@@ -104,8 +113,21 @@
 		await tick();
 		picker?.show();
 	}
-	function picked(cid: string) {
-		if (pickRef) setSlot(pickRef.round, pickRef.slot, cid);
+	async function picked(cid: string) {
+		if (!pickRef) return;
+		const { round, slot } = pickRef;
+		setSlot(round, slot, cid);
+		await tick();
+		// The opener may be gone (an empty slot turned into a column): land on the new column.
+		slotEl(round, slot)?.querySelector<HTMLElement>('.tile')?.focus();
+		void say(t.board.slotFilled);
+	}
+
+	async function removeSlot(round: Round, slot: number) {
+		setSlot(round, slot, null);
+		await tick();
+		slotEl(round, slot)?.querySelector<HTMLElement>('[data-primary]')?.focus();
+		void say(t.board.slotRemoved);
 	}
 
 	async function createHere(round: Round, slot: number) {
@@ -162,14 +184,27 @@
 		};
 		const dropped = [...b.round1.slice(n), ...(b.round2?.slice(n) ?? [])].filter((x) => x !== null);
 		if (dropped.length === 0) return apply();
-		void ask(t.board.confirmShrink(b.round1.length - n), apply);
+		void ask(t.board.confirmShrink(dropped.length), apply);
 	}
 
 	function toggleRound2() {
 		const b = current();
 		if (!b) return;
-		if (!b.round2) return update({ round2: Array<null>(b.round1.length).fill(null) });
-		const remove = () => update({ round2: null });
+		if (!b.round2) {
+			update({ round2: Array<null>(b.round1.length).fill(null) });
+			void tick().then(() => {
+				root?.querySelector<HTMLElement>(`#${uidBase}-r2`)?.focus();
+				void say(t.board.round2Added);
+			});
+			return;
+		}
+		const remove = () => {
+			update({ round2: null });
+			void tick().then(() => {
+				root?.querySelector<HTMLElement>('[data-add-round]')?.focus();
+				void say(t.board.round2Removed);
+			});
+		};
 		if (b.round2.some((x) => x !== null)) void ask(t.board.confirmRound2, remove);
 		else remove();
 	}
@@ -205,6 +240,18 @@
 		} catch {
 			error = t.board.createFailed;
 		}
+	}
+	async function pickFinal(fid: string) {
+		update({ finalId: fid });
+		await tick();
+		root?.querySelector<HTMLElement>('[data-final] input')?.focus();
+		void say(t.board.finalPicked);
+	}
+	async function removeFinal() {
+		update({ finalId: null });
+		await tick();
+		root?.querySelector<HTMLElement>('[data-final] [data-primary]')?.focus();
+		void say(t.board.finalRemoved);
 	}
 	function editFinal(f: BankFinal, changes: Partial<BankFinal>) {
 		client?.editFinal({ ...f, ...changes });
@@ -355,7 +402,7 @@
 						onopenclue={(slot, row) => openClue(1, slot, row)}
 						onpick={(slot) => askPick(1, slot)}
 						oncreate={(slot) => createHere(1, slot)}
-						onremove={(slot) => setSlot(1, slot, null)}
+						onremove={(slot) => removeSlot(1, slot)}
 						onfocusfield={focusField}
 					/>
 				</section>
@@ -363,7 +410,7 @@
 				{#if board.round2}
 					<section class="round" aria-labelledby="{uidBase}-r2">
 						<div class="round-head">
-							<h2 id="{uidBase}-r2">{t.board.round2}</h2>
+							<h2 id="{uidBase}-r2" tabindex="-1">{t.board.round2}</h2>
 							<Button variant="ghost" onclick={toggleRound2}>{t.board.removeRound2}</Button>
 						</div>
 						<BoardEditorGrid
@@ -375,13 +422,15 @@
 							onopenclue={(slot, row) => openClue(2, slot, row)}
 							onpick={(slot) => askPick(2, slot)}
 							oncreate={(slot) => createHere(2, slot)}
-							onremove={(slot) => setSlot(2, slot, null)}
+							onremove={(slot) => removeSlot(2, slot)}
 							onfocusfield={focusField}
 						/>
 					</section>
 				{:else}
 					<div class="add-round">
-						<Button variant="secondary" onclick={toggleRound2}>{t.board.addRound2}</Button>
+						<Button variant="secondary" data-add-round onclick={toggleRound2}
+							>{t.board.addRound2}</Button
+						>
 						<span class="hint">{t.board.round2Hint}</span>
 					</div>
 				{/if}
@@ -401,9 +450,7 @@
 						<div class="row">
 							<Button data-primary onclick={() => finalPicker?.show()}>{t.board.finalPick}</Button>
 							<Button variant="secondary" onclick={createFinalHere}>{t.board.finalCreate}</Button>
-							<Button variant="ghost" onclick={() => update({ finalId: null })}
-								>{t.board.finalRemove}</Button
-							>
+							<Button variant="ghost" onclick={() => removeFinal()}>{t.board.finalRemove}</Button>
 						</div>
 					{:else}
 						<div class="card">
@@ -461,9 +508,7 @@
 								<Button variant="secondary" onclick={() => finalPicker?.show()}
 									>{t.board.finalChange}</Button
 								>
-								<Button variant="ghost" onclick={() => update({ finalId: null })}
-									>{t.board.finalRemove}</Button
-								>
+								<Button variant="ghost" onclick={() => removeFinal()}>{t.board.finalRemove}</Button>
 							</div>
 						</div>
 					{/if}
@@ -484,11 +529,7 @@
 					/>
 				{/if}
 				<CategoryPicker bind:this={picker} categories={data.categories} {taken} onpick={picked} />
-				<FinalPicker
-					bind:this={finalPicker}
-					finals={data.finals}
-					onpick={(fid) => update({ finalId: fid })}
-				/>
+				<FinalPicker bind:this={finalPicker} finals={data.finals} onpick={pickFinal} />
 				<Confirm
 					bind:this={confirm}
 					title={t.board.confirmTitle}
