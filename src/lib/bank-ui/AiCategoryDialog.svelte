@@ -232,11 +232,8 @@
 
 	.busy {
 		margin: 0;
+		min-block-size: 1.5em;
 		color: var(--color-dust);
-	}
-
-	.busy:empty {
-		display: none;
 	}
 
 	.problem {

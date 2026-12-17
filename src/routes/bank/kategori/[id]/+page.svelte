@@ -160,10 +160,7 @@
 
 	.sr-note {
 		margin: 0;
+		min-block-size: 1.5em;
 		color: var(--color-dust);
-	}
-
-	.sr-note:empty {
-		display: none;
 	}
 </style>
