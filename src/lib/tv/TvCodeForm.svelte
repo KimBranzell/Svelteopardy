@@ -112,14 +112,14 @@
 
 	.hint {
 		margin: 0;
-		font-size: var(--text-lg);
+		font-size: var(--tv-text-sm);
 		color: var(--color-dust);
 	}
 
 	.error {
 		min-block-size: 1.5em;
 		margin: 0;
-		font-size: var(--text-xl);
+		font-size: var(--tv-text-md);
 		font-weight: 600;
 		color: var(--color-bad);
 	}

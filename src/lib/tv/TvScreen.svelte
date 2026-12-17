@@ -16,6 +16,8 @@
 	const session = getSession();
 	let mounted = $state(false);
 	let unknown = $state<string | null>(null);
+	let retry = $state(0);
+	const RETRY_MS = 3000;
 
 	onMount(() => {
 		session.useRole('tv');
@@ -27,6 +29,8 @@
 	$effect(() => {
 		if (!mounted || session.status !== 'online') return;
 		const c = code;
+		void retry;
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		untrack(() => {
 			session.call('tv:watch', { code: c }).then(
 				() => {
@@ -37,10 +41,14 @@
 					if (err === 'unknownGame' || err === 'invalidCode') {
 						unknown = tv.form.notFound(c);
 						session.forget();
+					} else {
+						// Timeout or transient failure: try again instead of waiting forever.
+						timer = setTimeout(() => retry++, RETRY_MS);
 					}
 				}
 			);
 		});
+		return () => clearTimeout(timer);
 	});
 
 	const view = $derived.by(() => {

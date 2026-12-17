@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { isLocalHostname } from '$lib/client/lan.ts';
 	import { useLan } from '$lib/client/lan.svelte.ts';
+	import { DEFAULT_SETTINGS } from '$lib/game/constants.ts';
 	import type { TvView } from '$lib/game/view.ts';
 	import { host, tv } from '$lib/strings.ts';
 	import Qr from '$lib/ui/Qr.svelte';
@@ -51,7 +52,9 @@
 	<section class="right" aria-labelledby="tv-players">
 		<h2 id="tv-players" class="eyebrow">
 			{tv.lobby.players}
-			<span class="count" aria-hidden="true">{view.players.length} / 6</span>
+			<span class="count" aria-hidden="true"
+				>{tv.lobby.count(view.players.length, DEFAULT_SETTINGS.maxPlayers)}</span
+			>
 		</h2>
 		{#if view.players.length === 0}
 			<p class="waiting" role="status">{tv.lobby.waiting}</p>

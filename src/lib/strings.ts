@@ -223,6 +223,7 @@ export const tv = {
 		join: 'Gå med från mobilen',
 		joinSub: 'Scanna koden eller skriv adressen',
 		players: 'Spelare',
+		count: (n: number, max: number) => `${n} / ${max}`,
 		waiting: 'Väntar på spelare…',
 		offline: 'frånkopplad'
 	},
@@ -233,6 +234,7 @@ export const tv = {
 		reading: 'Frågan läses upp',
 		open: 'Buzza nu!',
 		answering: (name: string) => `${name} svarar`,
+		answerVerb: 'svarar',
 		correct: 'Rätt!',
 		nobody: 'Ingen fick poäng',
 		gain: (value: number) => `+${value}`

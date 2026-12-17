@@ -17,7 +17,10 @@
 	const totalMs = $derived(
 		view.phase === 'answering' ? DEFAULT_SETTINGS.answerMs : DEFAULT_SETTINGS.buzzMs
 	);
-	const size = $derived(clue.question.length <= 60 ? 'l' : clue.question.length <= 130 ? 'm' : 's');
+	const len = $derived(clue.question.length);
+	const size = $derived(
+		len <= 60 ? 'l' : len <= 110 ? 'm' : len <= 180 ? 's' : len <= 260 ? 'xs' : 'xxs'
+	);
 	const fmt = new Intl.NumberFormat('sv-SE');
 	const statusText = $derived.by(() => {
 		switch (view.phase) {
@@ -40,7 +43,7 @@
 			<p class="value">{fmt.format(clue.value)}<span class="sr-only"> {ui.points}</span></p>
 		</header>
 
-		<div class="body">
+		<div class="body {size}">
 			<p class="q {size}" class:small={revealed}>{clue.question}</p>
 			{#if revealed && clue.answer !== undefined}
 				<div class="a">
@@ -58,7 +61,7 @@
 				role="status"
 			>
 				{#if view.phase === 'answering'}
-					<span class="who">{answering}</span> <span class="verb">svarar</span>
+					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
 				{:else if revealed && correct}
 					<span class="mark">{tv.status.correct}</span>
 					<span class="who">{correct}</span>
@@ -140,6 +143,8 @@
 	}
 
 	.body {
+		overflow: hidden;
+		padding-block: 1vh;
 		display: grid;
 		align-content: center;
 		justify-items: center;
@@ -170,10 +175,45 @@
 		font-size: 5.6vh;
 	}
 
+	.q.xs {
+		font-size: 5.2vh;
+	}
+
+	.q.xxs {
+		font-size: 4.4vh;
+	}
+
 	.q.small {
 		font-size: var(--tv-text-md);
 		font-weight: 500;
 		color: var(--color-dust);
+	}
+
+	.q.small.s,
+	.q.small.xs {
+		font-size: 3.4vh;
+	}
+
+	.q.small.xxs {
+		font-size: 3vh;
+	}
+
+	.body.s,
+	.body.xs,
+	.body.xxs {
+		gap: 2vh;
+	}
+
+	.body.s .a,
+	.body.xs .a,
+	.body.xxs .a {
+		padding: 1.4vh 4vw 1.8vh;
+	}
+
+	.body.s .text,
+	.body.xs .text,
+	.body.xxs .text {
+		font-size: 7vh;
 	}
 
 	.a {
