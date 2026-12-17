@@ -193,6 +193,22 @@ test('call rejects with timeout after 8000 ms without ack', async () => {
 	expect(s.lastError).toBe('timeout');
 });
 
+test('call honours a per-call timeout', async () => {
+	vi.useFakeTimers();
+	sock.silent = true;
+	const s = createSession(sock, memStorage());
+	sock.connect();
+	await vi.advanceTimersByTimeAsync(0);
+	let settled = false;
+	const p = s.call('ai:saveKey', {}, { timeoutMs: 90000 });
+	const assertion = expect(p).rejects.toBe('timeout');
+	p.catch(() => (settled = true));
+	await vi.advanceTimersByTimeAsync(8001);
+	expect(settled).toBe(false);
+	await vi.advanceTimersByTimeAsync(82000);
+	await assertion;
+});
+
 test('remember stores creds under role key', () => {
 	const st = memStorage();
 	const s = createSession(sock, st);

@@ -67,7 +67,12 @@ export function createSession(
 		for (const q of due) if (!q.expired()) q.send();
 	}
 
-	function request<T>(event: string, payload: unknown, direct: boolean): Promise<{ ok: true } & T> {
+	function request<T>(
+		event: string,
+		payload: unknown,
+		direct: boolean,
+		callTimeoutMs: number = timeoutMs
+	): Promise<{ ok: true } & T> {
 		return new Promise((resolve, reject) => {
 			let done = false;
 			const drop = () => {
@@ -81,7 +86,7 @@ export function createSession(
 				done = true;
 				lastError = 'timeout';
 				reject('timeout' as ErrorCode);
-			}, timeoutMs);
+			}, callTimeoutMs);
 			const ack = (res: { ok: boolean; error?: ErrorCode } & Record<string, unknown>) => {
 				if (done) return;
 				done = true;
@@ -104,8 +109,12 @@ export function createSession(
 		});
 	}
 
-	function call<T = object>(event: string, payload?: unknown): Promise<{ ok: true } & T> {
-		return request<T>(event, payload, false);
+	function call<T = object>(
+		event: string,
+		payload?: unknown,
+		opts?: { timeoutMs?: number }
+	): Promise<{ ok: true } & T> {
+		return request<T>(event, payload, false, opts?.timeoutMs);
 	}
 
 	function remember(c: Creds) {

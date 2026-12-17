@@ -4,6 +4,7 @@
 	import { getBankClient, type BankClient, type SaveState } from '$lib/client/bank.svelte.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import {
+		AI_CALL_TIMEOUT_MS,
 		ANSWER_MS_MAX,
 		ANSWER_MS_MIN,
 		BUZZ_MS_MAX,
@@ -29,6 +30,13 @@
 	let saveState = $state<SaveState>('idle');
 	let saved = { buzz: 0, answer: 0 };
 
+	let aiEnabled = $state(false);
+	let aiHint = $state<string | null>(null);
+	let aiKey = $state('');
+	let aiBusy = $state<'' | 'save' | 'remove'>('');
+	let aiMessage = $state('');
+	let aiProblem = $state('');
+
 	let busy = $state<'' | 'export' | 'import'>('');
 	let fileInput = $state<HTMLInputElement>();
 	let message = $state('');
@@ -48,11 +56,17 @@
 	function load() {
 		if (!session) return;
 		loadError = false;
-		session.call<{ settings: { buzzMs: number; answerMs: number } }>('settings:get').then(
-			(res) => {
+		// A failed status load fails the whole load (one retry button), like the timers.
+		Promise.all([
+			session.call<{ settings: { buzzMs: number; answerMs: number } }>('settings:get'),
+			session.call<{ enabled: boolean; hint: string | null }>('ai:status')
+		]).then(
+			([res, ai]) => {
 				saved = { buzz: res.settings.buzzMs / 1000, answer: res.settings.answerMs / 1000 };
 				buzz = String(saved.buzz);
 				answer = String(saved.answer);
+				aiEnabled = ai.enabled;
+				aiHint = ai.hint;
 				loaded = true;
 			},
 			() => (loadError = true)
@@ -97,6 +111,45 @@
 		} catch (e) {
 			saveState = 'error';
 			timerError = errorText(e as ErrorCode);
+		}
+	}
+
+	async function saveKey(e: SubmitEvent) {
+		e.preventDefault();
+		if (!session || aiBusy || !aiKey.trim()) return;
+		aiBusy = 'save';
+		aiMessage = '';
+		aiProblem = '';
+		try {
+			const res = await session.call<{ enabled: boolean; hint: string | null }>(
+				'ai:saveKey',
+				{ key: aiKey.trim() },
+				{ timeoutMs: AI_CALL_TIMEOUT_MS }
+			);
+			aiEnabled = res.enabled;
+			aiHint = res.hint;
+			aiKey = '';
+			aiMessage = t.aiSaved;
+		} catch (err) {
+			aiProblem = errorText(err as ErrorCode);
+		} finally {
+			aiBusy = '';
+		}
+	}
+
+	async function removeKey() {
+		if (!session || aiBusy) return;
+		aiBusy = 'remove';
+		aiMessage = '';
+		aiProblem = '';
+		try {
+			const res = await session.call<{ enabled: boolean; hint: string | null }>('ai:removeKey');
+			aiEnabled = res.enabled;
+			aiHint = res.hint;
+		} catch (err) {
+			aiProblem = errorText(err as ErrorCode);
+		} finally {
+			aiBusy = '';
 		}
 	}
 
@@ -226,6 +279,50 @@
 				</div>
 				<p class="error" role="alert">{timerError}</p>
 			{/if}
+		</section>
+
+		<section aria-labelledby="ai-h">
+			<h2 id="ai-h">{t.aiTitle}</h2>
+			<p class="lede">{t.aiLede}</p>
+			<p class="lede">
+				<a
+					class="link"
+					href="https://platform.claude.com/settings/keys"
+					target="_blank"
+					rel="noopener noreferrer">{t.aiLink}<span class="sr-only"> {t.aiNewTab}</span></a
+				>
+			</p>
+			{#if loaded}
+				{#if aiEnabled}
+					<div class="row keyrow">
+						<p class="lede">{t.aiHasKey(aiHint ?? '')}</p>
+						<Button
+							variant="secondary"
+							aria-disabled={aiBusy ? 'true' : undefined}
+							onclick={removeKey}>{aiBusy === 'remove' ? t.aiRemoving : t.aiRemove}</Button
+						>
+					</div>
+				{:else}
+					<form class="keyform" onsubmit={saveKey}>
+						<div class="field">
+							<label for="ai-key">{t.aiKeyLabel}</label>
+							<input
+								id="ai-key"
+								class="key"
+								type="password"
+								autocomplete="off"
+								spellcheck="false"
+								bind:value={aiKey}
+							/>
+						</div>
+						<Button type="submit" aria-disabled={aiBusy ? 'true' : undefined}
+							>{aiBusy === 'save' ? t.aiSaving : t.aiSave}</Button
+						>
+					</form>
+				{/if}
+			{/if}
+			<p class="result" role="status">{aiMessage}</p>
+			<p class="error" role="alert">{aiProblem}</p>
 		</section>
 
 		<section aria-labelledby="backup-h">
@@ -373,6 +470,36 @@
 		margin: 0;
 		color: var(--color-ok);
 		font-weight: 600;
+	}
+
+	.keyform {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: end;
+		gap: var(--space-3);
+	}
+
+	.keyform .field {
+		flex: 1 1 18rem;
+	}
+
+	.key {
+		min-block-size: var(--target-min);
+		padding: 0.5em 0.9em;
+		border: 2px solid rgb(255 233 207 / 0.45);
+		border-radius: var(--radius-m);
+		background: var(--color-unlit);
+		color: var(--color-tungsten);
+		font: inherit;
+	}
+
+	.key:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	.keyrow {
+		align-items: center;
 	}
 
 	.row {

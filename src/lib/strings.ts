@@ -748,5 +748,17 @@ export const settings = {
 	readFailed: 'Kunde inte läsa filen. Försök igen.',
 	summary: (added: number, updated: number, unchanged: number, skipped: number) =>
 		`${added} ${added === 1 ? 'ny' : 'nya'}, ${updated} uppdaterade, ${unchanged} oförändrade, ${skipped} hoppades över`,
-	imported: 'Importen är klar:'
+	imported: 'Importen är klar:',
+	aiTitle: 'AI-förslag',
+	aiLede:
+		'Med en egen API-nyckel från Anthropic kan Claude föreslå frågor i kategori- och finaleditorn. Varje förslag dras från ditt konto där, oftast under en krona. Kategorinamnet och frågorna skickas till Anthropic när du ber om förslag.',
+	aiLink: 'Skapa en nyckel hos Anthropic',
+	aiNewTab: '(öppnas i en ny flik)',
+	aiKeyLabel: 'API-nyckel',
+	aiSave: 'Spara nyckel',
+	aiSaving: 'Kontrollerar…',
+	aiSaved: 'Nyckeln fungerar och är sparad.',
+	aiHasKey: (hint: string) => `Nyckel sparad (${hint}).`,
+	aiRemove: 'Ta bort nyckel',
+	aiRemoving: 'Tar bort…'
 } as const;
