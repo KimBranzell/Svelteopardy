@@ -1,4 +1,4 @@
-import type { BankCategory, BankClue } from '../bank/types.ts';
+import type { BankCategory, BankClue, BankFinal } from '../bank/types.ts';
 
 export interface Suggestion {
 	clue: BankClue;
@@ -25,4 +25,16 @@ export function initialPicks(current: BankCategory, clues: BankClue[]): Suggesti
 		const empty = !existing || (!existing.question.trim() && !existing.answer.trim());
 		return { clue, use: empty };
 	});
+}
+
+export type FinalSuggestion = Pick<BankFinal, 'category' | 'question' | 'answer'>;
+
+/** The final as it is now, with the suggestion's three fields written over it. */
+export function applyFinal(current: BankFinal, s: FinalSuggestion): BankFinal {
+	return { ...current, category: s.category, question: s.question, answer: s.answer };
+}
+
+/** Whether anything is written in the final, so applying would replace it. */
+export function finalHasText(f: FinalSuggestion): boolean {
+	return [f.category, f.question, f.answer].some((v) => v.trim() !== '');
 }

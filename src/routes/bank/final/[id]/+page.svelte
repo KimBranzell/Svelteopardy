@@ -2,20 +2,26 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { getBankClient, type BankClient } from '$lib/client/bank.svelte.ts';
+	import { loadAiEnabled } from '$lib/client/aiStatus.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { isPlayableFinal } from '$lib/bank/ops.ts';
 	import { ANSWER_MAX, NAME_MAX, QUESTION_MAX } from '$lib/bank/limits.ts';
 	import type { BankFinal } from '$lib/bank/types.ts';
 	import AdminGate from '$lib/bank-ui/AdminGate.svelte';
+	import AiFinalDialog from '$lib/bank-ui/AiFinalDialog.svelte';
 	import CharCount from '$lib/bank-ui/CharCount.svelte';
 	import EditorHeader from '$lib/bank-ui/EditorHeader.svelte';
 	import EditorNotFound from '$lib/bank-ui/EditorNotFound.svelte';
 	import MissingBanner from '$lib/bank-ui/MissingBanner.svelte';
 	import '$lib/bank-ui/editor.css';
+	import Button from '$lib/ui/Button.svelte';
 	import { bank as t } from '$lib/strings.ts';
 
 	let client = $state<BankClient>();
 	let session = $state<ReturnType<typeof getSession>>();
+	let aiDialog = $state<AiFinalDialog>();
+	let aiEnabled = $state(false);
+	let aiApplied = $state('');
 
 	onMount(() => {
 		session = getSession();
@@ -25,6 +31,15 @@
 	onDestroy(() => {
 		client?.focus(null);
 		void client?.flush();
+	});
+
+	$effect(() => {
+		if (client?.access !== 'granted' || !session) return;
+		let live = true;
+		void loadAiEnabled(session).then((on) => {
+			if (live) aiEnabled = on;
+		});
+		return () => (live = false);
 	});
 
 	const id = $derived($page.params.id ?? '');
@@ -70,6 +85,28 @@
 					title={t.editor.finalMissingTitle}
 					items={missing}
 				/>
+
+				{#if aiEnabled && session}
+					<div class="ai">
+						<Button
+							variant="secondary"
+							onclick={() => {
+								aiApplied = '';
+								aiDialog?.show();
+							}}>{t.ai.suggestFinal}</Button
+						>
+						<p class="sr-note" role="status">{aiApplied}</p>
+					</div>
+					<AiFinalDialog
+						bind:this={aiDialog}
+						{final}
+						{session}
+						onapply={(f) => {
+							client?.editFinal(f);
+							aiApplied = t.ai.finalApplied;
+						}}
+					/>
+				{/if}
 
 				<div class="card">
 					<div class="ed-field">
@@ -138,5 +175,17 @@
 		border-radius: var(--radius-l);
 		background: linear-gradient(180deg, var(--color-curtain-raised), var(--color-curtain));
 		box-shadow: var(--shadow-lift);
+	}
+
+	.ai {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
+	}
+
+	.sr-note {
+		margin: 0;
+		min-block-size: 1.5em;
+		color: var(--color-dust);
 	}
 </style>

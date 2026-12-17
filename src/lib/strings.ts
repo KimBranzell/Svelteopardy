@@ -617,7 +617,11 @@ export const bank = {
 		applied: 'Förslagen är inlagda.',
 		question: 'Fråga',
 		answer: 'Svar',
-		points: 'poäng'
+		points: 'poäng',
+		suggestFinal: '✨ Föreslå en finalfråga',
+		topic: 'Ämne (valfritt)',
+		replaceFinal: 'Ersätt med förslaget',
+		finalApplied: 'Förslaget är inlagt.'
 	},
 	board: {
 		title: 'Redigera bräde',

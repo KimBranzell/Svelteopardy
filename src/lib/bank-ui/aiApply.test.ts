@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BankCategory } from '../bank/types.ts';
-import { applyClues, initialPicks, type Suggestion } from './aiApply.ts';
+import type { BankCategory, BankFinal } from '../bank/types.ts';
+import { applyClues, applyFinal, finalHasText, initialPicks, type Suggestion } from './aiApply.ts';
 
 const clue = (n: number) => ({ question: `q${n}`, answer: `a${n}` });
 const empty = { question: '', answer: '' };
@@ -42,5 +42,28 @@ describe('aiApply', () => {
 		const current = cat('X', [empty, clue(1), empty, { question: 'q', answer: '' }, empty]);
 		const out = initialPicks(current, [0, 1, 2, 3, 4].map(clue));
 		expect(out.map((p) => p.use)).toEqual([true, false, true, false, true]);
+	});
+
+	const fin = (category: string, question: string, answer: string): BankFinal => ({
+		id: 'f1',
+		category,
+		question,
+		answer,
+		createdAt: 1,
+		updatedAt: 1,
+		lastPlayedAt: null
+	});
+
+	it('applyFinal writes the three fields onto the current final', () => {
+		const s = { category: 'Rymden', question: 'Vilken planet?', answer: 'Mars' };
+		const out = applyFinal(fin('Gammal', 'q', 'a'), { ...s, id: 'evil' } as typeof s);
+		expect(out).toEqual({ ...fin('Rymden', 'Vilken planet?', 'Mars') });
+	});
+
+	it('finalHasText is true when any field has text', () => {
+		expect(finalHasText(fin('', ' ', ''))).toBe(false);
+		expect(finalHasText(fin('Rymden', '', ''))).toBe(true);
+		expect(finalHasText(fin('', 'q', ''))).toBe(true);
+		expect(finalHasText(fin('', '', 'a'))).toBe(true);
 	});
 });

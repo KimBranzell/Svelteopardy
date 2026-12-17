@@ -75,6 +75,16 @@ Under **Inställningar** exporterar du hela banken till en fil som du skickar vi
 
 Under **Inställningar** väljer du hur länge buzzers är öppna (5–30 sekunder, normalt 10) och hur länge den som buzzat har på sig att svara (5–60 sekunder, normalt 15). Ändringen gäller nästa spel du startar.
 
+## AI-förslag (valfritt)
+
+Claude kan föreslå frågor åt dig i banken. I kategorieditorn ger **✨ Föreslå frågor** fem frågor med stigande svårighet utifrån kategorinamnet, eventuella önskemål och vald svårighet. Du bockar för vilka du vill ha och kan be om **Nytt förslag** på en enskild rad. I finaleditorn ger **✨ Föreslå en finalfråga** en kategori, en fråga och ett svar.
+
+- **Nyckel:** skapa en API-nyckel hos Anthropic på [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) och klistra in den under **Inställningar → AI-förslag**. Knapparna syns först när en nyckel är sparad. Nyckeln sparas bara i `settings.json` på datorn som kör Festquiz och följer inte med när du exporterar banken.
+- **Kostnad:** varje förslag dras från ditt konto hos Anthropic, oftast under en krona.
+- **Vad som skickas:** kategorinamnet eller ämnet, dina önskemål och svårigheten. När du ber om ett nytt förslag på en rad skickas också kategorins övriga föreslagna frågor, så att det inte blir dubbletter. Inget annat ur banken skickas.
+- **Inget sparas förrän du godkänner:** förslagen hamnar i banken först när du trycker **Lägg in valda** eller **Använd** (**Ersätt med förslaget** om finalen redan har text). Avbryter du händer ingenting.
+- **Internet:** förslagen kräver internetanslutning. Själva spelet fungerar fortfarande helt utan.
+
 ## Utveckling
 
 ```bash
@@ -99,4 +109,4 @@ Mer: [designspecen](docs/superpowers/specs/2026-12-16-festquiz-omtag-design.md) 
 
 ## Status
 
-Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar), plan 3 (kontroll, två omgångar, insatsrutor och final) och plan 4 (ljud) är klara. Nästa steg: AI-förslag på frågor och släppta versioner.
+Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar), plan 3 (kontroll, två omgångar, insatsrutor och final), plan 4 (ljud) och plan 5 (AI-förslag) är klara. Nästa steg: släppta versioner.
