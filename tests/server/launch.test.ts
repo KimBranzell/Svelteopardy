@@ -27,6 +27,7 @@ test('second launch on a port held by Festquiz opens the browser there and exits
 	const opened: string[] = [];
 	const res = await launch({
 		port: first.port,
+		host: '127.0.0.1',
 		assets: () => null,
 		dataDir: () => dir2,
 		open: (url) => opened.push(url)
@@ -40,12 +41,13 @@ test('second launch on a port held by Festquiz opens the browser there and exits
 
 test('a port held by something else still falls back to a free port', async () => {
 	const other = createHttpServer((_req, res) => res.end('nope'));
-	await new Promise<void>((resolve) => other.listen(0, resolve));
+	await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
 	const busy = (other.address() as AddressInfo).port;
 	const opened: string[] = [];
 	try {
 		const server = await launch({
 			port: busy,
+			host: '127.0.0.1',
 			assets: () => null,
 			dataDir: () => dir2,
 			open: (url) => opened.push(url)

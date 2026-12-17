@@ -24,9 +24,12 @@ export class Client {
 		onCreate(this);
 	}
 	ready() {
-		return new Promise<void>((resolve) => {
+		return new Promise<void>((resolve, reject) => {
 			if (this.socket.connected) resolve();
-			else this.socket.once('connect', () => resolve());
+			else {
+				this.socket.once('connect', () => resolve());
+				this.socket.once('connect_error', (err) => reject(err));
+			}
 		});
 	}
 	emit(event: string, payload?: unknown): Promise<Ack> {
@@ -66,7 +69,13 @@ export function createHarness() {
 			rmSync(h.dir, { recursive: true, force: true });
 		},
 		async start(extra: Partial<ServerOptions> = {}): Promise<RunningServer> {
-			const server = await createServer({ port: 0, assets: () => null, dataDir: h.dir, ...extra });
+			const server = await createServer({
+				port: 0,
+				host: '127.0.0.1',
+				assets: () => null,
+				dataDir: h.dir,
+				...extra
+			});
 			h.servers.push(server);
 			return server;
 		},

@@ -1,5 +1,5 @@
 import { chmodSync } from 'node:fs';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Bank, BankCategory, ImportSummary } from '../../src/lib/bank/types.ts';
 import type { HostView, TvView } from '../../src/lib/game/view.ts';
 import { sampleBoard } from '../../src/lib/game/sampleBoard.ts';
@@ -378,11 +378,14 @@ test('a game without source never touches the bank on select', async () => {
 
 /** Makes every write into the data dir fail (EACCES) while `fn` runs. */
 async function readOnlyDir<T>(fn: () => Promise<T>): Promise<T> {
+	// The failed writes are logged by the server; that is the expected behaviour here.
+	const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 	chmodSync(t.dir, 0o500);
 	try {
 		return await fn();
 	} finally {
 		chmodSync(t.dir, 0o700);
+		log.mockRestore();
 	}
 }
 

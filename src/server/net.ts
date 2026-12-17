@@ -39,7 +39,7 @@ export function isLoopback(address: string): boolean {
 	return address === '::1' || address === '127.0.0.1' || address === '::ffff:127.0.0.1';
 }
 
-function listenOn(server: Server, port: number): Promise<number> {
+function listenOn(server: Server, port: number, host?: string): Promise<number> {
 	return new Promise((resolve, reject) => {
 		const onError = (err: Error) => {
 			server.off('listening', onListening);
@@ -52,7 +52,8 @@ function listenOn(server: Server, port: number): Promise<number> {
 		};
 		server.once('error', onError);
 		server.once('listening', onListening);
-		server.listen(port);
+		if (host) server.listen(port, host);
+		else server.listen(port);
 	});
 }
 
@@ -63,13 +64,14 @@ function listenOn(server: Server, port: number): Promise<number> {
 export async function listenWithFallback(
 	server: Server,
 	preferred: number,
-	strict = false
+	strict = false,
+	host?: string
 ): Promise<number> {
 	try {
-		return await listenOn(server, preferred);
+		return await listenOn(server, preferred, host);
 	} catch (err) {
 		if (strict || (err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
-		return listenOn(server, 0);
+		return listenOn(server, 0, host);
 	}
 }
 

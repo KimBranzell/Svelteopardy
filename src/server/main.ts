@@ -25,6 +25,8 @@ export interface ServerOptions {
 	gameSettings?: Partial<Settings>;
 	/** Throw EADDRINUSE instead of falling back to a free port. */
 	strictPort?: boolean;
+	/** Bind address. Default: all interfaces. Tests use 127.0.0.1 so no other app's loopback listener can shadow the port. */
+	host?: string;
 }
 
 export interface RunningServer {
@@ -93,7 +95,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 		handleStatic(req, res);
 	});
 	// Bind first: a refused port (strictPort) must not read or touch the data dir.
-	boundPort = await listenWithFallback(http, opts.port, opts.strictPort);
+	boundPort = await listenWithFallback(http, opts.port, opts.strictPort, opts.host);
 	const io = new Server(http, {
 		maxHttpBufferSize: 6e6, // bank import accepts up to 5 MB
 		allowRequest: (req, done) => done(null, sameOrigin(req.headers.origin, req.headers.host))
@@ -129,6 +131,8 @@ export interface LaunchOptions {
 	dataDir: () => string;
 	/** Opens a browser tab (on the existing instance when there is one). */
 	open: (url: string) => void;
+	/** Bind address (tests only); default all interfaces. */
+	host?: string;
 }
 
 /**
@@ -143,7 +147,8 @@ export async function launch(o: LaunchOptions): Promise<RunningServer | null> {
 			port: o.port,
 			assets: o.assets,
 			dataDir: o.dataDir(),
-			strictPort: true
+			strictPort: true,
+			host: o.host
 		});
 	} catch (err) {
 		if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
@@ -152,7 +157,7 @@ export async function launch(o: LaunchOptions): Promise<RunningServer | null> {
 		o.open(`http://localhost:${o.port}`);
 		return null;
 	}
-	return createServer({ port: o.port, assets: o.assets, dataDir: o.dataDir() });
+	return createServer({ port: o.port, assets: o.assets, dataDir: o.dataDir(), host: o.host });
 }
 
 function openBrowser(url: string) {
