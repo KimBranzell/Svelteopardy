@@ -816,6 +816,8 @@ export const help = {
 	macPick:
 		'Välj filen med mac-arm64 om din Mac har Apple-chip (M1 eller senare). Välj mac-intel om den är äldre.',
 	winTitle: 'Windows',
+	winBrowser:
+		'Webbläsaren kan varna för att filen sällan laddas ner. Välj Behåll. I Edge: tryck på de tre prickarna, välj Behåll och sedan Behåll ändå.',
 	winSteps: [
 		'Dubbelklicka på filen som slutar på .exe.',
 		'Ett svart fönster öppnas. Det är Festquiz som kör, så låt det vara öppet.',
@@ -828,9 +830,10 @@ export const help = {
 	warnMacSteps: [
 		'Du ser texten ”Apple kunde inte kontrollera…”. Tryck på Klar.',
 		'Öppna Systeminställningar och välj Integritet och säkerhet.',
-		'Scrolla ner till Säkerhet. Där står att Festquiz blockerades. Tryck på Öppna ändå.',
-		'Skriv ditt lösenord till datorn. Festquiz startar.'
+		'Scrolla ner till Säkerhet. Där står att Festquiz blockerades. Tryck på Öppna ändå. Gör det direkt efteråt, för knappen syns bara en stund.',
+		'Tryck på Öppna ändå en gång till och skriv ditt lösenord. Festquiz startar.'
 	],
+	warnMacOld: 'Äldre macOS: högerklicka på Festquiz, välj Öppna och sedan Öppna igen.',
 	warnWinTitle: 'Windows',
 	warnWinSteps: [
 		'Du ser texten ”Windows skyddade datorn”. Tryck på Mer information.',
@@ -838,8 +841,9 @@ export const help = {
 	],
 	firewallTitle: 'Brandväggen',
 	firewallLede:
-		'Första gången frågar datorn om Festquiz får ta emot anslutningar. Svara ja. Annars kan mobilerna inte gå med.',
-	firewallWin: 'Windows: kryssa i Privata nätverk och tryck på Tillåt åtkomst.',
+		'Om datorn frågar om Festquiz får ta emot anslutningar, svara ja. Annars kan mobilerna inte gå med.',
+	firewallWin:
+		'Windows: kryssa i Privata nätverk och tryck på Tillåt åtkomst. Är nätverket markerat som Offentligt, kryssa i det också, eller ändra nätverket till privat.',
 	firewallMac:
 		'Mac: tryck på Tillåt när det står att Festquiz vill acceptera inkommande nätverksanslutningar.',
 	lostTitle: 'Mobilerna hittar inte spelet',
@@ -848,7 +852,7 @@ export const help = {
 		'Datorn och mobilerna är på samma wifi. Använd inte ett gästnätverk.',
 		'VPN är avstängt på datorn.',
 		'Skriv adressen under QR-koden för hand i mobilens webbläsare.',
-		'Kolla brandväggen enligt avsnittet ovan.',
+		'Kolla brandväggen enligt avsnittet ovan. Har någon tryckt på Avbryt eller Neka, ändra det så här. Windows: Windows Defender-brandväggen, Tillåt en app genom brandväggen. Mac: Systeminställningar, Nätverk, Brandvägg.',
 		'Stäng Festquiz och starta det igen.'
 	],
 	quitTitle: 'Stänga Festquiz',
@@ -859,7 +863,7 @@ export const help = {
 	savedText:
 		'Frågor, bräden, inställningar och pågående spel sparas i mappen Dokument/Festquiz på datorn.',
 	savedMac:
-		'På Mac frågar datorn första gången om Festquiz får använda mappen Dokument. Tryck på Tillåt.',
+		'På Mac frågar datorn första gången om Festquiz får använda mappen Dokument. Tryck på OK.',
 	savedLog:
 		'På Mac finns en loggfil i Bibliotek/Logs/Festquiz.log. Den kan vara bra att skicka med om du ber om hjälp.',
 	shotsTitle: 'Så ser det ut',

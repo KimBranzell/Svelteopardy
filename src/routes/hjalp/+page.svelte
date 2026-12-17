@@ -44,6 +44,7 @@
 		<ol>
 			{#each t.winSteps as step (step)}<li>{step}</li>{/each}
 		</ol>
+		<p class="note">{t.winBrowser}</p>
 	</section>
 
 	<section aria-labelledby="warn-h">
@@ -53,6 +54,7 @@
 		<ol>
 			{#each t.warnMacSteps as step (step)}<li>{step}</li>{/each}
 		</ol>
+		<p class="note">{t.warnMacOld}</p>
 		<h3>{t.warnWinTitle}</h3>
 		<ol>
 			{#each t.warnWinSteps as step (step)}<li>{step}</li>{/each}

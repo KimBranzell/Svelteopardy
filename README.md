@@ -65,19 +65,19 @@ Samma text finns i programmet under **Hjälp** på startsidan (`/hjalp`).
 
 Festquiz är inte signerat med ett betalt utvecklarkonto, så datorn varnar första gången. Du behöver bara göra det här en gång.
 
-- **Mac (macOS 15 eller senare):** när du ser ”Apple kunde inte kontrollera…” trycker du på **Klar**. Gå sedan till Systeminställningar → Integritet och säkerhet, scrolla till Säkerhet och tryck på **Öppna ändå**. Skriv ditt lösenord.
-- **Windows:** när du ser ”Windows skyddade datorn” trycker du på **Mer information** och sedan **Kör ändå**.
+- **Mac (macOS 15 eller senare):** när du ser ”Apple kunde inte kontrollera…” trycker du på **Klar**. Gå sedan till Systeminställningar → Integritet och säkerhet, scrolla till Säkerhet och tryck på **Öppna ändå**. Gör det direkt efteråt, knappen syns bara en stund. Tryck på **Öppna ändå** en gång till och skriv ditt lösenord. Äldre macOS: högerklicka på Festquiz, välj **Öppna** och sedan **Öppna** igen.
+- **Windows:** när du ser ”Windows skyddade datorn” trycker du på **Mer information** och sedan **Kör ändå**. Webbläsaren kan också varna för att filen sällan laddas ner: välj **Behåll** (i Edge: tre prickar, **Behåll**, **Behåll ändå**).
 
 ### Brandväggen
 
-Första gången frågar datorn om Festquiz får ta emot anslutningar. Svara ja, annars kan mobilerna inte gå med. På Windows: **Tillåt åtkomst** för privata nätverk. På Mac: **Tillåt**.
+Om datorn frågar om Festquiz får ta emot anslutningar, svara ja, annars kan mobilerna inte gå med. På Windows: **Tillåt åtkomst** för privata nätverk (och för offentliga om nätverket är markerat som Offentligt, eller ändra det till privat). På Mac: **Tillåt**.
 
 ### Mobilerna hittar inte spelet
 
 - Datorn och mobilerna är på samma wifi, inte ett gästnätverk.
 - VPN är avstängt på datorn.
 - Skriv adressen under QR-koden för hand i mobilen.
-- Kolla brandväggen enligt ovan.
+- Kolla brandväggen enligt ovan. Har någon tryckt på Avbryt eller Neka: Windows, Windows Defender-brandväggen, Tillåt en app genom brandväggen. Mac, Systeminställningar, Nätverk, Brandvägg.
 - Stäng Festquiz och starta det igen.
 
 ### Stänga Festquiz
