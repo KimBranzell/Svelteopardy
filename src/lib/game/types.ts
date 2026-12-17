@@ -77,6 +77,7 @@ export interface UndoEntry {
 	finalWagers: Record<PlayerId, number>;
 	finalAnswers: Record<PlayerId, string>;
 	finalOrder: PlayerId[];
+	finalPlayers: PlayerId[];
 }
 export interface GameState {
 	code: string;
@@ -92,6 +93,8 @@ export interface GameState {
 	finalWagers: Record<PlayerId, number>;
 	finalAnswers: Record<PlayerId, string>;
 	finalOrder: PlayerId[];
+	/** Who may take part in the final: score > 0 when wagering opened. */
+	finalPlayers: PlayerId[];
 	/** The current round's grid. */
 	played: boolean[][];
 	players: Player[];

@@ -42,13 +42,15 @@ describe('migrateState', () => {
 		expect(s.finalWagers).toEqual({});
 		expect(s.finalAnswers).toEqual({});
 		expect(s.finalOrder).toEqual([]);
+		expect(s.finalPlayers).toEqual([]);
 		expect('board' in s).toBe(false);
 		expect(s.undo[0]).toMatchObject({
 			controlId: null,
 			round: 0,
 			finalWagers: {},
 			finalAnswers: {},
-			finalOrder: []
+			finalOrder: [],
+			finalPlayers: []
 		});
 	});
 

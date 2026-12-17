@@ -165,4 +165,44 @@ describe('final', () => {
 		expect(s.phase).toEqual(before.phase);
 		expect(s.finalOrder).toEqual(before.finalOrder);
 	});
+
+	test('undo inside the final never reaches back into the rounds', () => {
+		let s = createGame('KXTP', board);
+		for (const id of ['A', 'B']) s = ok(s, { type: 'join', playerId: id, name: id });
+		s = ok(s, { type: 'start', rand: 0 });
+		s = ok(s, { type: 'adjustScore', playerId: 'A', delta: 100 }); // entry with a board phase
+		s = ok(s, { type: 'endRound' });
+		expect(s.phase.kind).toBe('finalCategory');
+		const states = [s, (s = toWagering(s)), (s = toAnswering(s))];
+		for (const cur of states) {
+			const r = reduce(cur, { type: 'undo' }, 5000);
+			expect(r.error).toBe('nothingToUndo');
+			expect(r.state).toBe(cur);
+		}
+	});
+
+	test('undo of a judgement still works across finalNext', () => {
+		let s = toWagering();
+		s = ok(s, { type: 'finalWager', playerId: 'B', amount: 100 });
+		s = toReveal(toAnswering(s));
+		s = ok(s, { type: 'judge', correct: true });
+		s = ok(s, { type: 'finalNext' });
+		s = ok(s, { type: 'undo' });
+		expect(score(s, 'B')).toBe(100);
+		expect(s.phase).toEqual({ kind: 'finalReveal', index: 0, judged: false, correct: null });
+	});
+
+	test('eligibility is fixed when wagering opens', () => {
+		let s = toWagering();
+		expect(s.finalPlayers).toEqual(['A', 'B', 'C']);
+		s = ok(s, { type: 'adjustScore', playerId: 'B', delta: -100 }); // 0 now
+		s = ok(s, { type: 'adjustScore', playerId: 'D', delta: 500 });
+		bad(s, { type: 'finalWager', playerId: 'D', amount: 5 }, 'notEligible');
+		s = ok(s, { type: 'finalWager', playerId: 'B', amount: 0 });
+		s = toAnswering(s);
+		bad(s, { type: 'finalAnswer', playerId: 'D', text: 'x' }, 'notEligible', 2000);
+		s = ok(s, { type: 'finalAnswer', playerId: 'B', text: 'x' }, 2000);
+		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
+		expect(s.finalOrder).toEqual(['B', 'C', 'A']);
+	});
 });

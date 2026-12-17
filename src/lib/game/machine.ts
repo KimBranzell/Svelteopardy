@@ -66,6 +66,7 @@ export function createGame(
 		finalWagers: {},
 		finalAnswers: {},
 		finalOrder: [],
+		finalPlayers: [],
 		played: emptyGrid(board.rounds[0]!),
 		players: [],
 		phase: { kind: 'lobby' },
@@ -168,7 +169,8 @@ function withUndo(state: GameState, patch: Partial<GameState>): Partial<GameStat
 		round: state.round,
 		finalWagers: state.finalWagers,
 		finalAnswers: state.finalAnswers,
-		finalOrder: state.finalOrder
+		finalOrder: state.finalOrder,
+		finalPlayers: state.finalPlayers
 	};
 	return { ...patch, undo: [...state.undo, entry].slice(-UNDO_LIMIT) };
 }
@@ -207,6 +209,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				const patch: Partial<GameState> = {
 					players,
 					finalOrder,
+					finalPlayers: state.finalPlayers.filter((id) => id !== action.playerId),
 					finalWagers: without(state.finalWagers, action.playerId),
 					finalAnswers: without(state.finalAnswers, action.playerId)
 				};
@@ -444,11 +447,13 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'finalNext': {
 			const phase = state.phase;
-			if (phase.kind === 'finalCategory')
+			if (phase.kind === 'finalCategory') {
+				const finalPlayers = finalEligible(state);
 				return accept(state, {
-					phase:
-						finalEligible(state).length === 0 ? { kind: 'finished' } : { kind: 'finalWagering' }
+					finalPlayers,
+					phase: finalPlayers.length === 0 ? { kind: 'finished' } : { kind: 'finalWagering' }
 				});
+			}
 			if (phase.kind === 'finalWagering')
 				return accept(state, {
 					phase: { kind: 'finalAnswering', deadline: now + FINAL_ANSWER_MS }
@@ -466,7 +471,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (state.phase.kind !== 'finalWagering') return reject(state, 'wrongPhase');
 			const player = state.players.find((p) => p.id === action.playerId);
 			if (!player) return reject(state, 'unknownPlayer');
-			if (player.score <= 0) return reject(state, 'notEligible');
+			if (!state.finalPlayers.includes(player.id)) return reject(state, 'notEligible');
 			if (!Number.isInteger(action.amount) || action.amount < 0 || action.amount > player.score)
 				return reject(state, 'invalidWager');
 			return accept(state, {
@@ -479,7 +484,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const player = state.players.find((p) => p.id === action.playerId);
 			if (!player) return reject(state, 'unknownPlayer');
 			if (now >= phase.deadline) return reject(state, 'tooLate');
-			if (player.score <= 0) return reject(state, 'notEligible');
+			if (!state.finalPlayers.includes(player.id)) return reject(state, 'notEligible');
 			const text = String(action.text ?? '')
 				.trim()
 				.slice(0, FINAL_ANSWER_MAX)
@@ -492,9 +497,9 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				if (now < phase.deadline) return { state };
 				const rank = new Map(state.players.map((p, i) => [p.id, i]));
 				const score = (id: PlayerId) => state.players[rank.get(id)!]!.score;
-				const finalOrder = finalEligible(state).sort(
-					(a, b) => score(a) - score(b) || rank.get(a)! - rank.get(b)!
-				);
+				const finalOrder = state.finalPlayers
+					.filter((id) => rank.has(id))
+					.sort((a, b) => score(a) - score(b) || rank.get(a)! - rank.get(b)!);
 				return accept(state, {
 					finalOrder,
 					phase:
@@ -553,6 +558,9 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'undo': {
 			const entry = state.undo[state.undo.length - 1];
 			if (!entry) return reject(state, 'nothingToUndo');
+			// Inside the final, undo must not reach back into the rounds.
+			if (state.phase.kind.startsWith('final') && !entry.phase.kind.startsWith('final'))
+				return reject(state, 'nothingToUndo');
 			// Ruling R15: never resurrect or delete players; only restore scores of current ones.
 			const players = state.players.map((p) => {
 				const old = entry.players.find((o) => o.id === p.id);
@@ -580,6 +588,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const keep = <T>(rec: Record<PlayerId, T>) =>
 				Object.fromEntries(Object.entries(rec).filter(([id]) => here(id)));
 			const finalOrder = entry.finalOrder.filter(here);
+			if (phase.kind === 'finalAnswering') phase = state.phase; // keep the running deadline
 			if (phase.kind === 'finalReveal') {
 				const at = entry.finalOrder[phase.index];
 				const index = entry.finalOrder.slice(0, phase.index).filter(here).length;
@@ -600,6 +609,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				finalWagers: keep(entry.finalWagers),
 				finalAnswers: keep(entry.finalAnswers),
 				finalOrder,
+				finalPlayers: entry.finalPlayers.filter(here),
 				undo: state.undo.slice(0, -1)
 			});
 		}

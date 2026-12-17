@@ -12,6 +12,7 @@ function migrateEntry(raw: unknown): UndoEntry | null {
 		finalWagers: {},
 		finalAnswers: {},
 		finalOrder: [],
+		finalPlayers: [],
 		...raw
 	} as unknown as UndoEntry;
 }
@@ -47,6 +48,7 @@ export function migrateState(raw: unknown): GameState | null {
 		finalWagers: {},
 		finalAnswers: {},
 		finalOrder: [],
+		finalPlayers: [],
 		undo
 	} as unknown as GameState;
 }
