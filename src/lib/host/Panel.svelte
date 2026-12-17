@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Action } from '../game/types.ts';
 	import type { HostView } from '../game/view.ts';
+	import { judge } from '../client/keymap.ts';
 	import { host } from '../strings.ts';
 	import Button from '../ui/Button.svelte';
 	import Countdown from '../ui/Countdown.svelte';
@@ -30,7 +31,9 @@
 			: phase === 'revealed'
 				? view.correctPlayerId
 					? host.panel.correctBy(nameOf(view.correctPlayerId))
-					: host.panel.nobody
+					: view.timedOut
+						? host.panel.timeUp
+						: host.panel.nobody
 				: phase === 'finished'
 					? host.phase.finished
 					: host.phase[phase as 'board' | 'reading' | 'open']
@@ -100,7 +103,7 @@
 					class="right"
 					aria-keyshortcuts="R"
 					disabled={busy}
-					onclick={() => onact({ type: 'judge', correct: true })}
+					onclick={() => onact(judge(view, true))}
 				>
 					{host.panel.correct} <kbd aria-hidden="true">{host.panel.keys.correct}</kbd>
 				</Button>
@@ -109,7 +112,7 @@
 					variant="danger"
 					aria-keyshortcuts="F"
 					disabled={busy}
-					onclick={() => onact({ type: 'judge', correct: false })}
+					onclick={() => onact(judge(view, false))}
 				>
 					{host.panel.wrong} <kbd aria-hidden="true">{host.panel.keys.wrong}</kbd>
 				</Button>

@@ -32,6 +32,24 @@
 							: 'xxxs'
 	);
 	const fmt = new Intl.NumberFormat('sv-SE');
+
+	// Spec §1: once the answer time has run out the TV says "Tiden ute" (the host still
+	// judges). No view arrives at that moment, so wake up once at the deadline.
+	let now = $state(Date.now());
+	$effect(() => {
+		if (view.phase !== 'answering' || view.deadline === null) return;
+		const ms = view.deadline - (Date.now() + session.offset());
+		now = Date.now();
+		if (ms <= 0) return;
+		const t = setTimeout(() => (now = Date.now()), ms + 20);
+		return () => clearTimeout(t);
+	});
+	const timeUp = $derived(
+		(view.phase === 'answering' &&
+			view.deadline !== null &&
+			now + session.offset() >= view.deadline) ||
+			(view.phase === 'revealed' && view.timedOut && !correct)
+	);
 	const statusText = $derived.by(() => {
 		switch (view.phase) {
 			case 'reading':
@@ -41,7 +59,11 @@
 			case 'answering':
 				return tv.status.answering(answering);
 			default:
-				return correct ? `${tv.status.correct} ${correct}` : tv.status.nobody;
+				return correct
+					? `${tv.status.correct} ${correct}`
+					: timeUp
+						? `${tv.status.timeUp}. ${tv.status.nobody}`
+						: tv.status.nobody;
 		}
 	});
 </script>
@@ -70,7 +92,10 @@
 				class:bad={revealed && !correct}
 				role="status"
 			>
-				{#if view.phase === 'answering'}
+				{#if view.phase === 'answering' && timeUp}
+					<span class="mark">{tv.status.timeUp}</span>
+					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
+				{:else if view.phase === 'answering'}
 					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
 				{:else if revealed && correct}
 					<span class="mark">{tv.status.correct}</span>
@@ -307,6 +332,12 @@
 	.status.answering .verb {
 		font-size: 0.6em;
 		color: var(--color-tungsten);
+	}
+
+	.status.answering .mark {
+		flex-basis: 100%;
+		font-size: 0.6em;
+		color: var(--color-wait);
 	}
 
 	.status.good {

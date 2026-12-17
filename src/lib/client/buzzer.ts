@@ -36,6 +36,9 @@ export function buzzerLabel(
 		case 'penalized':
 			return { label: b.penalized, sub: b.penalizedSub, enabled: false, status };
 		case 'answering':
+			// Spec §1: the answer deadline is only a visual signal; the host still judges.
+			if (view.deadline !== null && now + offset >= view.deadline)
+				return { label: b.timeUp, sub: b.timeUpSub, enabled: false, status };
 			return { label: b.mine, sub: b.mineSub, enabled: false, status };
 		case 'otherAnswering':
 			return { label: b.other(view.answeringName ?? '?'), sub: b.otherSub, enabled: false, status };
@@ -44,6 +47,8 @@ export function buzzerLabel(
 		default:
 			if (view.phase === 'finished')
 				return { label: b.finished, sub: b.finishedSub, enabled: false, status };
+			if (view.phase === 'revealed' && view.timedOut)
+				return { label: b.timeUp, sub: b.timeUpNobody, enabled: false, status };
 			return { label: b.idle, sub: b.idleSub, enabled: false, status };
 	}
 }

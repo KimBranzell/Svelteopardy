@@ -20,6 +20,7 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 		answeringPlayerId: null,
 		correctPlayerId: null,
 		deadline: null,
+		timedOut: false,
 		lockedOut: [],
 		canUndo: true,
 		settings: { buzzMs: 10000, answerMs: 15000, earlyPenaltyMs: 500, maxPlayers: 6 },
@@ -107,6 +108,15 @@ describe('keymap', () => {
 		const km = createKeymap();
 		expect(km.handle('z', view('board'), 0)).toEqual({ type: 'undo' });
 		expect(km.handle('Z', view('board', { canUndo: false }), 0)).toBeNull();
+		// Ångra is hidden once the game is over (final review).
+		expect(km.handle('z', view('finished'), 0)).toBeNull();
+	});
+
+	test('r/f name the player being judged (final review minor 6)', () => {
+		const km = createKeymap();
+		const a = view('answering', { answeringPlayerId: 'p1' });
+		expect(km.handle('r', a, 0)).toEqual({ type: 'judge', correct: true, expect: 'p1' });
+		expect(km.handle('f', a, 0)).toEqual({ type: 'judge', correct: false, expect: 'p1' });
 	});
 
 	test('modifier-free only: unknown keys do nothing', () => {

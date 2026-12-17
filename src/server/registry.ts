@@ -189,7 +189,8 @@ export class Registry {
 		this.#timers.delete(code);
 		const game = this.#games.get(code);
 		if (!game || game.state.phase.kind !== 'open') return;
-		const delay = Math.max(0, game.state.phase.deadline - this.#now());
+		// At least 1 ms, so a timer that fires early never re-arms into a busy loop.
+		const delay = Math.max(1, game.state.phase.deadline - this.#now());
 		this.#timers.set(
 			code,
 			setTimeout(() => {

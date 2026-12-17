@@ -11,6 +11,12 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 	return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
 }
 
+/** Judge the player the host sees answering (the server rejects it if that changed). */
+export function judge(view: HostView, correct: boolean): Action {
+	const id = view.answeringPlayerId;
+	return id ? { type: 'judge', correct, expect: id } : { type: 'judge', correct };
+}
+
 /**
  * Host keyboard control. Time is injected so behaviour is deterministic:
  * column digit then row digit picks a tile (the column waits 1.5 s), Space opens
@@ -65,13 +71,14 @@ export function createKeymap() {
 				return phase === 'reading' ? { type: 'openBuzzers' } : null;
 			case 'r':
 			case 'R':
-				return phase === 'answering' ? { type: 'judge', correct: true } : null;
+				return phase === 'answering' ? judge(view, true) : null;
 			case 'f':
 			case 'F':
-				return phase === 'answering' ? { type: 'judge', correct: false } : null;
+				return phase === 'answering' ? judge(view, false) : null;
 			case 'z':
 			case 'Z':
-				return view.canUndo ? { type: 'undo' } : null;
+				// Ångra is hidden once the game is over; the key must not undo the ending.
+				return view.canUndo && phase !== 'finished' ? { type: 'undo' } : null;
 			default:
 				return null;
 		}

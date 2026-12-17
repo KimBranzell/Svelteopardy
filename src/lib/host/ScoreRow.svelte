@@ -81,7 +81,7 @@
 				{#if !p.connected}<span>{ui.scoreline.disconnected}</span>{/if}
 				{#if answering}<span>{host.phase.answering}</span>{/if}
 				{#if correct}<span>{host.score.correctTag}</span>{/if}
-				{#if view.lockedOut.includes(p.id) && (view.phase === 'open' || view.phase === 'answering')}
+				{#if view.lockedOut.includes(p.id) && (view.phase === 'reading' || view.phase === 'open' || view.phase === 'answering')}
 					<span>{host.panel.lockedOut}</span>
 				{/if}
 			</span>

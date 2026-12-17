@@ -186,11 +186,11 @@ describe('undo and player changes (R15)', () => {
 });
 
 describe('hardening (R13)', () => {
-	test('buzz in open at or after deadline is wrongPhase, same ref', () => {
+	test('buzz in open at or after deadline is tooLate, same ref (final review minor 3)', () => {
 		const o = ok(ok(started(), { type: 'select', cell }), { type: 'openBuzzers' }, 0);
 		for (const now of [10000, 10001]) {
 			const r = reduce(o, { type: 'buzz', playerId: 'A' }, now);
-			expect(r.error).toBe('wrongPhase');
+			expect(r.error).toBe('tooLate');
 			expect(r.state).toBe(o);
 		}
 		expect(reduce(o, { type: 'buzz', playerId: 'A' }, 9999).error).toBeUndefined();

@@ -43,6 +43,18 @@
 	});
 	const face = $derived(view ? buzzerLabel(view, sending, now, session.offset()) : null);
 
+	// "Tiden ute": no view arrives when my answer time runs out, so wake up once then.
+	$effect(() => {
+		if (!view || view.status !== 'answering' || view.deadline === null) return;
+		const ms = view.deadline - (Date.now() + session.offset());
+		if (ms <= 0) {
+			now = Date.now();
+			return;
+		}
+		const t = setTimeout(() => (now = Date.now()), ms + 20);
+		return () => clearTimeout(t);
+	});
+
 	// A penalty lapses without a new view from the server: tick until it does.
 	$effect(() => {
 		if (!view || view.penalizedUntil === null) return;

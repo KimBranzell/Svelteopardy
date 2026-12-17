@@ -79,7 +79,7 @@ test('load reschedules expired open deadline → revealed on next tick', () => {
 	const b = new Registry({ onChange });
 	b.load(saved);
 	expect(b.get(g.state.code)!.state.phase.kind).toBe('open');
-	vi.advanceTimersByTime(0);
+	vi.advanceTimersByTime(1); // re-armed timers wait at least 1 ms
 	expect(b.get(g.state.code)!.state.phase.kind).toBe('revealed');
 	expect(onChange).toHaveBeenCalledWith(g.state.code);
 	b.closeTimers();

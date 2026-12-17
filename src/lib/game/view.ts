@@ -31,6 +31,8 @@ export interface TvView {
 	answeringPlayerId: PlayerId | null;
 	correctPlayerId: PlayerId | null;
 	deadline: number | null;
+	/** Revealed because the buzz window ran out ("Tiden ute"). */
+	timedOut: boolean;
 }
 export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	role: 'host';
@@ -60,6 +62,7 @@ export interface PlayerView {
 	penalizedUntil: number | null;
 	clue: { category: string; value: number } | null;
 	deadline: number | null;
+	timedOut: boolean;
 	answeringName: string | null;
 }
 export type AnyView = HostView | TvView | PlayerView;
@@ -128,7 +131,8 @@ function common(s: GameState, now: number) {
 		players: publicPlayers(s),
 		answeringPlayerId: answeringId(s.phase),
 		correctPlayerId: correctId(s.phase),
-		deadline: deadlineOf(s.phase)
+		deadline: deadlineOf(s.phase),
+		timedOut: s.phase.kind === 'revealed' && s.phase.timedOut === true
 	};
 }
 
@@ -166,7 +170,10 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 
 	let status: MyStatus = 'idle';
 	if (phase.kind === 'answering' && answering === playerId) status = 'answering';
-	else if ((phase.kind === 'open' || phase.kind === 'answering') && s.lockedOut.includes(playerId))
+	else if (
+		(phase.kind === 'reading' || phase.kind === 'open' || phase.kind === 'answering') &&
+		s.lockedOut.includes(playerId)
+	)
 		status = 'lockedOut';
 	else if ((phase.kind === 'reading' || phase.kind === 'open') && penalized) status = 'penalized';
 	else if (answering !== null) status = 'otherAnswering';
@@ -175,7 +182,7 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 
 	const cell = cellOf(phase);
 	const rank = 1 + s.players.filter((p) => p.score > me.score).length;
-	const { code, version, serverNow, phase: kind, players, deadline } = common(s, now);
+	const { code, version, serverNow, phase: kind, players, deadline, timedOut } = common(s, now);
 	return {
 		role: 'player',
 		code,
@@ -191,6 +198,7 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 			? { category: s.board.categories[cell.category]!.name, value: valueAt(s, cell) }
 			: null,
 		deadline,
+		timedOut,
 		answeringName: answering ? (s.players.find((p) => p.id === answering)?.name ?? null) : null
 	};
 }

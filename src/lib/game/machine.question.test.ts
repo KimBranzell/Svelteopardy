@@ -112,7 +112,7 @@ describe('question flow', () => {
 		expect(same.state).toBe(o);
 		expect(same.error).toBeUndefined();
 		const s = ok(o, { type: 'tick' }, 10000);
-		expect(s.phase).toEqual({ kind: 'revealed', cell, correctPlayerId: null });
+		expect(s.phase).toEqual({ kind: 'revealed', cell, correctPlayerId: null, timedOut: true });
 		expect(s.players.every((p) => p.score === 0)).toBe(true);
 	});
 
@@ -217,5 +217,58 @@ describe('question flow', () => {
 		reduce(a, { type: 'judge', correct: false }, 5);
 		reduce(a, { type: 'remove', playerId: 'A' }, 5);
 		expect(a).toEqual(snap);
+	});
+});
+
+describe('final review minors', () => {
+	test('a late joiner is locked out of the question in progress, free on the next', () => {
+		for (const s of [reading(), open(), answering('A')]) {
+			const j = ok(s, { type: 'join', playerId: 'D', name: 'Dag' });
+			expect(j.lockedOut).toContain('D');
+			expect(j.phase).toEqual(s.phase);
+			// No early-buzz penalty either: they simply wait for the next question.
+			const r = reduce(j, { type: 'buzz', playerId: 'D' }, 1);
+			expect(r.error).toBe(s.phase.kind === 'answering' ? 'someoneAnswering' : 'lockedOut');
+			expect(r.state.penalizedUntil).toEqual({});
+		}
+		const onBoard = ok(started(), { type: 'join', playerId: 'D', name: 'Dag' });
+		expect(onBoard.lockedOut).toEqual([]);
+		const j = ok(open(), { type: 'join', playerId: 'D', name: 'Dag' });
+		const next = ok(ok(ok(j, { type: 'reveal' }), { type: 'backToBoard' }), {
+			type: 'select',
+			cell: { category: 1, row: 0 }
+		});
+		expect(next.lockedOut).toEqual([]);
+		const o = ok(next, { type: 'openBuzzers' });
+		expect(ok(o, { type: 'buzz', playerId: 'D' }).phase).toMatchObject({ playerId: 'D' });
+	});
+
+	test('a late joiner does not keep a wrong-answer reopen alive', () => {
+		let s = ok(answering('A'), { type: 'join', playerId: 'D', name: 'Dag' });
+		s = ok(s, { type: 'judge', correct: false });
+		s = ok(ok(s, { type: 'buzz', playerId: 'B' }), { type: 'judge', correct: false });
+		s = ok(ok(s, { type: 'buzz', playerId: 'C' }), { type: 'judge', correct: false });
+		expect(s.phase.kind).toBe('revealed');
+	});
+
+	test('buzz after the question closed is tooLate', () => {
+		expect(reduce(ok(open(), { type: 'reveal' }), { type: 'buzz', playerId: 'A' }, 1).error).toBe(
+			'tooLate'
+		);
+		expect(reduce(open(0), { type: 'buzz', playerId: 'A' }, 10_000).error).toBe('tooLate');
+	});
+
+	test('judge with expect is rejected when someone else answers now', () => {
+		const a = answering('A');
+		const r = reduce(a, { type: 'judge', correct: true, expect: 'B' }, 1);
+		expect(r.error).toBe('answererChanged');
+		expect(r.state).toBe(a);
+		const j = ok(a, { type: 'judge', correct: true, expect: 'A' });
+		expect(score(j, 'A')).toBe(valueAt(j, cell));
+	});
+
+	test('adjustScore rejects deltas that are not safe integers', () => {
+		const r = reduce(started(), { type: 'adjustScore', playerId: 'A', delta: 2 ** 60 }, 0);
+		expect(r.error).toBe('notAllowed');
 	});
 });

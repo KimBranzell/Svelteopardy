@@ -480,3 +480,28 @@ test('host:revokeDevices rotates the secret and evicts other host devices', asyn
 	const saved = JSON.parse(readFileSync(join(t.dir, 'live-games.json'), 'utf8'));
 	expect(saved[0].secrets.host).toBe(res.secret);
 });
+
+// Final review minor 6 and cheap minor: judge names the answerer; deltas are safe integers.
+test('host:action judge passes expect through; unsafe deltas are refused', async () => {
+	const s = await start();
+	const h = await host(s);
+	const a = await joinGame(s, h.code, 'Anna');
+	const b = await joinGame(s, h.code, 'Bo');
+	await h.c.emit('host:action', { type: 'start' });
+	await h.c.emit('host:action', { type: 'select', cell: { category: 0, row: 0 } });
+	await h.c.emit('host:action', { type: 'openBuzzers' });
+	await a.c.emit('player:buzz');
+	expect(
+		await h.c.emit('host:action', { type: 'judge', correct: true, expect: b.playerId })
+	).toEqual({ ok: false, error: 'answererChanged' });
+	expect(await h.c.emit('host:action', { type: 'judge', correct: true, expect: 42 })).toEqual({
+		ok: false,
+		error: 'notAllowed'
+	});
+	expect(
+		await h.c.emit('host:action', { type: 'judge', correct: true, expect: a.playerId })
+	).toEqual({ ok: true });
+	expect(
+		await h.c.emit('host:action', { type: 'adjustScore', playerId: a.playerId, delta: 2 ** 60 })
+	).toEqual({ ok: false, error: 'notAllowed' });
+});

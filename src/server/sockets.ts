@@ -59,13 +59,15 @@ function parseHostAction(payload: unknown): Action | null {
 				cell: { category: cell.category as number, row: cell.row as number }
 			};
 		}
-		case 'judge':
-			return typeof payload.correct === 'boolean'
-				? { type: 'judge', correct: payload.correct }
-				: null;
+		case 'judge': {
+			if (typeof payload.correct !== 'boolean') return null;
+			if (payload.expect === undefined) return { type: 'judge', correct: payload.correct };
+			const expect = str(payload.expect);
+			return expect === null ? null : { type: 'judge', correct: payload.correct, expect };
+		}
 		case 'adjustScore': {
 			const playerId = str(payload.playerId);
-			if (playerId === null || !Number.isInteger(payload.delta)) return null;
+			if (playerId === null || !Number.isSafeInteger(payload.delta)) return null;
 			return { type: 'adjustScore', playerId, delta: payload.delta as number };
 		}
 		default:

@@ -16,6 +16,7 @@ function view(status: MyStatus, extra: Partial<PlayerView> = {}): PlayerView {
 		penalizedUntil: null,
 		clue: null,
 		deadline: null,
+		timedOut: false,
 		answeringName: null,
 		...extra
 	};
@@ -91,5 +92,15 @@ describe('buzzerLabel', () => {
 	it('finished game is not a wait state', () => {
 		const v = view('idle', { phase: 'finished' });
 		expect(buzzerLabel(v, false, 1000, 0).label).toBe('Spelet är slut');
+	});
+	it('my answer time running out shows Tiden ute (spec §1)', () => {
+		const v = view('answering', { phase: 'answering', deadline: 5000 });
+		expect(buzzerLabel(v, false, 4999, 0).label).toBe('Du svarar!');
+		expect(buzzerLabel(v, false, 4000, 1000)).toMatchObject({ label: 'Tiden ute', enabled: false });
+	});
+	it('a question closed by the timer shows Tiden ute', () => {
+		const v = view('idle', { phase: 'revealed', timedOut: true });
+		expect(buzzerLabel(v, false, 0, 0).label).toBe('Tiden ute');
+		expect(buzzerLabel({ ...v, timedOut: false }, false, 0, 0).label).toBe('Vänta på nästa fråga');
 	});
 });

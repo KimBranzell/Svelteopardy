@@ -27,7 +27,13 @@ export type Phase =
 	| { kind: 'reading'; cell: CellRef }
 	| { kind: 'open'; cell: CellRef; deadline: number }
 	| { kind: 'answering'; cell: CellRef; playerId: PlayerId; deadline: number }
-	| { kind: 'revealed'; cell: CellRef; correctPlayerId: PlayerId | null }
+	| {
+			kind: 'revealed';
+			cell: CellRef;
+			correctPlayerId: PlayerId | null;
+			/** Set when the buzz window ran out (tick), for "Tiden ute". */
+			timedOut?: boolean;
+	  }
 	| { kind: 'finished' };
 export interface Settings {
 	buzzMs: number;
@@ -61,7 +67,8 @@ export type Action =
 	| { type: 'select'; cell: CellRef }
 	| { type: 'openBuzzers' }
 	| { type: 'buzz'; playerId: PlayerId }
-	| { type: 'judge'; correct: boolean }
+	/** `expect`: the player the host is judging; rejected if someone else answers now. */
+	| { type: 'judge'; correct: boolean; expect?: PlayerId }
 	| { type: 'reveal' }
 	| { type: 'backToBoard' }
 	| { type: 'adjustScore'; playerId: PlayerId; delta: number }
@@ -80,6 +87,8 @@ export type ErrorCode =
 	| 'penalized'
 	| 'lockedOut'
 	| 'someoneAnswering'
+	| 'tooLate'
+	| 'answererChanged'
 	| 'nothingToUndo'
 	| 'unknownGame'
 	| 'invalidSecret'

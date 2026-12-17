@@ -78,8 +78,12 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (state.players.some((p) => p.name.toLowerCase() === lower || p.id === action.playerId))
 				return reject(state, 'nameTaken');
 			if (state.players.length >= state.settings.maxPlayers) return reject(state, 'gameFull');
+			const k = state.phase.kind;
+			// Spec §4: a late joiner can buzz from the next question, not the one in progress.
+			const midQuestion = k === 'reading' || k === 'open' || k === 'answering';
 			return accept(state, {
-				players: [...state.players, { id: action.playerId, name, score: 0, connected: true }]
+				players: [...state.players, { id: action.playerId, name, score: 0, connected: true }],
+				...(midQuestion ? { lockedOut: [...state.lockedOut, action.playerId] } : {})
 			});
 		}
 		case 'remove': {
@@ -133,12 +137,16 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'buzz': {
 			const phase = state.phase;
+			// The question is over (timer or host): the press came too late.
+			if (phase.kind === 'revealed') return reject(state, 'tooLate');
 			if (phase.kind !== 'reading' && phase.kind !== 'open' && phase.kind !== 'answering')
 				return reject(state, 'wrongPhase');
 			if (!state.players.some((p) => p.id === action.playerId))
 				return reject(state, 'unknownPlayer');
 			if (phase.kind === 'answering') return reject(state, 'someoneAnswering');
-			if (phase.kind === 'open' && now >= phase.deadline) return reject(state, 'wrongPhase');
+			if (phase.kind === 'open' && now >= phase.deadline) return reject(state, 'tooLate');
+			// Before the early-buzz penalty: a late joiner waiting for the next question.
+			if (state.lockedOut.includes(action.playerId)) return reject(state, 'lockedOut');
 			if (phase.kind === 'reading') {
 				// Documented exception: rejected, but the penalty is recorded in a new state.
 				const next = accept(state, {
@@ -149,7 +157,6 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				});
 				return { state: next.state, error: 'tooEarly' };
 			}
-			if (state.lockedOut.includes(action.playerId)) return reject(state, 'lockedOut');
 			if ((state.penalizedUntil[action.playerId] ?? 0) > now) return reject(state, 'penalized');
 			return accept(state, {
 				phase: {
@@ -163,6 +170,8 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'judge': {
 			const phase = state.phase;
 			if (phase.kind !== 'answering') return reject(state, 'wrongPhase');
+			if (action.expect !== undefined && action.expect !== phase.playerId)
+				return reject(state, 'answererChanged');
 			const value = valueAt(state, phase.cell);
 			if (action.correct) {
 				return accept(
@@ -194,7 +203,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const phase = state.phase;
 			if (phase.kind !== 'open' || now < phase.deadline) return { state };
 			return accept(state, {
-				phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: null }
+				phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: null, timedOut: true }
 			});
 		}
 		case 'reveal': {
@@ -224,7 +233,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'adjustScore': {
 			if (!state.players.some((p) => p.id === action.playerId))
 				return reject(state, 'unknownPlayer');
-			if (!Number.isInteger(action.delta)) return reject(state, 'notAllowed');
+			if (!Number.isSafeInteger(action.delta)) return reject(state, 'notAllowed');
 			if (action.delta === 0) return { state };
 			return accept(
 				state,

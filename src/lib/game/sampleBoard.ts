@@ -29,7 +29,7 @@ export const sampleBoard: Board = {
 			clues: [
 				{ question: 'Frukten som sägs hålla doktorn borta.', answer: 'Äpple' },
 				{ question: 'Italiensk rätt med tomatsås och ost på en rund botten.', answer: 'Pizza' },
-				{ question: 'Japansk rätt med kall ris och rå fisk.', answer: 'Sushi' },
+				{ question: 'Japansk rätt med kallt ris och rå fisk.', answer: 'Sushi' },
 				{
 					question: 'Kryddan som kommer från krokusblommans märken och är dyrast i världen.',
 					answer: 'Saffran'

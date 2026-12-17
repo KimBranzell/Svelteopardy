@@ -135,4 +135,27 @@ describe('views', () => {
 		expect(() => playerView(gone, 'a', 0)).toThrow();
 		expect(() => tvView(gone, 0)).not.toThrow();
 	});
+
+	test('timedOut is set only when the buzz window ran out (Tiden ute)', () => {
+		let s = ok(lobby(), { type: 'start' });
+		s = ok(s, { type: 'select', cell: { category: 0, row: 0 } });
+		const o = ok(s, { type: 'openBuzzers' }, 0);
+		const timed = ok(o, { type: 'tick' }, 10_000);
+		expect(tvView(timed, 0).timedOut).toBe(true);
+		expect(playerView(timed, 'a', 0).timedOut).toBe(true);
+		expect(hostView(timed, 0).timedOut).toBe(true);
+		const byHost = ok(o, { type: 'reveal' });
+		expect(tvView(byHost, 0).timedOut).toBe(false);
+		expect(tvView(o, 0).timedOut).toBe(false);
+	});
+
+	test('a late joiner sees lockedOut from reading on, not a live or locked buzzer', () => {
+		let s = ok(lobby(), { type: 'start' });
+		s = ok(s, { type: 'select', cell: { category: 0, row: 0 } });
+		s = ok(s, { type: 'join', playerId: 'c', name: 'Cia' });
+		expect(playerView(s, 'c', 0).status).toBe('lockedOut');
+		s = ok(s, { type: 'openBuzzers' }, 0);
+		expect(playerView(s, 'c', 0)).toMatchObject({ status: 'lockedOut', canBuzz: false });
+		expect(playerView(s, 'a', 0).canBuzz).toBe(true);
+	});
 });
