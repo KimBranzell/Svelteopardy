@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -159,4 +159,77 @@ test('a foreign loopback listener on the port moves Festquiz to a free port', as
 	} finally {
 		await new Promise((resolve) => other.close(resolve));
 	}
+});
+
+async function freePort(): Promise<number> {
+	const s = createHttpServer();
+	await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', resolve));
+	const port = (s.address() as AddressInfo).port;
+	await new Promise((resolve) => s.close(resolve));
+	return port;
+}
+
+test('two launches at once start one server', async () => {
+	const port = await freePort();
+	const opened: string[][] = [[], []];
+	const results = await Promise.all(
+		[0, 1].map((i) =>
+			launch({
+				port,
+				host: '127.0.0.1',
+				assets: () => null,
+				dataDir: () => dir2,
+				open: (url) => opened[i]!.push(url)
+			})
+		)
+	);
+	const started = results.filter((r) => r !== null);
+	expect(started).toHaveLength(1);
+	t.servers.push(started[0]!);
+	const loser = results.findIndex((r) => r === null);
+	expect(opened[loser]).toEqual([`http://localhost:${started[0]!.port}`]);
+	expect(opened[1 - loser]).toEqual([]);
+});
+
+test('a second launch finds the first through the lock when the port belongs to another app', async () => {
+	const other = createHttpServer((_req, res) => res.end('nope'));
+	await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+	const busy = (other.address() as AddressInfo).port;
+	try {
+		const first = await launch({
+			port: busy,
+			host: '127.0.0.1',
+			assets: () => null,
+			dataDir: () => dir2,
+			open: () => {}
+		});
+		expect(first).not.toBeNull();
+		t.servers.push(first!);
+		expect(first!.port).not.toBe(busy);
+		const opened: string[] = [];
+		const second = await launch({
+			port: busy,
+			host: '127.0.0.1',
+			assets: () => null,
+			dataDir: () => dir2,
+			open: (url) => opened.push(url)
+		});
+		expect(second).toBeNull();
+		expect(opened).toEqual([`http://localhost:${first!.port}`]);
+	} finally {
+		await new Promise((resolve) => other.close(resolve));
+	}
+});
+
+test('closing the server releases the lock', async () => {
+	const server = await launch({
+		port: await freePort(),
+		host: '127.0.0.1',
+		assets: () => null,
+		dataDir: () => dir2,
+		open: () => {}
+	});
+	expect(existsSync(join(dir2, 'festquiz.lock'))).toBe(true);
+	await server!.close();
+	expect(existsSync(join(dir2, 'festquiz.lock'))).toBe(false);
 });

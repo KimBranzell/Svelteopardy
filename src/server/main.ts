@@ -8,6 +8,7 @@ import { Server, type Socket } from 'socket.io';
 import { BankStore } from './bank.ts';
 import { migrateState } from '../lib/game/migrate.ts';
 import { createAi, type Ai } from './ai.ts';
+import { acquireInstanceLock } from './instanceLock.ts';
 import { SettingsStore } from './settings.ts';
 import type { Settings } from '../lib/game/types.ts';
 import { server as serverText } from '../lib/strings.ts';
@@ -187,7 +188,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 export interface LaunchOptions {
 	port: number;
 	assets: AssetReader;
-	/** Only a path: nothing there is read or written unless this process gets a port. */
+	/** Only a path: until this process gets a port, only the lock file there is touched. */
 	dataDir: () => string;
 	/** Opens a browser tab (on the existing instance when there is one). */
 	open: (url: string) => void;
@@ -195,18 +196,58 @@ export interface LaunchOptions {
 	host?: string;
 }
 
+export interface LaunchedServer extends RunningServer {
+	/** Synchronous, for process 'exit'; close() also releases. */
+	releaseLock(): void;
+}
+
 /**
- * Program start: one Festquiz per machine. If the preferred port is taken by another
- * Festquiz, open the browser there and resolve null without touching the data dir (two
- * servers would both rewrite live-games.json). Anything else on the port: fall back to a
- * free port as before.
+ * Program start: one Festquiz per data folder and per machine (two servers would both
+ * rewrite live-games.json). If the data folder's lock names a running Festquiz, or the
+ * preferred port is taken by another Festquiz, open the browser there and resolve null
+ * without touching the game data. Anything else on the port: fall back to a free port.
  */
-export async function launch(o: LaunchOptions): Promise<RunningServer | null> {
+export async function launch(o: LaunchOptions): Promise<LaunchedServer | null> {
+	const dataDir = o.dataDir();
+	const got = await acquireInstanceLock(dataDir);
+	if (got.kind === 'running') {
+		o.open(`http://localhost:${got.port}`);
+		return null;
+	}
+	const { lock } = got;
+	let bound: RunningServer | null;
+	try {
+		bound = await bindServer(o, dataDir);
+	} catch (err) {
+		lock.release();
+		throw err;
+	}
+	if (!bound) {
+		lock.release();
+		return null;
+	}
+	const server = bound;
+	lock.setPort(server.port, server.instance);
+	return {
+		...server,
+		releaseLock: lock.release,
+		close: async () => {
+			try {
+				await server.close();
+			} finally {
+				lock.release();
+			}
+		}
+	};
+}
+
+/** Strict bind on the preferred port; null when another Festquiz holds it. */
+async function bindServer(o: LaunchOptions, dataDir: string): Promise<RunningServer | null> {
 	try {
 		return await createServer({
 			port: o.port,
 			assets: o.assets,
-			dataDir: o.dataDir(),
+			dataDir,
 			strictPort: true,
 			host: o.host
 		});
@@ -217,7 +258,7 @@ export async function launch(o: LaunchOptions): Promise<RunningServer | null> {
 		o.open(`http://localhost:${o.port}`);
 		return null;
 	}
-	return createServer({ port: o.port, assets: o.assets, dataDir: o.dataDir(), host: o.host });
+	return createServer({ port: o.port, assets: o.assets, dataDir, host: o.host });
 }
 
 function openBrowser(url: string) {
@@ -252,6 +293,7 @@ async function main() {
 		console.log('Festquiz körs redan på den här datorn. Öppnar det i webbläsaren.');
 		return;
 	}
+	process.once('exit', server.releaseLock);
 	console.log(`Spelet körs på ${server.url}`);
 	for (const ip of lanAddresses()) console.log(`  I nätverket: http://${ip}:${server.port}`);
 	console.log('Spelet körs. Stäng det här fönstret för att avsluta.');

@@ -110,6 +110,22 @@ test('isFestquizAt is false for a closed port and for another app', async () => 
 	expect(await isFestquizAt(port)).toBe(false);
 });
 
+test('isFestquizAt with an instance matches only that instance', async () => {
+	const fq = createServer((_req, res) => {
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end('{"app":"festquiz","instance":"i-1"}');
+	});
+	await new Promise<void>((resolve) => fq.listen(0, '127.0.0.1', resolve));
+	const port = (fq.address() as AddressInfo).port;
+	try {
+		expect(await isFestquizAt(port)).toBe(true);
+		expect(await isFestquizAt(port, 1500, 'i-1')).toBe(true);
+		expect(await isFestquizAt(port, 1500, 'i-2')).toBe(false);
+	} finally {
+		await new Promise((resolve) => fq.close(resolve));
+	}
+});
+
 test('isAllowedHost accepts localhost, IPv4 and bracketed IPv6 only', () => {
 	const ok = [
 		'localhost',

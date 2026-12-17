@@ -90,15 +90,22 @@ export function sameOrigin(origin: string | undefined, host: string | undefined)
 	}
 }
 
-/** True when a Festquiz server answers /api/info on this machine's `port`. */
-export async function isFestquizAt(port: number, timeoutMs = 1500): Promise<boolean> {
+/**
+ * True when a Festquiz server answers /api/info on this machine's `port` (and, if given,
+ * reports that `instance`).
+ */
+export async function isFestquizAt(
+	port: number,
+	timeoutMs = 1500,
+	instance?: string
+): Promise<boolean> {
 	try {
 		const res = await fetch(`http://127.0.0.1:${port}/api/info`, {
 			signal: AbortSignal.timeout(timeoutMs)
 		});
 		if (!res.ok) return false;
-		const body = (await res.json()) as { app?: unknown };
-		return body.app === 'festquiz';
+		const body = (await res.json()) as { app?: unknown; instance?: unknown };
+		return body.app === 'festquiz' && (instance === undefined || body.instance === instance);
 	} catch {
 		return false;
 	}
