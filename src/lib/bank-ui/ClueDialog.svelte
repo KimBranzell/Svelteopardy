@@ -6,6 +6,7 @@
 	import Button from '../ui/Button.svelte';
 	import { uid } from '../ui/uid.ts';
 	import CharCount from './CharCount.svelte';
+	import './editor.css';
 
 	interface Props {
 		category: BankCategory;
@@ -40,12 +41,17 @@
 	}
 </script>
 
-<Dialog bind:this={dialog} title={t.editor.clueTitle(values[row] ?? 0)} {onclose}>
+<Dialog
+	bind:this={dialog}
+	title={t.editor.clueTitle(category.name.trim() || t.page.unnamedCategory, values[row] ?? 0)}
+	{onclose}
+>
 	<p class="where">{t.editor.rowOf(row + 1, CLUES_PER_CATEGORY)}</p>
 
 	<div class="field">
 		<label for="{id}-q">{t.editor.question}</label>
 		<textarea
+			class="ed-input"
 			id="{id}-q"
 			bind:this={questionEl}
 			rows="4"
@@ -56,12 +62,13 @@
 			onfocus={() => onfocusfield?.(`clues.${row}.question`)}
 			onblur={() => onfocusfield?.(null)}
 		></textarea>
-		<CharCount id="{id}-qc" value={clue.question} max={QUESTION_MAX} />
+		{#key row}<CharCount id="{id}-qc" value={clue.question} max={QUESTION_MAX} />{/key}
 	</div>
 
 	<div class="field">
 		<label for="{id}-a">{t.editor.answer}</label>
 		<input
+			class="ed-input"
 			id="{id}-a"
 			type="text"
 			autocomplete="off"
@@ -72,7 +79,7 @@
 			onfocus={() => onfocusfield?.(`clues.${row}.answer`)}
 			onblur={() => onfocusfield?.(null)}
 		/>
-		<CharCount id="{id}-ac" value={clue.answer} max={ANSWER_MAX} />
+		{#key row}<CharCount id="{id}-ac" value={clue.answer} max={ANSWER_MAX} />{/key}
 	</div>
 
 	<div class="nav">
@@ -100,28 +107,6 @@
 
 	label {
 		font-weight: 650;
-	}
-
-	textarea,
-	input {
-		inline-size: 100%;
-		min-block-size: var(--target-min);
-		padding: 0.5em 0.9em;
-		border: 2px solid rgb(255 233 207 / 0.45);
-		border-radius: var(--radius-m);
-		background: var(--color-unlit);
-		color: var(--color-tungsten);
-		font: inherit;
-	}
-
-	textarea {
-		resize: vertical;
-	}
-
-	textarea:focus-visible,
-	input:focus-visible {
-		outline: var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	.nav {

@@ -1,0 +1,38 @@
+/* Shared page and field styles for the bank editors (category, final, board). */
+.ed-main {
+	display: grid;
+	align-content: start;
+	gap: var(--space-4);
+	min-block-size: 100dvh;
+	margin-inline: auto;
+	padding: var(--space-5) var(--space-5) var(--space-8);
+}
+
+.ed-field {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.ed-field label {
+	font-weight: 650;
+}
+
+.ed-input {
+	inline-size: 100%;
+	min-block-size: var(--target-min);
+	padding: 0.5em 0.9em;
+	border: 2px solid rgb(255 233 207 / 0.45);
+	border-radius: var(--radius-m);
+	background: var(--color-unlit);
+	color: var(--color-tungsten);
+	font: inherit;
+}
+
+textarea.ed-input {
+	resize: vertical;
+}
+
+.ed-input:focus-visible {
+	outline: var(--focus-ring);
+	outline-offset: 2px;
+}
