@@ -195,6 +195,24 @@ export function searchCategories(cats: BankCategory[], query: string): BankCateg
 	return [...hits].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+export function searchFinals(finals: BankFinal[], query: string): BankFinal[] {
+	const q = lower(query.trim());
+	const hits = q
+		? finals.filter(
+				(f) =>
+					lower(f.category).includes(q) ||
+					lower(f.question).includes(q) ||
+					lower(f.answer).includes(q)
+			)
+		: finals;
+	return [...hits].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** How many of the category's clues have a usable question and answer. */
+export function readyClues(c: BankCategory): number {
+	return Math.max(0, CLUES_PER_CATEGORY - badRows(c).length);
+}
+
 export function usage(bank: Bank, id: string): number {
 	return bank.boards.filter(
 		(b) => b.round1.includes(id) || (b.round2?.includes(id) ?? false) || b.finalId === id

@@ -14,6 +14,8 @@ import {
 	sanitizeBank,
 	sanitizeCategory,
 	searchCategories,
+	searchFinals,
+	readyClues,
 	seedBank,
 	toGameBoard,
 	usage
@@ -371,5 +373,32 @@ describe('import and seed', () => {
 		expect(boardIssues(b, b.boards[0]!)).toEqual([]);
 		expect(new Set(b.categories.map((c) => c.id)).size).toBe(5);
 		expect(sanitizeBank(b)).toEqual({ bank: b, dropped: 0 });
+	});
+});
+
+describe('searchFinals and readyClues', () => {
+	const fin = (id: string, o: Partial<BankFinal> = {}): BankFinal => ({
+		id,
+		category: 'Geografi',
+		question: 'Vilken är Sveriges största sjö?',
+		answer: 'Vänern',
+		createdAt: 0,
+		updatedAt: 0,
+		lastPlayedAt: null,
+		...o
+	});
+	test('matches category, question and answer, case-insensitively', () => {
+		const list = [fin('a'), fin('b', { category: 'Film', question: 'Q', answer: 'Å' })];
+		expect(searchFinals(list, 'VÄNERN').map((f) => f.id)).toEqual(['a']);
+		expect(searchFinals(list, 'film').map((f) => f.id)).toEqual(['b']);
+		expect(searchFinals(list, 'å').map((f) => f.id)).toEqual(['b']);
+		expect(searchFinals(list, '  ')).toHaveLength(2);
+	});
+	test('readyClues counts complete rows', () => {
+		const c = cat('x');
+		expect(readyClues(c)).toBe(5);
+		expect(
+			readyClues({ ...c, clues: c.clues.map((k, i) => (i < 2 ? { ...k, answer: '' } : k)) })
+		).toBe(3);
 	});
 });

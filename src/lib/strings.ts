@@ -285,6 +285,93 @@ export const tv = {
 
 export const bank = {
 	copySuffix: ' (kopia)',
+	page: {
+		title: 'Banken',
+		back: 'Startsidan',
+		settings: 'Inställningar',
+		tabsLabel: 'Bankens delar',
+		tabCategories: 'Kategorier',
+		tabFinals: 'Finalfrågor',
+		tabBoards: 'Bräden',
+		search: 'Sök i kategorier och finalfrågor',
+		searchHint: 'Namn, frågor och svar',
+		newCategory: 'Ny kategori',
+		newFinal: 'Ny finalfråga',
+		newBoard: 'Nytt bräde',
+		creating: 'Skapar…',
+		edit: 'Redigera',
+		duplicate: 'Duplicera',
+		remove: 'Ta bort',
+		cancel: 'Avbryt',
+		unnamedCategory: 'Namnlös kategori',
+		unnamedBoard: 'Namnlöst bräde',
+		unnamedFinal: 'Namnlös finalfråga',
+		noQuestion: 'Ingen fråga ännu',
+		ready: 'Klar att spela',
+		clueProgress: (n: number) => `${n}/5 klara`,
+		needsName: 'Saknar namn',
+		lastPlayed: (text: string) => `Senast spelad: ${text}`,
+		boardCategories: (n: number) => (n === 1 ? '1 kategori' : `${n} kategorier`),
+		round2: 'Omgång 2',
+		final: 'Final',
+		startable: 'Klart att spela',
+		needsFixing: 'Behöver fixas',
+		editLabel: (name: string) => `Redigera ${name}`,
+		duplicateLabel: (name: string) => `Duplicera ${name}`,
+		removeLabel: (name: string) => `Ta bort ${name}`,
+		removeTitle: (name: string) => `Ta bort ${name}?`,
+		removeCategoryText: (used: number) =>
+			used > 0
+				? `Används i ${used} ${used === 1 ? 'bräde' : 'bräden'}. Platsen blir tom där och brädet går inte att starta förrän du fyllt den. Det går inte att ångra.`
+				: 'Det går inte att ångra.',
+		removeFinalText: (used: number) =>
+			used > 0
+				? `Används i ${used} ${used === 1 ? 'bräde' : 'bräden'}. Brädena får ingen final förrän du väljer en ny. Det går inte att ångra.`
+				: 'Det går inte att ångra.',
+		removeBoardText: 'Det går inte att ångra.',
+		removed: (name: string) => `${name} togs bort.`,
+		duplicated: (name: string) => `${name} duplicerades.`,
+		emptyCategories: 'Inga kategorier ännu. Skapa den första.',
+		emptyFinals: 'Inga finalfrågor ännu. Skapa den första.',
+		emptyBoards: 'Inga bräden ännu. Skapa ett och fyll det med kategorier.',
+		noResults: (q: string) => `Inga träffar på ”${q}”.`,
+		clearSearch: 'Rensa sökningen',
+		actionFailed: 'Det gick inte att genomföra. Försök igen.',
+		dismiss: 'Stäng meddelandet'
+	},
+	gate: {
+		denied: 'Banken är bara tillgänglig för spelledaren.',
+		toStart: 'Till startsidan',
+		error: 'Kunde inte nå banken – försöker igen…',
+		loading: 'Laddar banken…'
+	},
+	save: {
+		saving: 'Sparar…',
+		saved: 'Sparat',
+		error: 'Kunde inte spara – försöker igen'
+	},
+	note: {
+		fromBackup: 'Banken kunde inte läsas, så den senaste säkerhetskopian användes.',
+		resetCorrupt: (movedTo?: string) =>
+			movedTo
+				? `Banken var skadad. En kopia sparades som ${movedTo} och banken återställdes.`
+				: 'Banken var skadad och återställdes.',
+		droppedItems: (n: number) =>
+			n === 1
+				? '1 skadat objekt hoppades över när banken lästes.'
+				: `${n} skadade objekt hoppades över när banken lästes.`
+	},
+	issue: {
+		name: 'Brädet saknar namn',
+		emptySlot: (round: number, slot: number) => `Tom plats i omgång ${round}, kolumn ${slot + 1}`,
+		missing: (round: number, slot: number) =>
+			`Kategorin i omgång ${round}, kolumn ${slot + 1} finns inte längre`,
+		incomplete: (round: number, slot: number, name: string) =>
+			`${name || 'Namnlös kategori'} (omgång ${round}, kolumn ${slot + 1}) är inte klar`,
+		duplicate: (name: string) => `${name || 'Namnlös kategori'} finns flera gånger`,
+		finalMissing: 'Finalfrågan finns inte längre',
+		finalIncomplete: 'Finalfrågan är inte klar'
+	},
 	seed: {
 		boardName: 'Exempelbräde',
 		finalCategory: 'Svensk historia',
