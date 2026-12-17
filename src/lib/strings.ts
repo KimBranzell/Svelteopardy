@@ -1,4 +1,7 @@
+import { CLUES_PER_CATEGORY } from './bank/limits.ts';
 import type { ErrorCode } from './game/types.ts';
+
+const UNNAMED_CATEGORY = 'Namnlös kategori';
 
 const ERROR_TEXT: Record<ErrorCode, string> = {
 	invalidName: 'Skriv ett namn på 1–20 tecken.',
@@ -303,12 +306,12 @@ export const bank = {
 		duplicate: 'Duplicera',
 		remove: 'Ta bort',
 		cancel: 'Avbryt',
-		unnamedCategory: 'Namnlös kategori',
+		unnamedCategory: UNNAMED_CATEGORY,
 		unnamedBoard: 'Namnlöst bräde',
 		unnamedFinal: 'Namnlös finalfråga',
 		noQuestion: 'Ingen fråga ännu',
 		ready: 'Klar att spela',
-		clueProgress: (n: number) => `${n}/5 klara`,
+		clueProgress: (n: number) => `${n}/${CLUES_PER_CATEGORY} klara`,
 		needsName: 'Saknar namn',
 		lastPlayed: (text: string) => `Senast spelad: ${text}`,
 		boardCategories: (n: number) => (n === 1 ? '1 kategori' : `${n} kategorier`),
@@ -334,6 +337,7 @@ export const bank = {
 		emptyCategories: 'Inga kategorier ännu. Skapa den första.',
 		emptyFinals: 'Inga finalfrågor ännu. Skapa den första.',
 		emptyBoards: 'Inga bräden ännu. Skapa ett och fyll det med kategorier.',
+		resultCount: (n: number) => (n === 0 ? 'Inga träffar' : n === 1 ? '1 träff' : `${n} träffar`),
 		noResults: (q: string) => `Inga träffar på ”${q}”.`,
 		clearSearch: 'Rensa sökningen',
 		actionFailed: 'Det gick inte att genomföra. Försök igen.',
@@ -367,8 +371,8 @@ export const bank = {
 		missing: (round: number, slot: number) =>
 			`Kategorin i omgång ${round}, kolumn ${slot + 1} finns inte längre`,
 		incomplete: (round: number, slot: number, name: string) =>
-			`${name || 'Namnlös kategori'} (omgång ${round}, kolumn ${slot + 1}) är inte klar`,
-		duplicate: (name: string) => `${name || 'Namnlös kategori'} finns flera gånger`,
+			`${name || UNNAMED_CATEGORY} (omgång ${round}, kolumn ${slot + 1}) är inte klar`,
+		duplicate: (name: string) => `${name || UNNAMED_CATEGORY} finns flera gånger`,
 		finalMissing: 'Finalfrågan finns inte längre',
 		finalIncomplete: 'Finalfrågan är inte klar'
 	},

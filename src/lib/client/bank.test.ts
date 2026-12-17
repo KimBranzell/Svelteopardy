@@ -438,3 +438,15 @@ test('remove failure restores the failed state of the item', async () => {
 	await expect(c.remove('category', 'c1')).rejects.toBe('saveFailed');
 	expect(c.save).toBe('error');
 });
+
+test('dismissNote clears the note and a later sync does not bring it back', async () => {
+	const note = { kind: 'droppedItems', count: 2 };
+	sock.respond = ((orig) => (ev: string, p: any) =>
+		ev === 'admin:hello' ? { ok: true, rev: serverRev, note } : orig(ev, p))(sock.respond);
+	const client = await opened();
+	expect(client.note).toEqual(note);
+	client.dismissNote();
+	expect(client.note).toBeNull();
+	await client.open();
+	expect(client.note).toBeNull();
+});

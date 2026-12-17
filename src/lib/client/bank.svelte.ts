@@ -127,6 +127,7 @@ export function createBankClient(
 	let rev = $state(0);
 	let note = $state<BankLoadNote | null>(null);
 	let save = $state<SaveState>('idle');
+	let noteDismissed = false;
 
 	let focused: Focus = null;
 	let opened = false;
@@ -258,7 +259,7 @@ export function createBankClient(
 	async function sync(): Promise<void> {
 		try {
 			const hello = await session.call<{ rev: number; note: BankLoadNote | null }>('admin:hello');
-			note = hello.note ?? null;
+			if (!noteDismissed) note = hello.note ?? null;
 			const got = await session.call<{ rev: number; bank: Bank }>('bank:get');
 			bank = bank ? mergeIncoming(bank, got.bank, pendingIds(), focused) : got.bank;
 			if (disposed) return;
@@ -412,6 +413,11 @@ export function createBankClient(
 			return save;
 		},
 		open,
+		/** The load note is shown once: dismissing clears it for the rest of this page session. */
+		dismissNote() {
+			note = null;
+			noteDismissed = true;
+		},
 		editCategory: (c: BankCategory) => edit('category', c),
 		editFinal: (f: BankFinal) => edit('final', f),
 		editBoard: (b: SavedBoard) => edit('board', b),

@@ -34,7 +34,7 @@
 	let busy = $state(false);
 	let error = $state('');
 	let announce = $state('');
-	let dismissedNote = $state(false);
+	let searchNote = $state('');
 	let panel = $state<HTMLElement>();
 	let tabEls: HTMLButtonElement[] = [];
 	let confirm = $state<Confirm>();
@@ -108,16 +108,24 @@
 		error = '';
 		try {
 			await client.duplicateCategory(c.id);
-			announce = t.page.duplicated(c.name || t.page.unnamedCategory);
+			void say(t.page.duplicated(c.name || t.page.unnamedCategory));
 		} catch {
 			error = t.page.actionFailed;
 		}
 	}
 
-	function askRemove(kind: Kind, id: string, name: string) {
+	async function say(msg: string) {
+		announce = '';
+		await tick();
+		announce = msg;
+	}
+
+	async function askRemove(kind: Kind, id: string, name: string) {
 		if (!data) return;
 		const used = kind === 'board' ? 0 : usage(data, id);
 		target = { kind, id, name, used };
+		// Let the dialog's title and text props update before it opens and is named.
+		await tick();
 		confirm?.show();
 	}
 
@@ -127,7 +135,7 @@
 		error = '';
 		try {
 			await client.remove(kind, id);
-			announce = t.page.removed(name);
+			void say(t.page.removed(name));
 			await tick();
 			panel?.focus();
 		} catch {
@@ -178,6 +186,17 @@
 		return n === 5 ? t.page.needsName : t.page.clueProgress(n);
 	}
 
+	// Announce the result count shortly after typing stops.
+	$effect(() => {
+		const n = tab === 'kategorier' ? categories.length : tab === 'finaler' ? finals.length : 0;
+		if (!q || tab === 'braden') {
+			searchNote = '';
+			return;
+		}
+		const id = setTimeout(() => (searchNote = t.page.resultCount(n)), 400);
+		return () => clearTimeout(id);
+	});
+
 	const noteText = $derived.by(() => {
 		const n = client?.note;
 		if (!n) return '';
@@ -204,14 +223,16 @@
 				<SaveStatus state={client.save} />
 			</div>
 
-			{#if noteText && !dismissedNote}
-				<div class="note" role="status">
-					<p>{noteText}</p>
-					<Button variant="secondary" onclick={() => (dismissedNote = true)}
-						>{t.page.dismiss}</Button
-					>
-				</div>
-			{/if}
+			<div role="status">
+				{#if noteText}
+					<div class="note">
+						<p>{noteText}</p>
+						<Button variant="secondary" onclick={() => client?.dismissNote()}
+							>{t.page.dismiss}</Button
+						>
+					</div>
+				{/if}
+			</div>
 
 			<div class="tabs" role="tablist" aria-label={t.page.tabsLabel}>
 				{#each TABS as x, i (x.key)}
@@ -264,6 +285,7 @@
 
 			<p class="error" role="alert">{error}</p>
 			<p class="sr-only" role="status">{announce}</p>
+			<p class="sr-only" role="status">{searchNote}</p>
 
 			<div id="panel" role="tabpanel" aria-labelledby="tab-{tab}" tabindex="-1" bind:this={panel}>
 				{#if tab === 'kategorier'}

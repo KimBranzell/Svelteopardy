@@ -21,13 +21,13 @@
 	</section>
 {:else if access === 'error'}
 	<section class="gate" role="status">
-		<p>{bank.gate.error}</p>
+		<h1>{bank.gate.error}</h1>
 		<ConnectionBadge {status} />
 	</section>
 {:else}
 	<!-- Quiet placeholder: reserves space so the page does not jump when the bank arrives. -->
 	<div class="loading" role="status" aria-busy="true">
-		<span class="sr-only">{bank.gate.loading}</span>
+		<h1 class="sr-only">{bank.gate.loading}</h1>
 	</div>
 {/if}
 
@@ -39,18 +39,9 @@
 		padding-block: var(--space-7);
 	}
 
-	.gate h1,
-	.gate p {
-		margin: 0;
-	}
-
 	.gate h1 {
+		margin: 0;
 		font-size: var(--text-2xl);
-	}
-
-	.gate p {
-		font-size: var(--text-lg);
-		color: var(--color-dust);
 	}
 
 	a {
