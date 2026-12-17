@@ -209,6 +209,50 @@ describe('view leak guard', () => {
 		expect(json(playerView(step1!, 'a', 0))).not.toContain('211');
 	});
 
+	test('per-state value scans: final answer and each wager appear only at their step', () => {
+		const states = walk();
+		const firstJudged = states.findIndex((s) => s.phase.kind === 'finalReveal' && s.phase.judged);
+		const secondJudged = states.findIndex(
+			(s, i) =>
+				i > firstJudged && s.phase.kind === 'finalReveal' && s.phase.index === 1 && s.phase.judged
+		);
+		const secondStep = states.findIndex(
+			(s) => s.phase.kind === 'finalReveal' && s.phase.index === 1 && !s.phase.judged
+		);
+		expect(firstJudged).toBeGreaterThan(0);
+		const answering = states.filter((s) => kind(s) === 'finalAnswering');
+		expect(answering.length).toBeGreaterThan(0);
+		states.forEach((s, i) => {
+			const tv = json(tvView(s, 0));
+			// the correct final answer: absent until a reveal step is judged
+			if (i < firstJudged) {
+				expect(tv, `tv #${i} ${kind(s)} leaks the final answer`).not.toContain(FINAL_A);
+				for (const p of s.players)
+					expect(json(playerView(s, p.id, 0)), `${p.id} #${i}`).not.toContain(FINAL_A);
+			}
+			// wager of Anna (137): public to others only once her step is judged
+			if (i < firstJudged) {
+				expect(tv, `tv #${i} leaks 137`).not.toContain('137');
+				expect(json(playerView(s, 'b', 0)), `b #${i} leaks 137`).not.toContain('137');
+			}
+			// wager of Bo (211): public to others only once his step is judged
+			if (secondJudged === -1 || i < secondJudged) {
+				expect(tv, `tv #${i} leaks 211`).not.toContain('211');
+				expect(json(playerView(s, 'a', 0)), `a #${i} leaks 211`).not.toContain('211');
+			}
+		});
+		// a player's own wager is already visible at the step before judging, never earlier to others
+		expect(secondStep).toBeGreaterThan(firstJudged);
+	});
+
+	test('the wagering player of a wager tile has status answering', () => {
+		const answering = walk().find((s) => kind(s) === 'wagerAnswering')!;
+		const id = answering.controlId!;
+		const other = answering.players.find((p) => p.id !== id)!.id;
+		expect(playerView(answering, id, 0).status).toBe('answering');
+		expect(playerView(answering, other, 0).status).toBe('otherAnswering');
+	});
+
 	test('player prompt carries bounds and own draft; reconnect view equals pre-disconnect view', () => {
 		const states = walk();
 		const wager = states.find((s) => kind(s) === 'wager')!;

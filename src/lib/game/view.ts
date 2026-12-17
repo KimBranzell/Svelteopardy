@@ -187,13 +187,21 @@ function wagerView(s: GameState): WagerView | null {
 	return null;
 }
 
-const FINAL_SHOWN = ['finalCategory', 'finalWagering', 'finalAnswering', 'finalReveal'];
+const FINAL_SHOWN: Phase['kind'][] = [
+	'finalCategory',
+	'finalWagering',
+	'finalAnswering',
+	'finalReveal'
+];
 
-/** `viewer`: a player id sees their own wager at a reveal step; 'host' sees everything. */
-function finalView(s: GameState, viewer: PlayerId | 'host' | null): FinalView | null {
+/** Who a final view is for: the host sees everything, a player also sees their own wager. */
+type FinalViewer = { host: true } | { host?: false; playerId?: PlayerId };
+
+function finalView(s: GameState, viewer: FinalViewer): FinalView | null {
 	const f = s.final;
 	if (!f || !s.options.final) return null;
-	const host = viewer === 'host';
+	const host = viewer.host === true;
+	const viewerId = viewer.host ? undefined : viewer.playerId;
 	const p = s.phase;
 	// Finished: only a game that really ran the final (finalOrder is set when answering ends).
 	const played = p.kind === 'finished' && s.finalOrder.length > 0;
@@ -209,7 +217,7 @@ function finalView(s: GameState, viewer: PlayerId | 'host' | null): FinalView | 
 				playerId: id,
 				answer: s.finalAnswers[id] ?? '',
 				correct: p.judged ? p.correct : null,
-				wager: p.judged || id === viewer || host ? (s.finalWagers[id] ?? 0) : null
+				wager: p.judged || id === viewerId || host ? (s.finalWagers[id] ?? 0) : null
 			};
 	}
 	return {
@@ -247,7 +255,7 @@ export function tvView(s: GameState, now: number): TvView {
 		...common(s, now),
 		board: boardView(s),
 		clue: clueView(s, s.phase.kind === 'revealed'),
-		final: finalView(s, null)
+		final: finalView(s, {})
 	};
 }
 
@@ -260,7 +268,7 @@ export function hostView(s: GameState, now: number): HostView {
 			clues: currentBoard(s).categories.map((c) => c.clues.map((q) => ({ ...q })))
 		},
 		clue: clueView(s, true, true),
-		final: finalView(s, 'host'),
+		final: finalView(s, { host: true }),
 		lockedOut: [...s.lockedOut],
 		canUndo: s.undo.length > 0,
 		settings: { ...s.settings },
@@ -281,8 +289,10 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 	const penalty = s.penalizedUntil[playerId];
 	const penalized = penalty !== undefined && penalty > now;
 
+	const inFinal = s.finalPlayers.includes(playerId);
 	let status: MyStatus = 'idle';
-	if (phase.kind === 'answering' && answering === playerId) status = 'answering';
+	if ((phase.kind === 'answering' || phase.kind === 'wagerAnswering') && answering === playerId)
+		status = 'answering';
 	else if (
 		(phase.kind === 'reading' || phase.kind === 'open' || phase.kind === 'answering') &&
 		s.lockedOut.includes(playerId)
@@ -291,23 +301,22 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 	else if ((phase.kind === 'reading' || phase.kind === 'open') && penalized) status = 'penalized';
 	else if (phase.kind === 'wager' && answering === playerId) status = 'wagering';
 	else if (answering !== null) status = 'otherAnswering';
-	else if (phase.kind === 'finalWagering' && s.finalPlayers.includes(playerId)) status = 'wagering';
-	else if (phase.kind === 'finalAnswering' && s.finalPlayers.includes(playerId))
-		status = 'answering';
+	else if (phase.kind === 'finalWagering' && inFinal) status = 'wagering';
+	else if (phase.kind === 'finalAnswering' && inFinal) status = 'answering';
 	else if (phase.kind === 'reading') status = 'locked';
 	else if (phase.kind === 'open') status = 'open';
 
 	let prompt: Prompt = null;
 	if (phase.kind === 'wager' && phase.playerId === playerId)
 		prompt = { kind: 'wager', ...wagerBounds(s, playerId) };
-	else if (phase.kind === 'finalWagering' && s.finalPlayers.includes(playerId))
+	else if (phase.kind === 'finalWagering' && inFinal)
 		prompt = {
 			kind: 'finalWager',
 			min: 0,
 			max: Math.max(0, me.score),
 			current: s.finalWagers[playerId] ?? null
 		};
-	else if (phase.kind === 'finalAnswering' && s.finalPlayers.includes(playerId))
+	else if (phase.kind === 'finalAnswering' && inFinal)
 		prompt = {
 			kind: 'finalAnswer',
 			deadline: phase.deadline,
@@ -351,7 +360,7 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 		roundCount,
 		controlId,
 		wager,
-		final: finalView(s, playerId),
+		final: finalView(s, { playerId }),
 		hasControl: s.controlId === playerId,
 		prompt,
 		answeringName: answering ? (s.players.find((p) => p.id === answering)?.name ?? null) : null
