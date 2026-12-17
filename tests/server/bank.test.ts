@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { seedBank } from '../../src/lib/bank/ops.ts';
 import { BANK_FILE, BankStore } from '../../src/server/bank.ts';
 import { writeJsonAtomic } from '../../src/server/persist.ts';
@@ -74,7 +74,7 @@ test('malformed items dropped individually with count', () => {
 	const s = new BankStore({ dir, now: () => T0, id });
 	expect(s.note).toEqual({ kind: 'droppedItems', count: 2 });
 	expect(s.get().categories).toEqual(good.categories);
-	expect(corruptFiles()).toHaveLength(0);
+	expect(corruptFiles()).toHaveLength(1); // original kept aside before the first rewrite
 });
 
 test('update writes atomically and bumps rev', () => {
@@ -88,14 +88,63 @@ test('update writes atomically and bumps rev', () => {
 	expect(new BankStore({ dir, now: () => T0, id }).get()).toEqual(next);
 });
 
-test('failed update leaves state untouched', () => {
+test('failed update leaves state and file untouched', () => {
 	const s = new BankStore({ dir, now: () => T0, id });
+	const before = s.get();
+	const text = readFileSync(file(), 'utf8');
 	expect(() =>
 		s.update(() => {
 			throw new Error('boom');
 		})
 	).toThrow();
 	expect(s.rev).toBe(0);
+	expect(s.get()).toBe(before);
+	expect(readFileSync(file(), 'utf8')).toBe(text);
+});
+
+test('a throwing write leaves state and file untouched', () => {
+	const s = new BankStore({ dir, now: () => T0, id });
+	const before = s.get();
+	const text = readFileSync(file(), 'utf8');
+	const circular: Record<string, unknown> = {};
+	circular.self = circular; // JSON.stringify throws inside the write
+	expect(() => s.update((b) => ({ ...b, extra: circular }) as typeof b)).toThrow();
+	expect(s.rev).toBe(0);
+	expect(s.get()).toBe(before);
+	expect(readFileSync(file(), 'utf8')).toBe(text);
+	expect(readdirSync(dir).some((f) => f.includes('.tmp-'))).toBe(false);
+});
+
+test('a failing backup never blocks the save and is retried', () => {
+	const s = new BankStore({ dir, now: () => T0, id });
+	writeFileSync(join(dir, 'backups'), 'a file where the directory should be');
+	const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const next = s.update((b) => ({ ...b, finals: [] }));
+	expect(err).toHaveBeenCalled();
+	err.mockRestore();
+	expect(s.get()).toBe(next);
+	expect(s.rev).toBe(1);
+	expect(JSON.parse(readFileSync(file(), 'utf8')).finals).toEqual([]);
+	rmSync(join(dir, 'backups'));
+	s.update((b) => b);
+	expect(backups()).toEqual(['bank-20261217-1000.json']); // still due, so it retried
+});
+
+test('droppedItems keeps a copy of the original file aside', () => {
+	const good = seedBank(T0, id);
+	const raw = JSON.stringify({ ...good, categories: [...good.categories, 'x'] });
+	writeFileSync(file(), raw);
+	const s = new BankStore({ dir, now: () => T0, id });
+	expect(s.note).toEqual({ kind: 'droppedItems', count: 1 });
+	expect(corruptFiles()).toHaveLength(1);
+	expect(readFileSync(join(dir, corruptFiles()[0]), 'utf8')).toBe(raw);
+	s.update((b) => b);
+	expect(readFileSync(join(dir, corruptFiles()[0]), 'utf8')).toBe(raw);
+});
+
+test('other read errors throw instead of resetting the bank', () => {
+	mkdirSync(file()); // reading a directory -> EISDIR
+	expect(() => new BankStore({ dir, now: () => T0, id })).toThrow();
 });
 
 test('rotating backup: first write, then hourly, newest 10 kept', () => {

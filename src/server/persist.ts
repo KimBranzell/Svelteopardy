@@ -7,6 +7,7 @@ import {
 	openSync,
 	readFileSync,
 	renameSync,
+	rmSync,
 	writeSync
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -34,6 +35,9 @@ export function writeJsonAtomic(file: string, data: unknown): void {
 	try {
 		writeSync(fd, JSON.stringify(data));
 		fsyncSync(fd);
+	} catch (e) {
+		rmSync(tmp, { force: true });
+		throw e;
 	} finally {
 		closeSync(fd);
 	}

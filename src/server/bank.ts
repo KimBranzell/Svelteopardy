@@ -32,8 +32,10 @@ function stamp(ms: number, seconds: boolean): string {
 function readSanitized(file: string): { bank: Bank; dropped: number } | null {
 	try {
 		return sanitizeBank(JSON.parse(readFileSync(file, 'utf8')));
-	} catch {
-		return null;
+	} catch (e) {
+		// Missing, unparsable or wrongly shaped files are "unusable"; anything else (EACCES, EMFILE) is a real error.
+		if (e instanceof SyntaxError || (e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+		throw e;
 	}
 }
 
@@ -56,7 +58,10 @@ export class BankStore {
 		const main = readSanitized(this.#file);
 		if (main) {
 			this.#bank = main.bank;
-			if (main.dropped > 0) this.note = { kind: 'droppedItems', count: main.dropped };
+			if (main.dropped > 0) {
+				this.note = { kind: 'droppedItems', count: main.dropped };
+				this.#copyAsideMain(); // the first rewrite would otherwise lose the dropped items
+			}
 			return;
 		}
 		const bak = readSanitized(`${this.#file}.bak`);
@@ -87,20 +92,33 @@ export class BankStore {
 
 	update(fn: (bank: Bank) => Bank): Bank {
 		const next = fn(this.#bank);
-		this.#maybeBackup();
+		try {
+			this.#maybeBackup();
+		} catch (e) {
+			console.error('bank backup failed (will retry on the next save):', e); // never block the save
+		}
 		writeJsonAtomic(this.#file, next);
 		this.#bank = next;
 		this.#rev++;
 		return next;
 	}
 
-	#moveAsideMain(): string | undefined {
-		if (!existsSync(this.#file)) return undefined;
+	#asideName(): string {
 		let name = `bank.corrupt-${stamp(this.#now(), true)}.json`;
 		for (let n = 2; existsSync(join(this.#dir, name)); n++)
 			name = `bank.corrupt-${stamp(this.#now(), true)}-${n}.json`;
+		return name;
+	}
+
+	#moveAsideMain(): string | undefined {
+		if (!existsSync(this.#file)) return undefined;
+		const name = this.#asideName();
 		renameSync(this.#file, join(this.#dir, name));
 		return name;
+	}
+
+	#copyAsideMain(): void {
+		copyFileSync(this.#file, join(this.#dir, this.#asideName()));
 	}
 
 	#maybeBackup(): void {
