@@ -175,3 +175,16 @@ test('a new process takes a backup on its first write', () => {
 	new BankStore({ dir, now: () => T0 + 5 * 60_000, id }).update((b) => b);
 	expect(backups()).toEqual(['bank-20261217-1000.json', 'bank-20261217-1005.json']);
 });
+
+test('two fresh installs seed the same ids, so importing one into the other adds nothing', async () => {
+	const a = new BankStore({ dir, now: () => T0 });
+	const dir2 = mkdtempSync(join(tmpdir(), 'festquiz-bank-'));
+	try {
+		const b = new BankStore({ dir: dir2, now: () => T0 });
+		const { mergeImport } = await import('../../src/lib/bank/ops.ts');
+		const { summary } = mergeImport(b.get(), a.get(), T0);
+		expect(summary).toEqual({ added: 0, updated: 0, unchanged: 7, skipped: 0 });
+	} finally {
+		rmSync(dir2, { recursive: true, force: true });
+	}
+});

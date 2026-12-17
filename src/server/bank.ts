@@ -73,7 +73,10 @@ export class BankStore {
 			return;
 		}
 		const movedTo = this.#moveAsideMain();
-		this.#bank = seedBank(this.#now(), this.#id);
+		// Fixed ids: every fresh install seeds the same items, so a friend's export imports onto them
+		// instead of duplicating the examples.
+		let seedN = 0;
+		this.#bank = seedBank(this.#now(), () => `seed-${++seedN}`);
 		if (movedTo) this.note = { kind: 'resetCorrupt', movedTo };
 		writeJsonAtomic(this.#file, this.#bank);
 	}
