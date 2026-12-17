@@ -1,3 +1,4 @@
+import { chmodSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Bank, BankCategory, ImportSummary } from '../../src/lib/bank/types.ts';
 import type { HostView, TvView } from '../../src/lib/game/view.ts';
@@ -373,4 +374,89 @@ test('a game without source never touches the bank on select', async () => {
 		ok: true
 	});
 	expect((await bank(h.c)).categories.every((x) => x.lastPlayedAt === null)).toBe(true);
+});
+
+/** Makes every write into the data dir fail (EACCES) while `fn` runs. */
+async function readOnlyDir<T>(fn: () => Promise<T>): Promise<T> {
+	chmodSync(t.dir, 0o500);
+	try {
+		return await fn();
+	} finally {
+		chmodSync(t.dir, 0o700);
+	}
+}
+
+test('a failing disk write acks saveFailed and leaves the bank unchanged', async () => {
+	const s = await start();
+	const c = await t.client(s);
+	const before = await bank(c);
+	const pushed: unknown[] = [];
+	const other = await t.client(s);
+	await admin(other);
+	other.socket.on('bank', (m) => pushed.push(m));
+	await readOnlyDir(async () => {
+		expect(await c.emit('bank:saveCategory', { category: category('Fel') })).toEqual({
+			ok: false,
+			error: 'saveFailed'
+		});
+		expect(await c.emit('settings:save', { settings: { buzzMs: 7000, answerMs: 20000 } })).toEqual({
+			ok: false,
+			error: 'saveFailed'
+		});
+	});
+	await new Promise((r) => setTimeout(r, 100));
+	expect(pushed).toHaveLength(0);
+	expect(await bank(c)).toEqual(before);
+	expect(await c.emit('settings:get')).toMatchObject({ settings: { buzzMs: 10000 } });
+});
+
+test('delete of an unknown id is a no-op: no write, no rev bump, no push', async () => {
+	const s = await start();
+	const c = await t.client(s);
+	const other = await t.client(s);
+	await admin(other);
+	const pushed: unknown[] = [];
+	other.socket.on('bank', (m) => pushed.push(m));
+	const rev = ((await c.emit('bank:get')) as Data<{ rev: number }>).rev;
+	for (const e of ['bank:deleteCategory', 'bank:deleteFinal', 'bank:deleteBoard'])
+		expect(await c.emit(e, { id: 'nope' }), e).toEqual({ ok: true, rev });
+	await new Promise((r) => setTimeout(r, 100));
+	expect(pushed).toHaveLength(0);
+});
+
+test('client ids longer than 100 characters are rejected', async () => {
+	const s = await start();
+	const c = await t.client(s);
+	const id = 'x'.repeat(101);
+	expect(await c.emit('bank:saveCategory', { category: category('L', { id }) })).toEqual({
+		ok: false,
+		error: 'invalidItem'
+	});
+	expect(await c.emit('bank:deleteCategory', { id })).toEqual({ ok: false, error: 'invalidItem' });
+});
+
+test('lastPlayedAt sent on a first create is ignored', async () => {
+	const s = await start();
+	const c = await t.client(s);
+	const res = (await c.emit('bank:saveCategory', {
+		category: category('Ny', { lastPlayedAt: 12345 })
+	})) as Data<{ category: BankCategory }>;
+	expect(res.category.lastPlayedAt).toBeNull();
+});
+
+test('a failing markPlayed during select still acks ok and the game advances', async () => {
+	const s = await start();
+	const c = await t.client(s);
+	const { board } = await firstBoard(c);
+	const res = (await c.emit('host:create', { boardId: board.id })) as Data<{ code: string }>;
+	await t.joinGame(s, res.code, 'Anna');
+	await t.joinGame(s, res.code, 'Bo');
+	await c.emit('host:action', { type: 'start' });
+	await readOnlyDir(async () => {
+		expect(await c.emit('host:action', { type: 'select', cell: { category: 0, row: 0 } })).toEqual({
+			ok: true
+		});
+	});
+	expect(s.registry.get(res.code)!.state.phase.kind).toBe('reading');
+	expect((await bank(c)).categories.every((x) => x.lastPlayedAt === null)).toBe(true);
 });

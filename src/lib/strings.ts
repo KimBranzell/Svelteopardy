@@ -24,6 +24,7 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
 	invalidItem: 'Det går inte att spara. Kontrollera att namn, frågor och svar inte är för långa.',
 	invalidSettings: 'Tiderna är ogiltiga. Använd hela sekunder inom de tillåtna gränserna.',
 	unknownBoard: 'Spelbrädet finns inte längre.',
+	saveFailed: 'Kunde inte spara banken på datorn.',
 	boardNotReady: 'Spelbrädet är inte klart att spela. Fyll alla platser först.'
 };
 

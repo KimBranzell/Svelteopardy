@@ -218,7 +218,12 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		edit: Edit,
 		data: () => Record<string, unknown> = () => ({})
 	): Reply {
-		opts.bank.update(edit);
+		try {
+			opts.bank.update(edit);
+		} catch (err) {
+			console.error('[sockets] bank save failed', err);
+			return fail('saveFailed');
+		}
 		pushBank(socket);
 		return { ok: true, rev: opts.bank.rev, ...data() };
 	}
@@ -228,8 +233,12 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		(socket, payload) =>
 			isAdmin(socket) ? handler(socket, payload) : fail('notAllowed');
 
+	const MAX_ID = 100;
 	const idOf = (payload: unknown): string | null =>
-		isObj(payload) && typeof payload.id === 'string' ? payload.id : null;
+		isObj(payload) && typeof payload.id === 'string' && payload.id.length <= MAX_ID
+			? payload.id
+			: null;
+	const noop = (): Reply => ({ ok: true, rev: opts.bank.rev });
 
 	/** Server-owned fields: id when absent, createdAt/lastPlayedAt from the stored item. */
 	function withServerFields<T extends { id: string; createdAt: number; updatedAt: number }>(
@@ -239,7 +248,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		now: number
 	): T | null {
 		if (!isObj(raw)) return null;
-		if (raw.id !== undefined && typeof raw.id !== 'string') return null;
+		if (raw.id !== undefined && (typeof raw.id !== 'string' || raw.id.length > MAX_ID)) return null;
 		const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id : opts.bank.newId();
 		const item = sanitize({ ...raw, id });
 		if (!item) return null;
@@ -290,6 +299,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		'bank:deleteCategory': admin((socket, payload) => {
 			const id = idOf(payload);
 			if (id === null) return fail('invalidItem');
+			if (!opts.bank.get().categories.some((c) => c.id === id)) return noop();
 			return commit(socket, (b) => deleteCategory(b, id));
 		}),
 		'bank:duplicateCategory': admin((socket, payload) => {
@@ -320,6 +330,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		'bank:deleteFinal': admin((socket, payload) => {
 			const id = idOf(payload);
 			if (id === null) return fail('invalidItem');
+			if (!opts.bank.get().finals.some((f) => f.id === id)) return noop();
 			return commit(socket, (b) => deleteFinal(b, id));
 		}),
 		'bank:saveBoard': admin((socket, payload) => {
@@ -339,6 +350,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		'bank:deleteBoard': admin((socket, payload) => {
 			const id = idOf(payload);
 			if (id === null) return fail('invalidItem');
+			if (!opts.bank.get().boards.some((x) => x.id === id)) return noop();
 			return commit(socket, (b) => ({ ...b, boards: b.boards.filter((x) => x.id !== id) }));
 		}),
 		'bank:import': admin((socket, payload) => {
@@ -358,7 +370,13 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		}),
 		'settings:get': admin(() => ({ ok: true, settings: opts.settings.get() })),
 		'settings:save': admin((_socket, payload) => {
-			const saved = opts.settings.save(isObj(payload) ? payload.settings : null);
+			let saved;
+			try {
+				saved = opts.settings.save(isObj(payload) ? payload.settings : null);
+			} catch (err) {
+				console.error('[sockets] settings save failed', err);
+				return fail('saveFailed');
+			}
 			return saved ? { ok: true, settings: saved } : fail('invalidSettings');
 		}),
 		'host:create': (socket, payload) => {

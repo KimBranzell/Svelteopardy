@@ -99,7 +99,8 @@ export type ErrorCode =
 	| 'invalidItem'
 	| 'invalidSettings'
 	| 'unknownBoard'
-	| 'boardNotReady';
+	| 'boardNotReady'
+	| 'saveFailed';
 export interface ReduceResult {
 	state: GameState;
 	error?: ErrorCode;
