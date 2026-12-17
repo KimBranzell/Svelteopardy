@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="sv">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Festquiz-ljud: välj</title>
+		<meta
+			name="claude:search"
+			content="Ett provlyssningsbord för ett frågesportspel: varje spelhändelse har två eller tre syntetiserade ljudvarianter att spela och välja mellan, plus förslag på extra ljud och inställningar. Mörk TV-studiokänsla med glödande rutor i vinrött och guld. Liknar en ljudmixer eller en soundboard för en spelshow."
+		/>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;600;800&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				color-scheme: dark;
+				--bg: #1a0710;
+				--deep: #2a0c19;
+				--tile: #5e1730;
+				--tile2: #7a1e3d;
+				--gold: #ffc96b;
+				--ice: #7fe0ef;
+				--ink: #fde9d7;
+				--dim: #d7b8ad;
+				--line: #ffffff1f;
+			}
+			* {
+				box-sizing: border-box;
+				min-width: 0;
+			}
+			html,
+			body {
+				margin: 0;
+			}
+			body {
+				background:
+					radial-gradient(1200px 600px at 50% -10%, #5a1630 0, var(--bg) 60%) fixed,
+					var(--bg);
+				color: var(--ink);
+				font:
+					16px/1.55 Figtree,
+					system-ui,
+					sans-serif;
+				overflow-x: clip;
+			}
+			.band {
+				padding: clamp(24px, 4vw, 56px) max(5vw, 16px);
+			}
+			.wrap {
+				max-width: 1240px;
+				margin: 0 auto;
+			}
+			h1,
+			h2,
+			h3 {
+				font-family: Anton, Impact, sans-serif;
+				font-weight: 400;
+				letter-spacing: 0.01em;
+				line-height: 1.05;
+				margin: 0;
+			}
+			h1 {
+				font-size: clamp(36px, 6vw, 64px);
+				color: var(--gold);
+				text-shadow:
+					0 0 28px #ffc96b55,
+					0 3px 0 #4a1020;
+			}
+			h2 {
+				font-size: clamp(28px, 3.4vw, 40px);
+				color: var(--ink);
+				margin-bottom: 6px;
+			}
+			p {
+				margin: 0.4em 0;
+			}
+			.lead {
+				max-width: 62ch;
+				color: var(--dim);
+				font-size: 17px;
+			}
+			.hero {
+				display: grid;
+				grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+				gap: clamp(20px, 4vw, 48px);
+				align-items: center;
+			}
+			@media (max-width: 820px) {
+				.hero {
+					grid-template-columns: minmax(0, 1fr);
+				}
+			}
+			.board {
+				display: grid;
+				grid-template-columns: repeat(4, minmax(0, 1fr));
+				gap: 8px;
+				padding: 10px;
+				border-radius: 16px;
+				background: #12040a;
+				box-shadow:
+					inset 0 0 0 1px var(--line),
+					0 20px 60px #0008;
+			}
+			.board button {
+				aspect-ratio: 1.45;
+				border: 0;
+				border-radius: 10px;
+				background: linear-gradient(180deg, var(--tile2), var(--tile));
+				color: var(--ink);
+				font:
+					400 clamp(15px, 1.8vw, 22px) / 1.05 Anton,
+					Impact,
+					sans-serif;
+				cursor: pointer;
+				box-shadow:
+					inset 0 1px 0 #ffffff26,
+					0 4px 12px #0006;
+				padding: 6px;
+				transition:
+					transform 0.12s,
+					box-shadow 0.12s;
+			}
+			.board button span {
+				display: block;
+				font:
+					600 11px/1.2 Figtree,
+					sans-serif;
+				color: var(--dim);
+				margin-top: 4px;
+			}
+			.board button:hover {
+				box-shadow:
+					inset 0 1px 0 #ffffff40,
+					0 0 0 2px var(--gold),
+					0 0 24px #ffc96b44;
+			}
+			.board button.on {
+				background: linear-gradient(180deg, #ffd88c, #e9a63e);
+				color: #3a0c18;
+			}
+			.board button.on span {
+				color: #5a1a24;
+			}
+			button:focus-visible,
+			input:focus-visible,
+			textarea:focus-visible {
+				outline: 3px solid var(--ice);
+				outline-offset: 2px;
+			}
+			.legend {
+				font-size: 14px;
+				color: var(--dim);
+				margin-top: 10px;
+			}
+			.cards {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+				gap: 16px;
+				margin-top: 22px;
+			}
+			.card {
+				background: linear-gradient(180deg, #3a1022, #2a0c19);
+				border-radius: 16px;
+				padding: 18px;
+				box-shadow: inset 0 0 0 1px var(--line);
+			}
+			.card h3 {
+				font-size: 26px;
+				color: var(--gold);
+			}
+			.card .when {
+				color: var(--dim);
+				font-size: 14px;
+				margin: 2px 0 12px;
+			}
+			.opts {
+				display: grid;
+				gap: 8px;
+			}
+			.opt {
+				display: grid;
+				grid-template-columns: auto minmax(0, 1fr) auto;
+				align-items: center;
+				gap: 10px;
+				padding: 8px 10px;
+				border-radius: 12px;
+				background: #ffffff0a;
+				box-shadow: inset 0 0 0 1px transparent;
+			}
+			.opt.sel {
+				box-shadow: inset 0 0 0 2px var(--gold);
+				background: #ffc96b14;
+			}
+			.opt label {
+				cursor: pointer;
+				display: block;
+			}
+			.opt b {
+				display: block;
+				font-weight: 800;
+			}
+			.opt small {
+				display: block;
+				color: var(--dim);
+				font-size: 13px;
+				line-height: 1.35;
+			}
+			.opt input {
+				width: 22px;
+				height: 22px;
+				accent-color: var(--gold);
+				margin: 0;
+			}
+			.play {
+				min-width: 44px;
+				min-height: 44px;
+				border-radius: 999px;
+				border: 0;
+				background: var(--ice);
+				color: #06242b;
+				font:
+					800 15px Figtree,
+					sans-serif;
+				cursor: pointer;
+				padding: 0 14px;
+			}
+			.play:hover {
+				filter: brightness(1.08);
+			}
+			.play.ghost {
+				background: #ffffff14;
+				color: var(--ink);
+			}
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				align-items: center;
+			}
+			.extras {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+				gap: 16px;
+				margin-top: 22px;
+			}
+			fieldset {
+				border: 0;
+				margin: 0;
+				padding: 18px;
+				border-radius: 16px;
+				background: #2a0c19;
+				box-shadow: inset 0 0 0 1px var(--line);
+			}
+			legend {
+				font:
+					800 17px Figtree,
+					sans-serif;
+				padding: 0;
+				margin-bottom: 4px;
+				float: left;
+				width: 100%;
+			}
+			fieldset p {
+				clear: both;
+				color: var(--dim);
+				font-size: 14px;
+				margin: 0 0 10px;
+			}
+			.choice {
+				display: flex;
+				gap: 10px;
+				align-items: flex-start;
+				padding: 7px 0;
+				cursor: pointer;
+			}
+			.choice input {
+				width: 22px;
+				height: 22px;
+				accent-color: var(--gold);
+				margin: 1px 0 0;
+				flex: none;
+			}
+			.choice span small {
+				display: block;
+				color: var(--dim);
+				font-size: 13px;
+			}
+			.tag {
+				display: inline-block;
+				font:
+					700 12px Figtree,
+					sans-serif;
+				color: #3a0c18;
+				background: var(--gold);
+				border-radius: 6px;
+				padding: 1px 7px;
+				margin-left: 6px;
+				vertical-align: 2px;
+			}
+			input[type='range'] {
+				width: 100%;
+				accent-color: var(--gold);
+				height: 44px;
+			}
+			textarea {
+				width: 100%;
+				min-height: 110px;
+				font:
+					16px/1.5 Figtree,
+					sans-serif;
+				color: var(--ink);
+				background: #12040a;
+				border: 1px solid var(--line);
+				border-radius: 12px;
+				padding: 12px;
+			}
+			.save {
+				position: sticky;
+				bottom: 0;
+				background: linear-gradient(0deg, #12040aee 70%, #12040a00);
+				padding-top: 24px;
+			}
+			.savebar {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 12px;
+				align-items: center;
+				justify-content: space-between;
+			}
+			.big {
+				min-height: 52px;
+				border: 0;
+				border-radius: 14px;
+				padding: 0 24px;
+				font:
+					800 17px Figtree,
+					sans-serif;
+				cursor: pointer;
+				background: var(--gold);
+				color: #3a0c18;
+				box-shadow: 0 0 30px #ffc96b44;
+			}
+			.big.alt {
+				background: #ffffff14;
+				color: var(--ink);
+				box-shadow: none;
+			}
+			#status {
+				color: var(--dim);
+				font-size: 15px;
+			}
+			.count {
+				font:
+					400 22px Anton,
+					Impact,
+					sans-serif;
+				color: var(--ice);
+			}
+			.music {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+				gap: 16px;
+				margin-top: 22px;
+			}
+			.vu {
+				height: 6px;
+				border-radius: 9px;
+				background: #ffffff14;
+				overflow: hidden;
+				margin-top: 8px;
+			}
+			.vu i {
+				display: block;
+				height: 100%;
+				width: 0;
+				background: linear-gradient(90deg, var(--ice), var(--gold));
+			}
+			@media (prefers-reduced-motion: reduce) {
+				* {
+					transition: none !important;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header class="band">
+			<div class="wrap hero">
+				<div>
+					<h1>Välj Festquiz-ljuden</h1>
+					<p class="lead">
+						Varje händelse i spelet har två eller tre egna ljud, alla skapade direkt i webbläsaren.
+						Spela dem, välj din favorit och spara. Längre ner finns tänkmusiken till finalen och
+						några förslag på extra ljud.
+					</p>
+					<p class="lead">
+						Tryck på en ruta i brädet för att höra ditt nuvarande val. Gul ruta betyder att du har
+						valt där.
+					</p>
+					<p class="count" id="progress">0 av 10 valda</p>
+				</div>
+				<div>
+					<div class="board" id="board" aria-label="Spela ditt valda ljud för varje händelse"></div>
+					<p class="legend">
+						Sätt på ljudet på datorn. Telefonens tysta läge kan stänga av ljudet i webbläsaren.
+					</p>
+				</div>
+			</div>
+		</header>
+
+		<main>
+			<section class="band" aria-labelledby="h-cues">
+				<div class="wrap">
+					<h2 id="h-cues">Ljudeffekterna</h2>
+					<p class="lead">Ett val per händelse. Inget är låst, det går att justera efteråt.</p>
+					<div class="cards" id="cards"></div>
+				</div>
+			</section>
+
+			<section class="band" aria-labelledby="h-music">
+				<div class="wrap">
+					<h2 id="h-music">Tänkmusik i finalen</h2>
+					<p class="lead">
+						Spelas på TV:n i 30 sekunder medan spelarna skriver sitt svar, och slutar exakt när
+						tiden är ute. Lyssna på de sista 10 sekunderna, eller hela.
+					</p>
+					<div class="music" id="music"></div>
+				</div>
+			</section>
+
+			<section class="band" aria-labelledby="h-extra">
+				<div class="wrap">
+					<h2 id="h-extra">Förslag och inställningar</h2>
+					<p class="lead">
+						Mina förslag utöver specen. Det som är märkt <span class="tag">Mitt förslag</span> är
+						det jag skulle välja.
+					</p>
+					<div class="extras" id="extras"></div>
+					<fieldset style="margin-top: 16px">
+						<legend>
+							<label for="vol"
+								>Standardvolym när ett nytt spel startar: <span id="volv">8</span> av 10</label
+							>
+						</legend>
+						<p>Värden kan alltid ändra volymen under spelet.</p>
+						<input type="range" id="vol" min="0" max="10" step="1" value="8" />
+						<div class="row">
+							<button class="play ghost" type="button" id="voltest">▶ Testa volymen</button>
+						</div>
+					</fieldset>
+					<fieldset style="margin-top: 16px">
+						<legend><label for="note">Något annat? Skriv fritt</label></legend>
+						<p>Till exempel "mer retro", "kortare fanfar" eller ett ljud som saknas.</p>
+						<textarea id="note" placeholder="Valfritt"></textarea>
+					</fieldset>
+				</div>
+			</section>
+
+			<section class="band save" aria-label="Spara">
+				<div class="wrap savebar">
+					<span id="status">Inget sparat än.</span>
+					<div class="row">
+						<button class="big alt" type="button" id="copy">Kopiera valen</button>
+						<button class="big" type="button" id="saveBtn">Spara mina val</button>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<script>
+			{
+				/* ---------- audio core ---------- */
+				let ctx = null,
+					master = null,
+					live = [];
+				const VOL = () => (state.volume / 10) ** 2;
+				function ac() {
+					if (!ctx) {
+						const C = window.AudioContext || window.webkitAudioContext;
+						ctx = new C();
+						const comp = ctx.createDynamicsCompressor();
+						comp.threshold.value = -14;
+						comp.ratio.value = 4;
+						master = ctx.createGain();
+						master.gain.value = VOL();
+						master.connect(comp);
+						comp.connect(ctx.destination);
+					}
+					if (ctx.state === 'suspended') ctx.resume();
+					return ctx;
+				}
+				const m = (n) => 440 * 2 ** ((n - 69) / 12);
+				function track(node, end) {
+					live.push(node);
+					node.onended = () => {
+						live = live.filter((x) => x !== node);
+					};
+					return node;
+				}
+				function stopAll() {
+					for (const n of live) {
+						try {
+							n.stop();
+						} catch (e) {}
+					}
+					live = [];
+				}
+				function env(g, t, a, peak, d, sus = 0) {
+					g.gain.setValueAtTime(0.0001, t);
+					g.gain.exponentialRampToValueAtTime(peak, t + a);
+					g.gain.exponentialRampToValueAtTime(Math.max(sus, 0.0001), t + a + d);
+				}
+				function tone(f, t, d, o = {}) {
+					const c = ac(),
+						type = o.type || 'sine',
+						g = c.createGain(),
+						osc = c.createOscillator();
+					osc.type = type;
+					osc.frequency.setValueAtTime(f, t);
+					if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || d));
+					if (o.vib) {
+						const l = c.createOscillator(),
+							lg = c.createGain();
+						l.frequency.value = o.vib;
+						lg.gain.value = f * 0.015;
+						l.connect(lg);
+						lg.connect(osc.frequency);
+						l.start(t);
+						l.stop(t + d + 0.1);
+						track(l);
+					}
+					let out = osc;
+					if (o.lp) {
+						const fl = c.createBiquadFilter();
+						fl.type = 'lowpass';
+						fl.frequency.setValueAtTime(o.lp, t);
+						if (o.lpTo) fl.frequency.exponentialRampToValueAtTime(o.lpTo, t + d);
+						fl.Q.value = o.q || 1;
+						out.connect(fl);
+						out = fl;
+					}
+					out.connect(g);
+					g.connect(o.dest || master);
+					if (o.hold) {
+						g.gain.setValueAtTime(0.0001, t);
+						g.gain.exponentialRampToValueAtTime(o.g || 0.2, t + (o.a || 0.01));
+						g.gain.setValueAtTime(o.g || 0.2, t + d - 0.08);
+						g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+					} else env(g, t, o.a || 0.005, o.g || 0.25, d);
+					osc.start(t);
+					osc.stop(t + d + 0.05);
+					track(osc);
+				}
+				function bell(f, t, d = 0.7, g = 0.22) {
+					tone(f, t, d, { g });
+					tone(f * 2, t, d * 0.6, { g: g * 0.35 });
+					tone(f * 3.01, t, d * 0.3, { g: g * 0.12 });
+				}
+				function brass(f, t, d, g = 0.13) {
+					tone(f, t, d, { type: 'sawtooth', g, a: 0.03, lp: 900, lpTo: 2400, hold: true });
+					tone(f * 1.005, t, d, { type: 'sawtooth', g: g * 0.7, a: 0.03, lp: 1200, hold: true });
+				}
+				let noiseBuf = null;
+				function noise(t, d, o = {}) {
+					const c = ac();
+					if (!noiseBuf) {
+						noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+						const a = noiseBuf.getChannelData(0);
+						for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+					}
+					const s = c.createBufferSource();
+					s.buffer = noiseBuf;
+					const f = c.createBiquadFilter();
+					f.type = o.type || 'bandpass';
+					f.Q.value = o.q || 1.2;
+					f.frequency.setValueAtTime(o.f || 1500, t);
+					if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + d);
+					const g = c.createGain();
+					if (o.swell) {
+						g.gain.setValueAtTime(0.0001, t);
+						g.gain.exponentialRampToValueAtTime(o.g || 0.2, t + d);
+						g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.03);
+					} else env(g, t, o.a || 0.003, o.g || 0.2, d);
+					s.connect(f);
+					f.connect(g);
+					g.connect(master);
+					s.start(t, Math.random());
+					s.stop(t + d + 0.05);
+					track(s);
+				}
+				const PENTA = [0, 2, 4, 7, 9];
+				const pent = (i, base = 72) => base + PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
+
+				/* ---------- sound library ---------- */
+				const now = () => ac().currentTime + 0.03;
+				const CUES = [
+					{
+						id: 'boardFill',
+						name: 'Brädet fylls',
+						when: 'När spelet startar och vid omgång 2. En ton per ruta som tänds.',
+						v: [
+							{
+								name: 'Kaskad uppåt',
+								desc: 'Korta fyrkantsblippar som klättrar uppåt, rak och tydlig.',
+								play: () => {
+									const t = now();
+									for (let i = 0; i < 30; i++)
+										tone(m(pent(i % 15, 67)), t + i * 0.028, 0.07, {
+											type: 'square',
+											g: 0.06,
+											lp: 3000
+										});
+								}
+							},
+							{
+								name: 'Glitter',
+								desc: 'Toner i slumpad ordning över flera oktaver, lite magiskt.',
+								play: () => {
+									const t = now();
+									for (let i = 0; i < 30; i++)
+										tone(m(pent(Math.floor(Math.random() * 12), 72)), t + i * 0.024, 0.12, {
+											type: 'triangle',
+											g: 0.09
+										});
+									bell(m(84), t + 0.78, 0.9, 0.12);
+								}
+							},
+							{
+								name: 'Två lager + glans',
+								desc: 'Två oktaver som flätas ihop och slutar i ett glittrande ackord.',
+								play: () => {
+									const t = now();
+									for (let i = 0; i < 30; i++)
+										tone(m(pent(i % 10, i % 2 ? 76 : 64)), t + i * 0.026, 0.08, {
+											type: 'triangle',
+											g: 0.08
+										});
+									[72, 76, 79, 84].forEach((n, k) => bell(m(n), t + 0.82 + k * 0.02, 1.0, 0.08));
+								}
+							}
+						]
+					},
+					{
+						id: 'select',
+						name: 'Ruta vald',
+						when: 'När värden väljer en ruta och den zoomar ut.',
+						v: [
+							{
+								name: 'Svisch + ton',
+								desc: 'Luftigt svep med en ton som stiger.',
+								play: () => {
+									const t = now();
+									noise(t, 0.32, { f: 400, to: 5000, g: 0.25, swell: true });
+									tone(600, t + 0.05, 0.3, { to: 1250, g: 0.12 });
+								}
+							},
+							{
+								name: 'Zoom',
+								desc: 'Synthsvep som öppnar sig, mer TV-grafik.',
+								play: () => {
+									const t = now();
+									tone(220, t, 0.35, { type: 'sawtooth', to: 880, g: 0.12, lp: 500, lpTo: 4000 });
+									noise(t, 0.25, { f: 2000, to: 6000, g: 0.08 });
+								}
+							},
+							{
+								name: 'Svisch + pling',
+								desc: 'Kort svisch som landar i en klocka.',
+								play: () => {
+									const t = now();
+									noise(t, 0.18, { f: 800, to: 6000, g: 0.22, swell: true });
+									bell(m(88), t + 0.18, 0.6, 0.14);
+								}
+							}
+						]
+					},
+					{
+						id: 'buzzOpen',
+						name: 'Buzzrarna öppnas',
+						when: 'När värden öppnar för buzz. Ska vara diskret men märkas.',
+						v: [
+							{
+								name: 'Pling',
+								desc: 'Två mjuka toner, uppåt.',
+								play: () => {
+									const t = now();
+									bell(m(76), t, 0.4, 0.13);
+									bell(m(83), t + 0.09, 0.5, 0.13);
+								}
+							},
+							{
+								name: 'Klick',
+								desc: 'Torrt klick med en liten blipp.',
+								play: () => {
+									const t = now();
+									noise(t, 0.03, { f: 3000, g: 0.3, q: 4 });
+									tone(1760, t + 0.02, 0.06, { type: 'square', g: 0.04 });
+								}
+							},
+							{
+								name: 'Mjuk swell',
+								desc: 'Ett ackord som tonar in, som att lamporna tänds.',
+								play: () => {
+									const t = now();
+									[64, 71, 76].forEach((n) =>
+										tone(m(n), t, 0.6, { type: 'triangle', g: 0.07, a: 0.2 })
+									);
+								}
+							}
+						]
+					},
+					{
+						id: 'buzz',
+						name: 'Någon buzzar',
+						when: 'När en spelare hinner först. Olika tonhöjd per spelare (spela 1–6).',
+						perPlayer: true,
+						v: [
+							{
+								name: 'Klocka',
+								desc: 'Klar klockton, ljus och glad.',
+								play: (p = 0) => bell(m(pent(p, 72)), now(), 0.8, 0.24)
+							},
+							{
+								name: 'Arkad',
+								desc: 'Retro spelhallsblipp med lite vibrato.',
+								play: (p = 0) => {
+									const t = now();
+									tone(m(pent(p, 72)), t, 0.18, { type: 'square', g: 0.08, vib: 12 });
+									tone(m(pent(p, 72) + 12), t + 0.06, 0.16, { type: 'square', g: 0.05 });
+								}
+							},
+							{
+								name: 'Vibrafon',
+								desc: 'Mjuk, rund ton som svävar.',
+								play: (p = 0) => {
+									const t = now();
+									tone(m(pent(p, 69)), t, 1.0, { g: 0.22, vib: 6 });
+									tone(m(pent(p, 69)) * 4, t, 0.25, { g: 0.04 });
+								}
+							}
+						]
+					},
+					{
+						id: 'correct',
+						name: 'Rätt',
+						when: 'När värden markerar rätt svar. Kort och glad.',
+						v: [
+							{
+								name: 'Fanfar',
+								desc: 'Två snabba stötar och ett hållet durackord, mässing.',
+								play: () => {
+									const t = now();
+									[
+										[60, 64, 67],
+										[60, 64, 67],
+										[65, 69, 72, 77]
+									].forEach((ch, k) =>
+										ch.forEach((n) => brass(m(n), t + [0, 0.12, 0.26][k], [0.1, 0.12, 0.6][k]))
+									);
+								}
+							},
+							{
+								name: 'Arpeggio upp',
+								desc: 'Snabb trappa uppåt med gnistra på toppen.',
+								play: () => {
+									const t = now();
+									[72, 76, 79, 84, 88].forEach((n, k) =>
+										tone(m(n), t + k * 0.06, 0.35, { type: 'triangle', g: 0.13 })
+									);
+									noise(t + 0.3, 0.3, { f: 8000, g: 0.05, type: 'highpass' });
+								}
+							},
+							{
+								name: 'Ding-ding-ding',
+								desc: 'Tre klockslag som stiger, klassisk frågesport.',
+								play: () => {
+									const t = now();
+									[79, 84, 91].forEach((n, k) => bell(m(n), t + k * 0.13, 0.7, 0.18));
+								}
+							}
+						]
+					},
+					{
+						id: 'wrong',
+						name: 'Fel',
+						when: 'När värden markerar fel svar. Kort och inte elak.',
+						v: [
+							{
+								name: 'Bwomp',
+								desc: 'Nedåtgående, mjuk och lite komisk.',
+								play: () =>
+									tone(220, now(), 0.5, { type: 'sawtooth', to: 100, g: 0.18, lp: 700, lpTo: 250 })
+							},
+							{
+								name: 'Trombon wah-wah',
+								desc: 'Två sjunkande toner med wah, mer skämtsam.',
+								play: () => {
+									const t = now();
+									tone(m(58), t, 0.28, { type: 'sawtooth', g: 0.14, lp: 400, lpTo: 1400, vib: 5 });
+									tone(m(55), t + 0.3, 0.5, {
+										type: 'sawtooth',
+										to: m(53),
+										g: 0.14,
+										lp: 1400,
+										lpTo: 300,
+										vib: 5
+									});
+								}
+							},
+							{
+								name: 'Kort summer',
+								desc: 'Två låga fyrkantstoner, tydligt men kort.',
+								play: () => {
+									const t = now();
+									tone(m(46), t, 0.16, { type: 'square', g: 0.08, lp: 900 });
+									tone(m(43), t + 0.18, 0.28, { type: 'square', g: 0.08, lp: 700 });
+								}
+							}
+						]
+					},
+					{
+						id: 'tick',
+						name: 'Tiden rinner ut',
+						when: 'Tickande de sista sekunderna och en lågmäld signal när tiden är ute.',
+						v: [
+							{
+								name: 'Träkloss',
+								desc: 'Torra knack, sen två låga toner.',
+								play: () => {
+									const t = now();
+									for (let k = 0; k < 3; k++) noise(t + k * 0.5, 0.04, { f: 1800, q: 6, g: 0.35 });
+									tone(m(64), t + 1.5, 0.25, { type: 'triangle', g: 0.12 });
+									tone(m(59), t + 1.78, 0.4, { type: 'triangle', g: 0.12 });
+								}
+							},
+							{
+								name: 'Klocktick',
+								desc: 'Ljusa tick, sen en låg gongliknande ton.',
+								play: () => {
+									const t = now();
+									for (let k = 0; k < 3; k++) tone(2200, t + k * 0.5, 0.03, { g: 0.12 });
+									bell(m(48), t + 1.5, 1.2, 0.18);
+								}
+							},
+							{
+								name: 'Hjärtslag',
+								desc: 'Mjuka dunkande pulser, sen ett nedåtgående ackord.',
+								play: () => {
+									const t = now();
+									for (let k = 0; k < 3; k++) tone(95, t + k * 0.5, 0.18, { to: 60, g: 0.4 });
+									[67, 64, 60].forEach((n, k) =>
+										tone(m(n), t + 1.5 + k * 0.1, 0.5, { type: 'triangle', g: 0.09 })
+									);
+								}
+							}
+						]
+					},
+					{
+						id: 'wager',
+						name: 'Insatsruta',
+						when: 'När en insatsruta avslöjas: "Insats!" på TV:n.',
+						v: [
+							{
+								name: 'Stigande sting',
+								desc: 'Brus och ackord som sväller och slår till.',
+								play: () => {
+									const t = now();
+									noise(t, 0.9, { f: 300, to: 6000, g: 0.18, swell: true });
+									[60, 67, 72].forEach((n) =>
+										tone(m(n), t, 0.9, { type: 'sawtooth', g: 0.05, lp: 300, lpTo: 3000, a: 0.85 })
+									);
+									[60, 64, 67, 72].forEach((n) => brass(m(n), t + 0.9, 0.7, 0.12));
+								}
+							},
+							{
+								name: 'Trumvirvel + slag',
+								desc: 'Virvel som accelererar och landar i ett mässingsslag.',
+								play: () => {
+									const t = now();
+									let x = 0;
+									for (let k = 0; k < 22; k++) {
+										x += 0.06 * (1 - k / 30);
+										noise(t + x, 0.05, { f: 2500, q: 0.8, g: 0.12 + k * 0.006 });
+									}
+									[58, 62, 65, 70].forEach((n) => brass(m(n), t + x + 0.06, 0.8, 0.13));
+									noise(t + x + 0.06, 0.8, { f: 7000, type: 'highpass', g: 0.08 });
+								}
+							},
+							{
+								name: 'Synthsvep',
+								desc: 'Filter som öppnar sig och hoppar en oktav.',
+								play: () => {
+									const t = now();
+									[57, 64, 69].forEach((n) => {
+										tone(m(n), t, 0.7, { type: 'sawtooth', g: 0.06, lp: 200, lpTo: 5000 });
+										tone(m(n + 12), t + 0.7, 0.7, {
+											type: 'sawtooth',
+											g: 0.06,
+											lp: 3000,
+											lpTo: 800
+										});
+									});
+								}
+							}
+						]
+					},
+					{
+						id: 'roundJingle',
+						name: 'Omgångsövergång',
+						when: 'När omgång 1 tar slut och inför finalen.',
+						v: [
+							{
+								name: 'Glad jingel',
+								desc: 'Fem toner med bas, som en TV-ident.',
+								play: () => {
+									const t = now();
+									[72, 76, 79, 76, 84].forEach((n, k) =>
+										tone(m(n), t + k * 0.14, 0.18, { type: 'square', g: 0.06, lp: 2500 })
+									);
+									[48, 55, 48, 60].forEach((n, k) =>
+										tone(m(n), t + k * 0.18, 0.2, { type: 'triangle', g: 0.14 })
+									);
+									[72, 76, 79].forEach((n) => brass(m(n), t + 0.72, 0.5, 0.08));
+								}
+							},
+							{
+								name: 'Klockkaskad',
+								desc: 'Ringande klockor och ett avslutande ackord.',
+								play: () => {
+									const t = now();
+									[84, 79, 76, 72, 76, 79].forEach((n, k) => bell(m(n), t + k * 0.1, 0.6, 0.12));
+									[60, 64, 67, 72].forEach((n) =>
+										tone(m(n), t + 0.65, 0.9, { type: 'triangle', g: 0.07, a: 0.05 })
+									);
+								}
+							},
+							{
+								name: 'Chip-retro',
+								desc: 'Snabb 8-bitarsmelodi.',
+								play: () => {
+									const t = now();
+									[76, 79, 84, 83, 79, 84, 88].forEach((n, k) =>
+										tone(m(n), t + k * 0.08, 0.09, { type: 'square', g: 0.06 })
+									);
+									tone(m(52), t, 0.6, { type: 'triangle', g: 0.12 });
+								}
+							}
+						]
+					},
+					{
+						id: 'winner',
+						name: 'Vinnare',
+						when: 'På slutskärmen. En längre fanfar.',
+						v: [
+							{
+								name: 'Stor fanfar',
+								desc: 'Mässingsmelodi, ackord och cymbal.',
+								play: () => {
+									const t = now();
+									const mel = [
+										[67, 0, 0.15],
+										[67, 0.18, 0.15],
+										[67, 0.36, 0.15],
+										[72, 0.54, 0.6],
+										[71, 1.2, 0.2],
+										[72, 1.42, 0.2],
+										[76, 1.64, 1.2]
+									];
+									mel.forEach(([n, s, d]) => brass(m(n), t + s, d, 0.13));
+									[48, 55, 60, 64].forEach((n) => brass(m(n), t + 1.64, 1.3, 0.07));
+									noise(t + 1.64, 1.4, { f: 8000, type: 'highpass', g: 0.08, a: 0.005 });
+								}
+							},
+							{
+								name: 'Arpeggiovåg',
+								desc: 'Rullande arpeggion som stiger till ett långt ackord.',
+								play: () => {
+									const t = now();
+									let k = 0;
+									for (const base of [60, 65, 67, 72])
+										for (const n of [0, 4, 7, 12]) {
+											tone(m(base + n), t + k * 0.07, 0.3, { type: 'triangle', g: 0.1 });
+											k++;
+										}
+									[72, 76, 79, 84].forEach((n) =>
+										tone(m(n), t + k * 0.07, 1.6, { type: 'triangle', g: 0.07, a: 0.05 })
+									);
+								}
+							},
+							{
+								name: 'Fanfar + applåd',
+								desc: 'Kort fanfar och ett syntetiskt jubel.',
+								play: () => {
+									const t = now();
+									[
+										[60, 64, 67],
+										[65, 69, 72],
+										[67, 71, 74, 79]
+									].forEach((ch, k) =>
+										ch.forEach((n) => brass(m(n), t + k * 0.25, k === 2 ? 1.0 : 0.2, 0.11))
+									);
+									for (let k = 0; k < 70; k++)
+										noise(t + 0.5 + Math.random() * 2.2, 0.02, {
+											f: 1500 + Math.random() * 2500,
+											q: 1.5,
+											g: 0.07 + Math.random() * 0.06
+										});
+								}
+							}
+						]
+					}
+				];
+
+				/* ---------- final music ---------- */
+				const LOOP = 30;
+				function music(style, from, to) {
+					const c = ac(),
+						t0 = c.currentTime + 0.05 - from,
+						beat = 0.5;
+					const at = (s) => t0 + s,
+						inRange = (s) => s >= from && s < to;
+					const bassA = [45, 45, 52, 52, 50, 50, 52, 52],
+						melA = [76, null, 79, 76, 74, null, 72, 74, 76, null, 79, 81, 79, null, 76, null];
+					for (let b = 0; b < LOOP / beat; b++) {
+						const s = b * beat;
+						if (!inRange(s)) continue;
+						const bar = Math.floor(b / 8),
+							urgent = s > 20;
+						if (style === 0) {
+							tone(m(bassA[b % 8] - 12), at(s), 0.25, { type: 'triangle', g: 0.22 });
+							noise(at(s + 0.25), 0.03, { f: 3500, q: 6, g: urgent ? 0.22 : 0.14 });
+							const n = melA[(b * 2) % 16],
+								n2 = melA[(b * 2 + 1) % 16];
+							if (n)
+								tone(m(n + (bar % 2 ? 2 : 0)), at(s), 0.16, {
+									type: 'triangle',
+									g: 0.09,
+									lp: 2500
+								});
+							if (n2 && urgent) tone(m(n2 + 12), at(s + 0.25), 0.1, { type: 'triangle', g: 0.05 });
+						} else if (style === 1) {
+							const walk = [41, 45, 48, 50, 53, 50, 48, 45];
+							const sw = 0.33;
+							tone(m(walk[b % 8]), at(s), 0.4, { type: 'sine', g: 0.3, lp: 600 });
+							noise(at(s + sw), 0.04, { f: 9000, type: 'highpass', g: 0.06 });
+							noise(at(s), 0.03, { f: 9000, type: 'highpass', g: 0.03 });
+							if (b % 2 === 0)
+								[65, 69, 72, 76].forEach((n) =>
+									tone(m(n + (bar % 2 ? -2 : 0)), at(s + sw), 0.25, { type: 'triangle', g: 0.03 })
+								);
+							if (urgent && b % 2) bell(m(84 + (b % 4)), at(s), 0.2, 0.05);
+						} else {
+							const box = [84, 88, 91, 88, 86, 83, 79, 83];
+							bell(m(box[b % 8] - (bar % 2 ? 2 : 0)), at(s), 0.6, 0.09);
+							if (b % 2 === 0)
+								tone(m(48 + (bar % 2 ? 5 : 0)), at(s), 0.9, { type: 'triangle', g: 0.12, a: 0.03 });
+							if (urgent) noise(at(s + 0.25), 0.02, { f: 4000, q: 5, g: 0.1 });
+						}
+					}
+					if (to >= LOOP) {
+						const s = LOOP;
+						const chords = [
+							[57, 64, 69, 76],
+							[53, 60, 65, 72],
+							[60, 67, 72, 79]
+						][style];
+						chords.forEach((n) => brass(m(n), at(s - 0.02), 0.7, 0.08));
+						noise(at(s - 0.02), 0.5, { f: 6000, type: 'highpass', g: 0.08 });
+					}
+					return t0 + LOOP + 0.8;
+				}
+				const MUSIC = [
+					{
+						name: 'Pizzicato-klocka',
+						desc: 'Studsig bas, knäppande melodi och klocktick på efterslagen. Blir intensivare de sista 10 sekunderna.'
+					},
+					{
+						name: 'Lounge-shuffle',
+						desc: 'Gungande gångbas och mjuka ackord, mer cocktailbar. Små klockor mot slutet.'
+					},
+					{ name: 'Speldosa', desc: 'Lekfull speldosa över mjuka bastoner. Gulligast av de tre.' }
+				];
+				let musicTimer = 0,
+					bar = null;
+				function playMusic(style, full) {
+					stopAll();
+					clearInterval(musicTimer);
+					const from = full ? 0 : 20;
+					const end = music(style, from, LOOP + 1);
+					const start = ctx.currentTime;
+					const len = end - start;
+					bar = document.querySelector(`#vu${style} i`);
+					document.querySelectorAll('.vu i').forEach((i) => (i.style.width = '0'));
+					musicTimer = setInterval(() => {
+						const p = Math.min(1, (ctx.currentTime - start) / len);
+						if (bar) bar.style.width = p * 100 + '%';
+						if (p >= 1) clearInterval(musicTimer);
+					}, 100);
+				}
+
+				/* ---------- extras ---------- */
+				const EXTRAS = [
+					{
+						id: 'tickLen',
+						name: 'Hur länge ska det ticka?',
+						p: 'Tickandet när buzz- eller svarstiden håller på att ta slut.',
+						opts: [
+							['3', 'Sista 3 sekunderna', 'Som specen säger.', true],
+							['5', 'Sista 5 sekunderna', 'Mer spänning, men tjatigare.'],
+							['0', 'Inget tick', 'Bara signalen när tiden är ute.']
+						]
+					},
+					{
+						id: 'buzzPitch',
+						name: 'Buzzljudet',
+						p: 'Hör man vem som buzzade?',
+						opts: [
+							['per', 'Olika ton per spelare', 'Rummet hör vem som var först.', true],
+							['same', 'Samma ton för alla', 'Enklare, namnet syns ändå på TV:n.']
+						]
+					},
+					{
+						id: 'joinSound',
+						name: 'Pling när någon ansluter i lobbyn',
+						p: 'Ett litet ljud på TV:n varje gång en spelare kommer in.',
+						demo: () => {
+							const t = now();
+							bell(m(79), t, 0.35, 0.12);
+							bell(m(86), t + 0.07, 0.4, 0.1);
+						},
+						opts: [
+							['yes', 'Ja', 'Kul bekräftelse medan folk joinar.', true],
+							['no', 'Nej', 'Tyst lobby.']
+						]
+					},
+					{
+						id: 'lobbyMusic',
+						name: 'Musik i lobbyn',
+						p: 'En lugn loop på TV:n medan alla ansluter. Tystnar när spelet startar.',
+						demo: () => {
+							stopAll();
+							clearInterval(musicTimer);
+							const c = ac(),
+								t = c.currentTime + 0.05;
+							for (let b = 0; b < 16; b++) {
+								tone(m([48, 52, 55, 52][b % 4]), t + b * 0.5, 0.45, { type: 'triangle', g: 0.1 });
+								if (b % 2 === 0)
+									tone(m([72, 76, 74, 71][(b / 2) % 4]), t + b * 0.5, 0.8, { g: 0.06, a: 0.05 });
+							}
+						},
+						opts: [
+							['yes', 'Ja, lugn loop', 'Sätter stämningen innan start.'],
+							['no', 'Nej', 'Ljuden börjar när spelet börjar.', true]
+						]
+					},
+					{
+						id: 'revealRoll',
+						name: 'Trumvirvel före varje finalsvar',
+						p: 'När värden går igenom finalsvaren en spelare i taget.',
+						demo: () => {
+							const t = now();
+							for (let k = 0; k < 18; k++)
+								noise(t + k * 0.055, 0.05, { f: 2500, q: 0.8, g: 0.1 + k * 0.005 });
+							noise(t + 1.0, 0.3, { f: 200, type: 'lowpass', g: 0.5 });
+						},
+						opts: [
+							['yes', 'Ja', 'Bygger spänning i finalen.', true],
+							['no', 'Nej', 'Bara rätt- och fel-ljuden.']
+						]
+					},
+					{
+						id: 'scoreRoll',
+						name: 'Ljud när poängen räknas upp',
+						p: 'Ett snabbt rullande tick när någons poäng ändras på TV:n.',
+						demo: () => {
+							const t = now();
+							for (let k = 0; k < 10; k++)
+								tone(1200 + k * 60, t + k * 0.035, 0.025, { type: 'square', g: 0.03 });
+						},
+						opts: [
+							['yes', 'Ja', 'Ger poängen tyngd.'],
+							['no', 'Nej', 'Rätt-fanfaren räcker.', true]
+						]
+					},
+					{
+						id: 'muteKey',
+						name: 'Snabbtangent för ljud av/på hos värden',
+						p: 'Tangenten M stänger av eller sätter på ljudet på TV:n direkt.',
+						opts: [
+							['yes', 'Ja, tangenten M', 'Bra om någon behöver prata.', true],
+							['no', 'Nej', 'Bara via menyn.']
+						]
+					},
+					{
+						id: 'phones',
+						name: 'Ljud i mobilerna',
+						p: 'Specen säger att mobilerna är tysta och bara vibrerar vid buzz.',
+						opts: [
+							[
+								'silent',
+								'Tysta, bara vibration',
+								'Som specen säger, inget pling-kaos i rummet.',
+								true
+							],
+							[
+								'click',
+								'Litet klick vid buzz',
+								'Bekräftelse även på iPhone, som inte kan vibrera från webben.'
+							]
+						]
+					}
+				];
+
+				/* ---------- state ---------- */
+				const state = { cues: {}, extras: {}, volume: 8, note: '' };
+				for (const e of EXTRAS) state.extras[e.id] = e.opts.find((o) => o[3])[0];
+				function restore(d) {
+					if (!d || typeof d !== 'object') return;
+					if (d.cues && typeof d.cues === 'object')
+						for (const c of CUES) {
+							const v = d.cues[c.id];
+							if (Number.isInteger(v) && v >= 0 && v < c.v.length) state.cues[c.id] = v;
+						}
+					if (Number.isInteger(d.music) && d.music >= 0 && d.music < MUSIC.length)
+						state.music = d.music;
+					if (d.extras && typeof d.extras === 'object')
+						for (const e of EXTRAS) {
+							const v = d.extras[e.id];
+							if (e.opts.some((o) => o[0] === v)) state.extras[e.id] = v;
+						}
+					if (Number.isInteger(d.volume) && d.volume >= 0 && d.volume <= 10)
+						state.volume = d.volume;
+					if (typeof d.note === 'string') state.note = d.note.slice(0, 2000);
+				}
+				const esc = (s) =>
+					String(s).replace(
+						/[&<>"']/g,
+						(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+					);
+				function playChosen(c) {
+					const v = state.cues[c.id] ?? 0;
+					c.v[v].play(0);
+				}
+
+				/* ---------- render ---------- */
+				const $ = (id) => document.getElementById(id);
+				function renderBoard() {
+					$('board').innerHTML =
+						CUES.map(
+							(c) =>
+								`<button type="button" data-cue="${c.id}" class="${state.cues[c.id] !== undefined ? 'on' : ''}">${esc(c.name)}<span>${state.cues[c.id] !== undefined ? esc(c.v[state.cues[c.id]].name) : 'Inte valt'}</span></button>`
+						).join('') +
+						`<button type="button" data-cue="music" class="${state.music !== undefined ? 'on' : ''}">Tänkmusik<span>${state.music !== undefined ? esc(MUSIC[state.music].name) : 'Inte valt'}</span></button>` +
+						`<button type="button" data-cue="stop">Stopp<span>Tystar allt</span></button>`;
+					const n =
+						CUES.filter((c) => state.cues[c.id] !== undefined).length +
+						(state.music !== undefined ? 1 : 0);
+					$('progress').textContent = `${n} av ${CUES.length + 1} valda`;
+				}
+				function renderCards() {
+					$('cards').innerHTML = CUES.map(
+						(
+							c
+						) => `<article class="card"><h3 id="t-${c.id}">${esc(c.name)}</h3><p class="when">${esc(c.when)}</p>
+   <div class="opts" role="radiogroup" aria-labelledby="t-${c.id}">${c.v
+			.map(
+				(v, i) => `<div class="opt ${state.cues[c.id] === i ? 'sel' : ''}">
+     <input type="radio" name="${c.id}" id="${c.id}-${i}" value="${i}" ${state.cues[c.id] === i ? 'checked' : ''}>
+     <label for="${c.id}-${i}"><b>${'ABC'[i]}. ${esc(v.name)}</b><small>${esc(v.desc)}</small></label>
+     <button type="button" class="play" data-play="${c.id}" data-v="${i}" aria-label="Spela ${esc(v.name)}">▶</button></div>
+     ${c.perPlayer ? `<div class="row" style="padding:0 10px 4px 42px">${[0, 1, 2, 3, 4, 5].map((p) => `<button type="button" class="play ghost" data-play="${c.id}" data-v="${i}" data-p="${p}" aria-label="${esc(v.name)}, spelare ${p + 1}">${p + 1}</button>`).join('')}</div>` : ''}`
+			)
+			.join('')}</div></article>`
+					).join('');
+				}
+				function renderMusic() {
+					$('music').innerHTML = MUSIC.map(
+						(
+							mu,
+							i
+						) => `<article class="card"><div class="opt ${state.music === i ? 'sel' : ''}" style="grid-template-columns:auto minmax(0,1fr)">
+    <input type="radio" name="music" id="music-${i}" value="${i}" ${state.music === i ? 'checked' : ''}>
+    <label for="music-${i}"><b>${'ABC'[i]}. ${esc(mu.name)}</b><small>${esc(mu.desc)}</small></label></div>
+    <div class="row" style="margin-top:10px"><button type="button" class="play" data-music="${i}">▶ Sista 10 s</button><button type="button" class="play ghost" data-music="${i}" data-full="1">▶ Hela 30 s</button><button type="button" class="play ghost" data-stop="1">Stopp</button></div>
+    <div class="vu" id="vu${i}"><i></i></div></article>`
+					).join('');
+				}
+				function renderExtras() {
+					$('extras').innerHTML = EXTRAS.map(
+						(e) => `<fieldset><legend>${esc(e.name)}</legend><p>${esc(e.p)}</p>
+    ${e.opts.map(([v, l, d, mine]) => `<label class="choice"><input type="radio" name="x-${e.id}" value="${v}" ${state.extras[e.id] === v ? 'checked' : ''}><span>${esc(l)}${mine ? '<span class="tag">Mitt förslag</span>' : ''}<small>${esc(d)}</small></span></label>`).join('')}
+    ${e.demo ? `<div class="row"><button type="button" class="play ghost" data-demo="${e.id}">▶ Lyssna</button></div>` : ''}</fieldset>`
+					).join('');
+					$('vol').value = state.volume;
+					$('volv').textContent = state.volume;
+					$('note').value = state.note;
+				}
+				function renderAll() {
+					renderBoard();
+					renderCards();
+					renderMusic();
+					renderExtras();
+				}
+
+				/* ---------- events ---------- */
+				document.addEventListener('click', (ev) => {
+					const b = ev.target.closest('button');
+					if (!b) return;
+					try {
+						if (b.dataset.play) {
+							const c = CUES.find((x) => x.id === b.dataset.play);
+							c.v[+b.dataset.v].play(+(b.dataset.p || 0));
+						} else if (b.dataset.cue === 'stop' || b.dataset.stop) {
+							stopAll();
+							clearInterval(musicTimer);
+						} else if (b.dataset.cue === 'music') playMusic(state.music ?? 0, false);
+						else if (b.dataset.cue) playChosen(CUES.find((x) => x.id === b.dataset.cue));
+						else if (b.dataset.music) playMusic(+b.dataset.music, !!b.dataset.full);
+						else if (b.dataset.demo) EXTRAS.find((e) => e.id === b.dataset.demo).demo();
+					} catch (e) {
+						$('status').textContent = 'Ljudet kunde inte spelas i den här webbläsaren.';
+					}
+				});
+				document.addEventListener('change', (ev) => {
+					const t = ev.target;
+					if (t.type === 'radio' && t.name === 'music') {
+						state.music = +t.value;
+						renderMusic();
+						renderBoard();
+					} else if (t.type === 'radio' && t.name.startsWith('x-'))
+						state.extras[t.name.slice(2)] = t.value;
+					else if (t.type === 'radio' && CUES.some((c) => c.id === t.name)) {
+						state.cues[t.name] = +t.value;
+						const card = t.closest('.card');
+						card
+							.querySelectorAll('.opt')
+							.forEach((o, i) => o.classList.toggle('sel', i === +t.value));
+						renderBoard();
+					}
+					dirty();
+				});
+				$('vol').addEventListener('input', (e) => {
+					state.volume = +e.target.value;
+					$('volv').textContent = state.volume;
+					if (master) master.gain.setTargetAtTime(VOL(), ctx.currentTime, 0.02);
+					dirty();
+				});
+				$('voltest').addEventListener('click', () => {
+					if (master) master.gain.value = VOL();
+					playChosen(CUES.find((c) => c.id === 'correct'));
+				});
+				$('note').addEventListener('input', (e) => {
+					state.note = e.target.value;
+					dirty();
+				});
+				function summary() {
+					const lines = ['Festquiz-ljud, mina val:'];
+					for (const c of CUES)
+						lines.push(
+							`- ${c.name}: ${state.cues[c.id] !== undefined ? 'ABC'[state.cues[c.id]] + '. ' + c.v[state.cues[c.id]].name : 'inte valt'}`
+						);
+					lines.push(
+						`- Tänkmusik: ${state.music !== undefined ? 'ABC'[state.music] + '. ' + MUSIC[state.music].name : 'inte valt'}`
+					);
+					for (const e of EXTRAS)
+						lines.push(`- ${e.name}: ${e.opts.find((o) => o[0] === state.extras[e.id])[1]}`);
+					lines.push(`- Standardvolym: ${state.volume} av 10`);
+					if (state.note.trim()) lines.push(`- Övrigt: ${state.note.trim()}`);
+					return lines.join('\n');
+				}
+				$('copy').addEventListener('click', async () => {
+					try {
+						await navigator.clipboard.writeText(summary());
+						$('status').textContent = 'Kopierat. Klistra in det i chatten.';
+					} catch (e) {
+						$('status').textContent = 'Kunde inte kopiera. Spara i stället.';
+					}
+				});
+
+				/* ---------- persistence ---------- */
+				let db = null,
+					saved = false;
+				function payload() {
+					return {
+						cues: { ...state.cues },
+						music: state.music ?? null,
+						extras: { ...state.extras },
+						volume: state.volume,
+						note: state.note,
+						savedAt: new Date().toLocaleString('sv-SE')
+					};
+				}
+				function dirty() {
+					if (saved) {
+						$('status').textContent = 'Ändrat sedan du sparade.';
+						saved = false;
+					}
+					window.claude?.hot?.snapshot?.(() => payload());
+				}
+				$('saveBtn').addEventListener('click', async () => {
+					if (!db) {
+						$('status').textContent =
+							'Kan inte spara här. Använd Kopiera valen och klistra in i chatten.';
+						return;
+					}
+					$('saveBtn').setAttribute('aria-disabled', 'true');
+					$('status').textContent = 'Sparar…';
+					try {
+						await db.doc('choices/current').set(payload());
+						saved = true;
+						$('status').textContent = 'Sparat! Säg till i chatten så läser jag dina val.';
+					} catch (e) {
+						$('status').textContent = 'Det gick inte att spara. Försök igen, eller kopiera valen.';
+					} finally {
+						$('saveBtn').removeAttribute('aria-disabled');
+					}
+				});
+				function boot(hot) {
+					restore(hot);
+					renderAll();
+					window.claude
+						?.use?.('db')
+						.then(async (d) => {
+							db = d;
+							if (!d) return;
+							const timer = setTimeout(() => {}, 10000);
+							try {
+								const s = await d.doc('choices/current').get();
+								if (s.exists && !hot?.cues) {
+									restore(s.data());
+									renderAll();
+									$('status').textContent = 'Dina sparade val är inlästa.';
+									saved = true;
+								}
+							} catch (e) {
+							} finally {
+								clearTimeout(timer);
+							}
+						})
+						.catch(() => {});
+				}
+				window.claude?.hot?.ready
+					? window.claude.hot.ready((d) => boot(d))
+					: boot(window.claude?.hot?.data ?? null);
+			}
+		</script>
+	</body>
+</html>
