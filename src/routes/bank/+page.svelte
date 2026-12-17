@@ -13,8 +13,9 @@
 		searchFinals,
 		usage
 	} from '$lib/bank/ops.ts';
+	import { issueText } from '$lib/bank/issueText.ts';
 	import { lastPlayedText } from '$lib/bank/relative.ts';
-	import type { BankCategory, BoardIssue, SavedBoard } from '$lib/bank/types.ts';
+	import type { BankCategory, SavedBoard } from '$lib/bank/types.ts';
 	import AdminGate from '$lib/bank-ui/AdminGate.svelte';
 	import SaveStatus from '$lib/bank-ui/SaveStatus.svelte';
 	import Confirm from '$lib/host/Confirm.svelte';
@@ -153,31 +154,11 @@
 					: t.page.removeBoardText
 	);
 
-	function issueText(b: SavedBoard, i: BoardIssue): string {
-		const catName = (id: string) => data?.categories.find((c) => c.id === id)?.name ?? '';
-		switch (i.kind) {
-			case 'name':
-				return t.issue.name;
-			case 'emptySlot':
-				return t.issue.emptySlot(i.round, i.slot);
-			case 'missing':
-				return t.issue.missing(i.round, i.slot);
-			case 'incomplete':
-				return t.issue.incomplete(i.round, i.slot, catName(i.categoryId));
-			case 'duplicate':
-				return t.issue.duplicate(catName(i.categoryId));
-			case 'finalMissing':
-				return t.issue.finalMissing;
-			case 'finalIncomplete':
-				return t.issue.finalIncomplete;
-		}
-	}
-
 	function boardStatus(b: SavedBoard): { ok: boolean; issue: string } {
 		if (!data) return { ok: false, issue: '' };
 		if (isStartable(data, b)) return { ok: true, issue: '' };
 		const first = boardIssues(data, b)[0];
-		return { ok: false, issue: first ? issueText(b, first) : '' };
+		return { ok: false, issue: first ? issueText(data, first) : '' };
 	}
 
 	function completeness(c: BankCategory): string {
