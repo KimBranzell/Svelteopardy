@@ -10,6 +10,8 @@
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
 	import Countdown from '$lib/ui/Countdown.svelte';
 	import JoinForm from '$lib/player/JoinForm.svelte';
+	import WagerForm from '$lib/player/WagerForm.svelte';
+	import FinalAnswerForm from '$lib/player/FinalAnswerForm.svelte';
 
 	const session = getSession();
 	const code = $derived(normalizeCode($page.params.code ?? '') ?? '');
@@ -161,28 +163,59 @@
 			</div>
 		</header>
 
-		<div class="zone">
-			<p class="err" role="alert">{buzzError ?? ''}</p>
-			<button
-				type="button"
-				class="buzzer {status}"
-				class:sending
-				class:enabled={face.enabled}
-				aria-disabled={face.enabled ? undefined : 'true'}
-				aria-busy={sending}
-				{onkeydown}
-				{onclick}
-				onpointerdown={(e) => {
-					if (e.pointerType === 'mouse' && e.button !== 0) return;
-					buzz();
-				}}
-				oncontextmenu={(e) => e.preventDefault()}
-			>
-				<span class="label">{face.label}</span>
-				{#if face.sub}<span class="sub">{face.sub}</span>{/if}
-			</button>
-		</div>
-		<p class="sr-only" aria-live="polite">{face.label}</p>
+		{#if view.hasControl && !view.prompt}
+			<p class="control" role="status">{player.control}</p>
+		{/if}
+
+		{#if view.prompt?.kind === 'wager'}
+			<div class="form">
+				<WagerForm kind="wager" min={view.prompt.min} max={view.prompt.max} />
+			</div>
+		{:else if view.prompt?.kind === 'finalWager'}
+			<div class="form">
+				<WagerForm
+					kind="finalWager"
+					min={view.prompt.min}
+					max={view.prompt.max}
+					current={view.prompt.current}
+					category={view.final?.category}
+				/>
+			</div>
+		{:else if view.prompt?.kind === 'finalAnswer'}
+			<div class="form">
+				<FinalAnswerForm
+					deadline={view.prompt.deadline}
+					current={view.prompt.current}
+					question={view.final?.question ?? null}
+					category={view.final?.category ?? null}
+				/>
+			</div>
+		{:else if view.phase === 'finalWagering' || view.phase === 'finalAnswering'}
+			<p class="notin" role="status">{player.final.notIn}</p>
+		{:else}
+			<div class="zone">
+				<p class="err" role="alert">{buzzError ?? ''}</p>
+				<button
+					type="button"
+					class="buzzer {status}"
+					class:sending
+					class:enabled={face.enabled}
+					aria-disabled={face.enabled ? undefined : 'true'}
+					aria-busy={sending}
+					{onkeydown}
+					{onclick}
+					onpointerdown={(e) => {
+						if (e.pointerType === 'mouse' && e.button !== 0) return;
+						buzz();
+					}}
+					oncontextmenu={(e) => e.preventDefault()}
+				>
+					<span class="label">{face.label}</span>
+					{#if face.sub}<span class="sub">{face.sub}</span>{/if}
+				</button>
+			</div>
+			<p class="sr-only" aria-live="polite">{face.label}</p>
+		{/if}
 	</main>
 {/if}
 
@@ -219,8 +252,8 @@
 	}
 
 	.screen {
-		display: grid;
-		grid-template-rows: auto 1fr;
+		display: flex;
+		flex-direction: column;
 		min-block-size: 100dvh;
 		padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
 		gap: var(--space-3);
@@ -297,7 +330,37 @@
 		font-weight: 500;
 	}
 
+	.control {
+		margin: 0;
+		padding: var(--space-2) var(--space-3);
+		border: 2px solid var(--color-tungsten);
+		border-radius: var(--radius-m);
+		background: var(--color-velvet-lit);
+		color: var(--color-tungsten);
+		font-family: var(--font-display);
+		font-size: var(--text-xl);
+		font-weight: 800;
+		letter-spacing: 0.03em;
+		text-align: center;
+		text-transform: uppercase;
+	}
+
+	.form {
+		padding-block-end: var(--space-5);
+	}
+
+	.notin {
+		margin: 0;
+		padding: var(--space-4);
+		border: 2px dashed var(--color-unlit-edge);
+		border-radius: var(--radius-l);
+		color: var(--color-dust);
+		font-size: var(--text-lg);
+		text-align: center;
+	}
+
 	.zone {
+		flex: 1;
 		display: grid;
 		grid-template-rows: auto 1fr;
 		gap: var(--space-2);
