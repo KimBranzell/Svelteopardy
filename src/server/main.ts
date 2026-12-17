@@ -227,7 +227,13 @@ export async function launch(o: LaunchOptions): Promise<LaunchedServer | null> {
 		return null;
 	}
 	const server = bound;
-	lock.setPort(server.port, server.instance);
+	try {
+		lock.setPort(server.port, server.instance);
+	} catch (err) {
+		await server.close();
+		lock.release();
+		throw err;
+	}
 	return {
 		...server,
 		releaseLock: lock.release,
@@ -294,6 +300,13 @@ async function main() {
 		return;
 	}
 	process.once('exit', server.releaseLock);
+	// Signals skip 'exit'. Closing the Windows console arrives as SIGHUP.
+	for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+		process.once(signal, () => {
+			server.releaseLock();
+			process.exit(0);
+		});
+	}
 	console.log(`Spelet körs på ${server.url}`);
 	for (const ip of lanAddresses()) console.log(`  I nätverket: http://${ip}:${server.port}`);
 	console.log('Spelet körs. Stäng det här fönstret för att avsluta.');

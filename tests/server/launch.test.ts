@@ -170,25 +170,33 @@ async function freePort(): Promise<number> {
 }
 
 test('two launches at once start one server', async () => {
-	const port = await freePort();
+	// A foreign app holds the preferred port, so both fall back: only the lock stops a second server.
+	const other = createHttpServer((_req, res) => res.end('nope'));
+	await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve));
+	const busy = (other.address() as AddressInfo).port;
 	const opened: string[][] = [[], []];
-	const results = await Promise.all(
-		[0, 1].map((i) =>
-			launch({
-				port,
-				host: '127.0.0.1',
-				assets: () => null,
-				dataDir: () => dir2,
-				open: (url) => opened[i]!.push(url)
-			})
-		)
-	);
-	const started = results.filter((r) => r !== null);
-	expect(started).toHaveLength(1);
-	t.servers.push(started[0]!);
-	const loser = results.findIndex((r) => r === null);
-	expect(opened[loser]).toEqual([`http://localhost:${started[0]!.port}`]);
-	expect(opened[1 - loser]).toEqual([]);
+	try {
+		const results = await Promise.all(
+			[0, 1].map((i) =>
+				launch({
+					port: busy,
+					host: '127.0.0.1',
+					assets: () => null,
+					dataDir: () => dir2,
+					open: (url) => opened[i]!.push(url)
+				})
+			)
+		);
+		const started = results.filter((r) => r !== null);
+		t.servers.push(...started);
+		expect(started).toHaveLength(1);
+		expect(started[0]!.port).not.toBe(busy);
+		const loser = results.findIndex((r) => r === null);
+		expect(opened[loser]).toEqual([`http://localhost:${started[0]!.port}`]);
+		expect(opened[1 - loser]).toEqual([]);
+	} finally {
+		await new Promise((resolve) => other.close(resolve));
+	}
 });
 
 test('a second launch finds the first through the lock when the port belongs to another app', async () => {

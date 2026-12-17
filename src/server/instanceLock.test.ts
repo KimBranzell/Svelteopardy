@@ -119,6 +119,38 @@ test('takes over an unreadable lock file', async () => {
 	expect(readLock().pid).toBe(process.pid);
 });
 
+test('reports running when another start wins the takeover of a stale lock', async () => {
+	writeLock({ pid: OTHER_PID, startedAt: 1 });
+	const WINNER = OTHER_PID + 1;
+	let checked = 0;
+	const res = await acquireInstanceLock(dir, {
+		...clock().deps,
+		// While we judge the dead pid stale, the other start takes over and writes its port.
+		isAlive: (pid) => {
+			if (pid === OTHER_PID && checked++ === 0)
+				writeLock({ pid: WINNER, startedAt: 2, port: 5004, instance: 'i-5' });
+			return pid === WINNER;
+		},
+		probe: async (port, instance) => port === 5004 && instance === 'i-5'
+	});
+	expect(res).toEqual({ kind: 'running', port: 5004 });
+	expect(readLock().pid).toBe(WINNER);
+});
+
+test('gives up with EEXIST when the lock keeps changing hands', async () => {
+	writeLock({ pid: OTHER_PID, startedAt: 0 });
+	let n = 0;
+	await expect(
+		acquireInstanceLock(dir, {
+			...clock().deps,
+			isAlive: () => {
+				writeLock({ pid: OTHER_PID, startedAt: ++n });
+				return false;
+			}
+		})
+	).rejects.toMatchObject({ code: 'EEXIST' });
+});
+
 test('release leaves a lock written by another pid in place', async () => {
 	const res = await acquireInstanceLock(dir);
 	if (res.kind !== 'acquired') throw new Error('expected acquired');

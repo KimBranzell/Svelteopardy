@@ -22,6 +22,8 @@ export interface LockDeps {
 type LockData = { pid: number; startedAt: number; port?: number; instance?: string };
 
 const STEP_MS = 250;
+/** Takeover rounds before giving up: each lost race to another start costs one. */
+const MAX_ROUNDS = 3;
 
 function defaultIsAlive(pid: number): boolean {
 	try {
@@ -54,38 +56,50 @@ export async function acquireInstanceLock(dir: string, deps: LockDeps = {}): Pro
 	const grace = deps.startupGraceMs ?? 10_000;
 	const file = join(dir, LOCK_FILE);
 
-	/** Decides about an existing lock: its owner runs (or is starting), or it is stale. */
-	const inspect = async (): Promise<{ running: number } | 'stale'> => {
+	/**
+	 * Decides about an existing lock: its owner runs (or is starting), or it is stale. A stale
+	 * verdict carries the contents judged (null: unreadable).
+	 */
+	const inspect = async (): Promise<{ running: number } | { stale: LockData | null }> => {
 		const deadline = now() + grace;
 		let unreadableOnce = false;
 		for (;;) {
 			const data = readLock(file);
 			if (!data) {
 				// The owner may be between creating the file and writing it: look once more.
-				if (unreadableOnce) return 'stale';
+				if (unreadableOnce) return { stale: null };
 				unreadableOnce = true;
 			} else {
 				if (data.port !== undefined && data.instance !== undefined) {
 					if (await probe(data.port, data.instance)) return { running: data.port };
 				}
-				if (!isAlive(data.pid)) return 'stale';
+				if (!isAlive(data.pid)) return { stale: data };
 			}
-			if (now() >= deadline) return 'stale';
+			if (now() >= deadline) return { stale: data };
 			await sleep(STEP_MS);
 		}
 	};
 
+	/** Deletes the lock only if it still holds what was judged stale (another start may have taken over). */
+	const removeIfUnchanged = (judged: LockData | null) => {
+		const current = readLock(file);
+		const same = judged
+			? current?.pid === judged.pid && current.startedAt === judged.startedAt
+			: current === null;
+		if (same) rmSync(file, { force: true });
+	};
+
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
-	for (let attempt = 0; ; attempt++) {
+	for (let round = 1; ; round++) {
 		const data: LockData = { pid: process.pid, startedAt: now() };
 		let fd: number;
 		try {
 			fd = openSync(file, 'wx', 0o600);
 		} catch (err) {
-			if ((err as NodeJS.ErrnoException).code !== 'EEXIST' || attempt > 0) throw err;
+			if ((err as NodeJS.ErrnoException).code !== 'EEXIST' || round > MAX_ROUNDS) throw err;
 			const found = await inspect();
-			if (found !== 'stale') return { kind: 'running', port: found.running };
-			rmSync(file, { force: true });
+			if ('running' in found) return { kind: 'running', port: found.running };
+			removeIfUnchanged(found.stale);
 			continue;
 		}
 		try {
