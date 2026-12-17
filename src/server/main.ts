@@ -24,7 +24,12 @@ import {
 import { dataDir as defaultDataDir, GAMES_FILE, readJson, writeJsonAtomic } from './persist.ts';
 import type { Registry, LiveGame } from './registry.ts';
 import { attachSockets } from './sockets.ts';
+import { fatalText, showFatal } from './fatal.ts';
 import { createStaticHandler, diskAssets, seaAssets, type AssetReader } from './static.ts';
+
+/** Injected by scripts/build-server.mjs; absent when running the source directly. */
+declare const __FESTQUIZ_VERSION__: string | undefined;
+const VERSION = typeof __FESTQUIZ_VERSION__ === 'string' ? __FESTQUIZ_VERSION__ : 'dev';
 
 export interface ServerOptions {
 	port: number;
@@ -125,7 +130,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 			const body = JSON.stringify({
 				app: 'festquiz',
 				instance,
-				version: 'dev',
+				version: VERSION,
 				lanUrls: lanAddresses().map((ip) => `http://${ip}:${boundPort}`),
 				port: boundPort
 			});
@@ -280,6 +285,8 @@ function openBrowser(url: string) {
 }
 
 async function main() {
+	process.title = 'Festquiz';
+	console.log(`Festquiz ${VERSION}`);
 	let assets = seaAssets();
 	if (!assets) {
 		// CJS bundle: dist/server.cjs (build/ beside it, or one level up); ESM: src/server/main.ts.
@@ -294,7 +301,13 @@ async function main() {
 	const open = (url: string) => {
 		if (process.env.FESTQUIZ_NO_OPEN !== '1') openBrowser(url);
 	};
-	const server = await launch({ port: 4747, assets, dataDir: defaultDataDir, open });
+	let server: LaunchedServer | null;
+	try {
+		server = await launch({ port: 4747, assets, dataDir: defaultDataDir, open });
+	} catch (err) {
+		showFatal(fatalText(err, defaultDataDir()));
+		process.exit(1);
+	}
 	if (!server) {
 		console.log('Festquiz körs redan på den här datorn. Öppnar det i webbläsaren.');
 		return;
@@ -328,7 +341,7 @@ function isEntry(): boolean {
 
 if (isEntry()) {
 	main().catch((err) => {
-		console.error(err);
+		showFatal(fatalText(err, defaultDataDir()));
 		process.exit(1);
 	});
 }
