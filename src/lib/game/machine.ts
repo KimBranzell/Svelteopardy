@@ -8,7 +8,8 @@ import type {
 	GameState,
 	Player,
 	ReduceResult,
-	Settings
+	Settings,
+	UndoEntry
 } from './types.ts';
 
 export function createGame(code: string, board: Board, settings?: Partial<Settings>): GameState {
@@ -43,7 +44,24 @@ export function valueAt(state: GameState, cell: CellRef): number {
 }
 
 function validCell(state: GameState, cell: CellRef): boolean {
-	return state.played[cell.category]?.[cell.row] !== undefined;
+	return (
+		Number.isInteger(cell.category) &&
+		Number.isInteger(cell.row) &&
+		state.played[cell.category]?.[cell.row] !== undefined
+	);
+}
+
+const UNDO_LIMIT = 20;
+
+/** Patch that records the current state as an undo entry (capped at UNDO_LIMIT). */
+function withUndo(state: GameState, patch: Partial<GameState>): Partial<GameState> {
+	const entry: UndoEntry = {
+		players: state.players,
+		phase: state.phase,
+		lockedOut: state.lockedOut,
+		played: state.played
+	};
+	return { ...patch, undo: [...state.undo, entry].slice(-UNDO_LIMIT) };
 }
 
 function canStillBuzz(players: Player[], lockedOut: string[]): boolean {
@@ -120,6 +138,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (!state.players.some((p) => p.id === action.playerId))
 				return reject(state, 'unknownPlayer');
 			if (phase.kind === 'answering') return reject(state, 'someoneAnswering');
+			if (phase.kind === 'open' && now >= phase.deadline) return reject(state, 'wrongPhase');
 			if (phase.kind === 'reading') {
 				// Documented exception: rejected, but the penalty is recorded in a new state.
 				const next = accept(state, {
@@ -146,24 +165,30 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (phase.kind !== 'answering') return reject(state, 'wrongPhase');
 			const value = valueAt(state, phase.cell);
 			if (action.correct) {
-				return accept(state, {
-					players: state.players.map((p) =>
-						p.id === phase.playerId ? { ...p, score: p.score + value } : p
-					),
-					phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: phase.playerId }
-				});
+				return accept(
+					state,
+					withUndo(state, {
+						players: state.players.map((p) =>
+							p.id === phase.playerId ? { ...p, score: p.score + value } : p
+						),
+						phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: phase.playerId }
+					})
+				);
 			}
 			const lockedOut = [...state.lockedOut, phase.playerId];
 			const players = state.players.map((p) =>
 				p.id === phase.playerId ? { ...p, score: p.score - value } : p
 			);
-			return accept(state, {
-				players,
-				lockedOut,
-				phase: canStillBuzz(players, lockedOut)
-					? { kind: 'open', cell: phase.cell, deadline: now + state.settings.buzzMs }
-					: { kind: 'revealed', cell: phase.cell, correctPlayerId: null }
-			});
+			return accept(
+				state,
+				withUndo(state, {
+					players,
+					lockedOut,
+					phase: canStillBuzz(players, lockedOut)
+						? { kind: 'open', cell: phase.cell, deadline: now + state.settings.buzzMs }
+						: { kind: 'revealed', cell: phase.cell, correctPlayerId: null }
+				})
+			);
 		}
 		case 'tick': {
 			const phase = state.phase;
@@ -186,12 +211,61 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const played = state.played.map((row, c) =>
 				row.map((v, r) => (c === phase.cell.category && r === phase.cell.row ? true : v))
 			);
+			return accept(
+				state,
+				withUndo(state, {
+					played,
+					phase: played.every((row) => row.every(Boolean))
+						? { kind: 'finished' }
+						: { kind: 'board' }
+				})
+			);
+		}
+		case 'adjustScore': {
+			if (!state.players.some((p) => p.id === action.playerId))
+				return reject(state, 'unknownPlayer');
+			if (!Number.isInteger(action.delta)) return reject(state, 'notAllowed');
+			if (action.delta === 0) return { state };
+			return accept(
+				state,
+				withUndo(state, {
+					players: state.players.map((p) =>
+						p.id === action.playerId ? { ...p, score: p.score + action.delta } : p
+					)
+				})
+			);
+		}
+		case 'undo': {
+			const entry = state.undo[state.undo.length - 1];
+			if (!entry) return reject(state, 'nothingToUndo');
+			// Ruling R15: never resurrect or delete players; only restore scores of current ones.
+			const players = state.players.map((p) => {
+				const old = entry.players.find((o) => o.id === p.id);
+				return old ? { ...p, score: old.score } : p;
+			});
+			const lockedOut = entry.lockedOut.filter((id) => players.some((p) => p.id === id));
+			let phase = entry.phase;
+			if (phase.kind === 'open') {
+				phase = { ...phase, deadline: now + state.settings.buzzMs };
+			} else if (phase.kind === 'answering') {
+				const answeringId = phase.playerId;
+				if (players.some((p) => p.id === answeringId))
+					phase = { ...phase, deadline: now + state.settings.answerMs };
+				else
+					phase = canStillBuzz(players, lockedOut)
+						? { kind: 'open', cell: phase.cell, deadline: now + state.settings.buzzMs }
+						: { kind: 'revealed', cell: phase.cell, correctPlayerId: null };
+			}
 			return accept(state, {
-				played,
-				phase: played.every((row) => row.every(Boolean)) ? { kind: 'finished' } : { kind: 'board' }
+				players,
+				lockedOut,
+				phase,
+				played: entry.played,
+				undo: state.undo.slice(0, -1)
 			});
 		}
 		case 'end':
+			if (state.phase.kind === 'finished') return { state };
 			return accept(state, { phase: { kind: 'finished' } });
 		default:
 			return reject(state, 'wrongPhase');

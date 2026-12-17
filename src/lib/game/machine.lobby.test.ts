@@ -110,9 +110,11 @@ describe('lobby', () => {
 		expect(on.players[0].connected).toBe(true);
 	});
 
-	test('not-yet-implemented actions are wrongPhase', () => {
+	test('undo with empty stack is nothingToUndo', () => {
 		const s = fresh();
-		expect(reduce(s, { type: 'undo' }, 0).error).toBe('wrongPhase');
+		const r = reduce(s, { type: 'undo' }, 0);
+		expect(r.error).toBe('nothingToUndo');
+		expect(r.state).toBe(s);
 	});
 });
 
