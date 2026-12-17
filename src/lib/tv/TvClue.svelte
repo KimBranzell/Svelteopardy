@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CurrentClueView, TvView } from '$lib/game/view.ts';
+	import type { CurrentClueView, TvView, WagerView } from '$lib/game/view.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { tv, ui } from '$lib/strings.ts';
 	import Countdown from '$lib/ui/Countdown.svelte';
@@ -30,6 +30,16 @@
 	);
 	const fmt = new Intl.NumberFormat('sv-SE');
 
+	// An insatsruta clue: the stake is public from wagerAnswering. The revealed view no longer
+	// carries it, so keep what this scene has already been shown for the result line.
+	let seen = $state<WagerView | null>(null);
+	$effect(() => {
+		if (view.wager && view.wager.amount !== null) seen = view.wager;
+	});
+	const stake = $derived(seen && seen.amount !== null ? seen.amount : null);
+	const stakeName = $derived(nameOf(seen?.playerId ?? null));
+	const wagerAnswering = $derived(view.phase === 'wagerAnswering');
+
 	// Spec §1: once the answer time has run out the TV says "Tiden ute" (the host still
 	// judges). No view arrives at that moment, so wake up once at the deadline.
 	let now = $state(Date.now());
@@ -54,6 +64,7 @@
 			case 'open':
 				return tv.status.open;
 			case 'answering':
+			case 'wagerAnswering':
 				return tv.status.answering(answering);
 			default:
 				return correct
@@ -92,12 +103,19 @@
 				{#if view.phase === 'answering' && timeUp}
 					<span class="mark">{tv.status.timeUp}</span>
 					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
-				{:else if view.phase === 'answering'}
+				{:else if view.phase === 'answering' || wagerAnswering}
 					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
+					{#if wagerAnswering && view.wager?.amount != null}
+						<span class="stake">{tv.wager.stake(view.wager.amount)}</span>
+					{/if}
 				{:else if revealed && correct}
 					<span class="mark">{tv.status.correct}</span>
 					<span class="who">{correct}</span>
-					<span class="gain">{tv.status.gain(clue.value)}</span>
+					<span class="gain">{tv.status.gain(stake ?? clue.value)}</span>
+				{:else if revealed && stake !== null}
+					<span class="mark">{tv.wager.wrong}</span>
+					<span class="who">{stakeName}</span>
+					<span class="loss">{`\u2212${stake}`}</span>
 				{:else}
 					{statusText}
 				{/if}
@@ -331,6 +349,18 @@
 		color: var(--color-tungsten);
 	}
 
+	.status .stake {
+		flex-basis: 100%;
+		font-size: 0.5em;
+		color: var(--color-wait);
+		letter-spacing: 0.06em;
+	}
+
+	.status .loss {
+		margin-inline-start: 0.3em;
+		color: var(--color-bad);
+	}
+
 	.status.answering .mark {
 		flex-basis: 100%;
 		font-size: 0.6em;
@@ -353,6 +383,10 @@
 	.status.bad {
 		color: var(--color-bad);
 		font-size: var(--tv-text-lg);
+	}
+
+	.status.bad .who {
+		color: var(--color-tungsten);
 	}
 
 	@media (prefers-reduced-motion: no-preference) {

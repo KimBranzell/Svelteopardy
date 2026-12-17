@@ -6,10 +6,12 @@
 	interface Props {
 		players: PublicPlayer[];
 		highlightId?: PlayerId;
+		/** Who picks the next tile: marked with a tag, not by colour alone. */
+		controlId?: PlayerId | null;
 		size: 'tv' | 'compact';
 	}
 
-	let { players, highlightId, size }: Props = $props();
+	let { players, highlightId, controlId = null, size }: Props = $props();
 
 	const fmt = new Intl.NumberFormat('sv-SE');
 </script>
@@ -22,6 +24,9 @@
 			<span class="score" class:negative={player.score < 0}>
 				{fmt.format(player.score)}<span class="sr-only">{` ${ui.points}`}</span>
 			</span>
+			{#if player.id === controlId}
+				<span class="tag">{ui.scoreline.controls}</span>
+			{/if}
 			{#if !player.connected}
 				<span class="status">
 					<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -51,6 +56,7 @@
 		grid-template-columns: minmax(0, 1fr) auto;
 		grid-template-areas:
 			'name score'
+			'tag tag'
 			'status status';
 		align-content: center;
 		align-items: baseline;
@@ -84,6 +90,22 @@
 		font-variant-numeric: tabular-nums lining-nums;
 		color: var(--color-tungsten);
 		text-shadow: var(--glow-text-soft);
+	}
+
+	.tag {
+		grid-area: tag;
+		justify-self: start;
+		margin-block-start: 0.25em;
+		padding: 0.1em 0.6em;
+		border-radius: var(--radius-pill);
+		background: var(--color-ice);
+		color: var(--color-night);
+		font-family: var(--font-display);
+		font-size: 0.75em;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		line-height: 1.3;
+		text-transform: uppercase;
 	}
 
 	.negative {
@@ -155,6 +177,7 @@
 		grid-template-areas:
 			'name'
 			'score'
+			'tag'
 			'status';
 		justify-items: center;
 		align-content: start;
@@ -188,6 +211,12 @@
 		justify-content: center;
 	}
 
+	.tv .tag {
+		justify-self: center;
+		margin-block-start: 0;
+		font-size: 0.85em;
+	}
+
 	/* Compact: phone and host */
 	.compact {
 		--gap: var(--space-2);
@@ -219,6 +248,12 @@
 
 		.lit::before {
 			background: Highlight;
+		}
+
+		.tag {
+			border: 1px solid CanvasText;
+			background: Canvas;
+			color: CanvasText;
 		}
 	}
 </style>

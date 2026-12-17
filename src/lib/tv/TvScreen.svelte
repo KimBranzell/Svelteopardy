@@ -8,8 +8,11 @@
 	import Scoreline from '$lib/ui/Scoreline.svelte';
 	import TvClue from './TvClue.svelte';
 	import TvCodeForm from './TvCodeForm.svelte';
+	import TvFinal from './TvFinal.svelte';
 	import TvFinished from './TvFinished.svelte';
 	import TvLobby from './TvLobby.svelte';
+	import TvRoundBreak from './TvRoundBreak.svelte';
+	import TvWager from './TvWager.svelte';
 
 	let { code }: { code: string } = $props();
 
@@ -67,9 +70,49 @@
 		if (!view) return 'none';
 		if (view.phase === 'lobby') return 'lobby';
 		if (view.phase === 'finished') return 'finished';
-		if (clue && ['reading', 'open', 'answering', 'revealed'].includes(view.phase))
+		if (view.phase === 'intermission') return 'break';
+		if (view.phase.startsWith('final')) return 'final';
+		if (clue && view.phase === 'wager') return `wager-${clue.cell.category}-${clue.cell.row}`;
+		if (clue && ['reading', 'open', 'answering', 'wagerAnswering', 'revealed'].includes(view.phase))
 			return `clue-${clue.cell.category}-${clue.cell.row}`;
 		return 'board';
+	});
+	const nameOf = (id: string | null | undefined) =>
+		view?.players.find((p) => p.id === id)?.name ?? '';
+	const controlName = $derived(view?.controlId ? nameOf(view.controlId) : null);
+
+	// One polite summary line for screen readers on the scenes that have no status line of their own.
+	const summary = $derived.by(() => {
+		if (!view) return '';
+		const f = view.final;
+		switch (view.phase) {
+			case 'board':
+				return tv.live.board(controlName);
+			case 'wager':
+				return tv.live.wager(nameOf(view.wager?.playerId));
+			case 'intermission':
+				return tv.live.roundBreak(view.round + 1, view.round + 2);
+			case 'finalCategory':
+				return tv.live.finalCategory(f?.category ?? '');
+			case 'finalWagering': {
+				const done = f?.wageredIds.length ?? 0;
+				const total = view.players.filter(
+					(p) => p.score > 0 || f?.wageredIds.includes(p.id)
+				).length;
+				return tv.live.finalWagering(done, total);
+			}
+			case 'finalAnswering':
+				return tv.live.finalAnswering;
+			case 'finalReveal': {
+				const r = f?.reveal;
+				if (!r) return '';
+				return r.correct === null
+					? tv.live.finalReveal(nameOf(r.playerId))
+					: tv.live.finalJudged(nameOf(r.playerId), r.correct);
+			}
+			default:
+				return '';
+		}
 	});
 </script>
 
@@ -82,21 +125,41 @@
 		<main class="center"><p class="wait" role="status">{tv.connecting}</p></main>
 	{:else}
 		{#key scene}
-			<main class="scene {scene.startsWith('clue') ? 'clue' : scene}">
+			<main class="scene {scene.startsWith('clue') ? 'clue' : scene.split('-')[0]}">
 				{#if view.phase === 'lobby'}
 					<TvLobby {view} />
 				{:else if view.phase === 'finished'}
 					<TvFinished {view} />
+				{:else if view.phase === 'intermission'}
+					<TvRoundBreak {view} />
+				{:else if view.final && scene === 'final'}
+					<TvFinal {view} final={view.final} />
+				{:else if clue && scene.startsWith('wager')}
+					<TvWager {view} {clue} />
 				{:else if clue && scene.startsWith('clue')}
 					<TvClue {view} {clue} />
 				{:else}
 					<h1 class="sr-only">{tv.scene.board}</h1>
 					<div class="board"><BoardGrid board={view.board} size="tv" /></div>
-					<div class="scores"><Scoreline players={view.players} size="tv" /></div>
+					<div class="bar">
+						{#if controlName}
+							<p class="picks">{tv.control.picks(controlName)}</p>
+						{:else}
+							<span></span>
+						{/if}
+						{#if view.roundCount > 1}
+							<p class="round">{tv.control.round(view.round + 1, view.roundCount)}</p>
+						{/if}
+					</div>
+					<div class="scores">
+						<Scoreline players={view.players} size="tv" controlId={view.controlId} />
+					</div>
 				{/if}
 			</main>
 		{/key}
 	{/if}
+
+	<p class="sr-only" role="status">{summary}</p>
 
 	{#if session.status !== 'online' && view}
 		<div class="conn" role="status">
@@ -137,8 +200,38 @@
 
 	.scene.board {
 		display: grid;
-		grid-template-rows: minmax(0, 1fr) auto;
-		gap: 2.4vh;
+		grid-template-rows: minmax(0, 1fr) auto auto;
+		gap: 1.6vh;
+	}
+
+	.bar {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 3vw;
+		padding-inline: 0.6vw;
+	}
+
+	.picks {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: var(--tv-text-lg);
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--color-ice);
+		text-shadow: 0 0 0.5em rgb(127 227 240 / 0.45);
+	}
+
+	.round {
+		margin: 0;
+		margin-inline-start: auto;
+		font-size: var(--tv-text-sm);
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-dust);
 	}
 
 	.board,
@@ -152,7 +245,10 @@
 		}
 
 		.scene.lobby,
-		.scene.finished {
+		.scene.finished,
+		.scene.break,
+		.scene.final,
+		.scene.wager {
 			animation: fade-up var(--dur-scene) var(--ease-out) both;
 		}
 	}

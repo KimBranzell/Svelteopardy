@@ -30,12 +30,18 @@
 			</li>
 		{/each}
 	</ol>
+	{#if view.final}
+		<p class="final">
+			<span class="fl">{tv.final.played(view.final.category)}</span>
+			{#if view.final.answer}<span>{tv.final.correctAnswer}: {view.final.answer}</span>{/if}
+		</p>
+	{/if}
 </div>
 
 <style>
 	.finished {
 		display: grid;
-		grid-template-rows: auto minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr) auto;
 		justify-items: center;
 		gap: 3vh;
 		block-size: 100%;
@@ -122,6 +128,23 @@
 		font-weight: 800;
 		font-variant-numeric: tabular-nums lining-nums;
 		text-shadow: var(--glow-text-soft);
+	}
+
+	.final {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.4vh 2.4vw;
+		margin: 0;
+		font-size: var(--tv-text-sm);
+		font-weight: 600;
+		color: var(--color-dust);
+	}
+
+	.fl {
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--color-ice);
 	}
 
 	.neg {

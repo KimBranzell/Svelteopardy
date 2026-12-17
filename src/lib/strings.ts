@@ -53,6 +53,7 @@ export const ui = {
 	},
 	scoreline: {
 		label: 'Poängställning',
+		controls: 'Väljer',
 		disconnected: 'frånkopplad'
 	},
 	connection: {
@@ -366,7 +367,61 @@ export const tv = {
 		rank: (n: number) => `Plats ${n}`,
 		and: ' och '
 	},
-	offline: 'Tappade kontakten. Försöker igen…'
+	offline: 'Tappade kontakten. Försöker igen…',
+	control: {
+		picks: (name: string) => `${name} väljer`,
+		round: (n: number, count: number) => (count > 1 ? `Omgång ${n} av ${count}` : 'Omgång 1')
+	},
+	wager: {
+		title: 'Insats!',
+		sets: (name: string) => `${name} sätter sin insats`,
+		forPoints: (category: string, value: number) => `${category} för ${value} poäng`,
+		stake: (n: number) => `Insats ${n} poäng`,
+		answering: (name: string) => `${name} svarar`,
+		wins: (name: string, n: number) => `${name} vann ${n} poäng`,
+		loses: (name: string, n: number) => `${name} förlorade ${n} poäng`,
+		right: 'Rätt!',
+		wrong: 'Fel svar',
+		noOne: 'Ingen fick poäng'
+	},
+	round: {
+		done: (n: number) => `Omgång ${n} klar`,
+		next: (n: number) => `Omgång ${n}`,
+		standings: 'Ställning',
+		soon: 'Brädet fylls på strax'
+	},
+	final: {
+		title: 'Final',
+		category: 'Kategori',
+		wagering: 'Insatser',
+		answering: 'Skriv ditt svar',
+		waiting: 'Väntar',
+		done: 'Klar',
+		answered: 'Har svarat',
+		notAnswered: 'Har inte svarat',
+		wageredLabel: 'Har satt insats',
+		notWageredLabel: 'Har inte satt insats',
+		everyone: 'Alla har satt insats',
+		answeredBy: (name: string) => `${name} svarade`,
+		emptyAnswer: '(inget svar)',
+		correctAnswer: 'Rätt svar',
+		right: 'Rätt!',
+		wrong: 'Fel',
+		stake: (n: number) => `Insats ${n} poäng`,
+		newScore: 'Ny poäng',
+		played: (category: string) => `Final: ${category}`,
+		noFinal: 'Spelet har ingen final.'
+	},
+	live: {
+		board: (name: string | null) => (name ? `Spelbräde. ${name} väljer.` : 'Spelbräde.'),
+		wager: (name: string) => `Insats! ${name} sätter sin insats.`,
+		roundBreak: (done: number, next: number) => `Omgång ${done} klar. Omgång ${next} börjar strax.`,
+		finalCategory: (category: string) => `Final. Kategori: ${category}.`,
+		finalWagering: (n: number, total: number) => `Final. ${n} av ${total} har satt insats.`,
+		finalAnswering: 'Final. Frågan visas. 30 sekunder att svara.',
+		finalReveal: (name: string) => `Final. ${name} avslöjas.`,
+		finalJudged: (name: string, correct: boolean) => `${name} svarade ${correct ? 'rätt' : 'fel'}.`
+	}
 } as const;
 
 export const bank = {
