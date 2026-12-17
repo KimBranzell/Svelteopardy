@@ -86,7 +86,7 @@ async function run() {
 	const url = await new Promise((done) => {
 		const check = () => {
 			// Whole lines only: a pipe read can end in the middle of the port.
-			const m = output.match(/^Spelet körs på (http:\/\/localhost:\d+)\r?$/m);
+			const m = output.match(/^Spelet körs på (http:\/\/localhost:\d+)\r?\n/m);
 			if (m) done(m[1]);
 		};
 		child.stdout.on('data', check);
