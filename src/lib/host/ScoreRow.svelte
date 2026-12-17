@@ -11,8 +11,9 @@
 		view: HostView;
 		onadjust: (playerId: string, delta: number) => Promise<void>;
 		onremove: (playerId: string) => void;
+		oncontrol: (playerId: string) => void;
 	}
-	let { view, onadjust, onremove }: Props = $props();
+	let { view, onadjust, onremove, oncontrol }: Props = $props();
 
 	const id = uid('score');
 	const fmt = new Intl.NumberFormat('sv-SE');
@@ -21,6 +22,8 @@
 	let amount = $state('');
 	let error = $state<string | null>(null);
 	const target = $derived(view.players.find((p) => p.id === targetId) ?? null);
+	// The server accepts setControl in any phase except lobby and finished.
+	const canControl = $derived(view.phase !== 'lobby' && view.phase !== 'finished');
 	let confirm = $state<Confirm>();
 	let removing = $state<{ id: string; name: string } | null>(null);
 
@@ -81,6 +84,8 @@
 				{#if !p.connected}<span>{ui.scoreline.disconnected}</span>{/if}
 				{#if answering}<span>{host.phase.answering}</span>{/if}
 				{#if correct}<span>{host.score.correctTag}</span>{/if}
+				{#if p.id === view.controlId && view.phase === 'board'}<span>{host.round.controlTag}</span
+					>{/if}
 				{#if view.lockedOut.includes(p.id) && (view.phase === 'reading' || view.phase === 'open' || view.phase === 'answering')}
 					<span>{host.panel.lockedOut}</span>
 				{/if}
@@ -138,6 +143,23 @@
 			</div>
 		</div>
 		<p id="{id}-err" class="err" aria-live="polite">{error ?? ''}</p>
+		{#if canControl}
+			<div class="row">
+				{#if target.id === view.controlId}
+					<p class="cur">{host.round.hasControl(target.name)}</p>
+				{:else}
+					<Button
+						variant="secondary"
+						aria-disabled={saving ? 'true' : undefined}
+						onclick={() => {
+							if (saving) return;
+							dialog?.close();
+							oncontrol(target.id);
+						}}>{host.round.giveControl(target.name)}</Button
+					>
+				{/if}
+			</div>
+		{/if}
 		<div class="row end">
 			<Button variant="ghost" onclick={() => dialog?.close()}>{host.score.close}</Button>
 			<Button

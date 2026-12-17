@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { HostView } from '../game/view.ts';
+	import type { PlayOptions } from '../game/types.ts';
 	import { MIN_PLAYERS } from '../game/constants.ts';
 	import type { LanInfo } from '../client/lan.ts';
 	import { host, ui } from '../strings.ts';
@@ -11,7 +12,7 @@
 		view: HostView;
 		lan: LanInfo;
 		onchoose: (url: string) => void;
-		onstart: () => void;
+		onstart: (options: PlayOptions) => void;
 		onremove: (id: string, name: string) => void;
 		busy: boolean;
 	}
@@ -21,6 +22,12 @@
 	const playerUrl = $derived(`${lan.base}/${view.code}`);
 	const tvUrl = $derived(`${lan.base}/tv/${view.code}`);
 	const canStart = $derived(view.players.length >= MIN_PLAYERS);
+
+	// Everything the board offers is on by default; the host opts out.
+	let twoRounds = $state<boolean | null>(null);
+	let withFinal = $state<boolean | null>(null);
+	const rounds2 = $derived(view.available.rounds2 && (twoRounds ?? true));
+	const final = $derived(view.available.final && (withFinal ?? true));
 </script>
 
 <section class="lobby" aria-labelledby="{id}-h">
@@ -84,8 +91,47 @@
 				{/each}
 			</ul>
 		{/if}
+		<fieldset class="opts">
+			<legend>{host.lobby.options}</legend>
+			<label class="opt">
+				<input
+					type="radio"
+					name="{id}-rounds"
+					checked={!rounds2}
+					onchange={() => (twoRounds = false)}
+				/>
+				<span>{host.lobby.oneRound}</span>
+			</label>
+			<label class="opt">
+				<input
+					type="radio"
+					name="{id}-rounds"
+					checked={rounds2}
+					disabled={!view.available.rounds2}
+					aria-describedby={view.available.rounds2 ? undefined : `${id}-r2`}
+					onchange={() => (twoRounds = true)}
+				/>
+				<span>{host.lobby.twoRounds}</span>
+			</label>
+			{#if !view.available.rounds2}<p id="{id}-r2" class="why">{host.lobby.noRound2}</p>{/if}
+			<label class="opt">
+				<input
+					type="checkbox"
+					checked={final}
+					disabled={!view.available.final}
+					aria-describedby={view.available.final ? undefined : `${id}-fin`}
+					onchange={(e) => (withFinal = e.currentTarget.checked)}
+				/>
+				<span>{host.lobby.withFinal}</span>
+			</label>
+			{#if !view.available.final}<p id="{id}-fin" class="why">{host.lobby.noFinal}</p>{/if}
+		</fieldset>
 		<p class="status" role="status">{canStart ? host.lobby.ready : host.lobby.needTwo}</p>
-		<Button size="lg" disabled={!canStart || busy} onclick={onstart}>{host.lobby.startGame}</Button>
+		<Button
+			size="lg"
+			disabled={!canStart || busy}
+			onclick={() => onstart({ rounds: rounds2 ? 2 : 1, final })}>{host.lobby.startGame}</Button
+		>
 	</div>
 </section>
 
@@ -144,7 +190,37 @@
 		cursor: pointer;
 	}
 
-	.net input {
+	.opts {
+		display: grid;
+		gap: var(--space-1);
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-m);
+	}
+
+	.opt {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-block-size: var(--target-min);
+		cursor: pointer;
+	}
+
+	.opt:has(input:disabled) {
+		color: var(--color-faint);
+		cursor: default;
+	}
+
+	.why {
+		margin: 0;
+		padding-inline-start: calc(1.25rem + var(--space-3));
+		font-size: var(--text-sm);
+		color: var(--color-dust);
+	}
+
+	.net input,
+	.opt input {
 		inline-size: 1.25rem;
 		block-size: 1.25rem;
 		accent-color: var(--color-ice);

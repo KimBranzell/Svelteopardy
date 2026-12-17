@@ -1,16 +1,20 @@
 <script lang="ts">
 	import type { CellRef } from '../game/types.ts';
 	import type { BoardView } from '../game/view.ts';
-	import { ui } from '../strings.ts';
+	import { host, ui } from '../strings.ts';
 	import { uid } from './uid.ts';
 
 	interface Props {
 		board: BoardView;
 		onSelect?: (cell: CellRef) => void;
 		size: 'tv' | 'host';
+		/** Host view only: where the wager tiles (insatsrutor) are. Never passed on the TV. */
+		wagerCells?: CellRef[];
 	}
 
-	let { board, onSelect, size }: Props = $props();
+	let { board, onSelect, size, wagerCells = [] }: Props = $props();
+	const isWager = (c: number, r: number) =>
+		size === 'host' && wagerCells.some((w) => w.category === c && w.row === r);
 
 	const id = uid('board');
 	const interactive = $derived(onSelect !== undefined);
@@ -33,6 +37,7 @@
 			</div>
 			{#each board.values as value, r (r)}
 				{@const played = board.played[c]?.[r] ?? false}
+				{@const wager = !played && isWager(c, r)}
 				{#if interactive}
 					<button
 						type="button"
@@ -43,10 +48,18 @@
 						disabled={played}
 						aria-label={played
 							? `${ui.board.tile(category, value)}, ${ui.board.played}`
-							: ui.board.tile(category, value)}
+							: wager
+								? `${ui.board.tile(category, value)}, ${host.round.wagerTile}`
+								: ui.board.tile(category, value)}
 						onclick={() => onSelect?.({ category: c, row: r })}
 					>
 						{#if !played}<span class="value">{value}</span>{/if}
+						{#if wager}
+							<svg class="wager" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+								<path d="M8 1 15 8 8 15 1 8Z" />
+								<path d="M8 4.5v4M8 10.5v1" />
+							</svg>
+						{/if}
 					</button>
 				{:else}
 					<div class="tile" class:played style:--c={c} style:--r={r}>
@@ -54,6 +67,13 @@
 							<span class="sr-only">{value} {ui.points}, {ui.board.played}</span>
 						{:else}
 							<span class="value">{value}</span><span class="sr-only">{` ${ui.points}`}</span>
+							{#if wager}
+								<svg class="wager" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+									<path d="M8 1 15 8 8 15 1 8Z" />
+									<path d="M8 4.5v4M8 10.5v1" />
+								</svg>
+								<span class="sr-only">{host.round.wagerTile}</span>
+							{/if}
 						{/if}
 					</div>
 				{/if}
@@ -254,6 +274,19 @@
 	.host .value {
 		font-size: var(--text-xl);
 		text-shadow: var(--glow-text-soft);
+	}
+
+	.wager {
+		position: absolute;
+		inset-block-end: 4px;
+		inset-inline-end: 4px;
+		inline-size: 1rem;
+		block-size: 1rem;
+		fill: none;
+		stroke: var(--color-ice);
+		stroke-width: 1.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	button.tile:not(:disabled) {

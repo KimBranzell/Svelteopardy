@@ -5,6 +5,10 @@
 	import { host } from '../strings.ts';
 	import Button from '../ui/Button.svelte';
 	import Countdown from '../ui/Countdown.svelte';
+	import { tick } from 'svelte';
+	import FinalPanel from './FinalPanel.svelte';
+	import RoundBreak from './RoundBreak.svelte';
+	import WagerPanel from './WagerPanel.svelte';
 
 	interface Props {
 		view: HostView;
@@ -25,27 +29,51 @@
 		const top = Math.max(...view.players.map((p) => p.score));
 		return view.players.filter((p) => p.score === top).map((p) => p.name);
 	});
-	const headline = $derived(
-		phase === 'answering'
-			? `${answeringName} ${host.phase.answering}`
-			: phase === 'revealed'
-				? view.correctPlayerId
+	const headline = $derived.by(() => {
+		switch (phase) {
+			case 'answering':
+				return `${answeringName} ${host.phase.answering}`;
+			case 'wagerAnswering':
+				return `${answeringName} ${host.phase.wagerAnswering}`;
+			case 'revealed':
+				return view.correctPlayerId
 					? host.panel.correctBy(nameOf(view.correctPlayerId))
 					: view.timedOut
 						? host.panel.timeUp
-						: host.panel.nobody
-				: phase === 'finished'
-					? host.phase.finished
-					: host.phase[phase as 'board' | 'reading' | 'open']
+						: host.panel.nobody;
+			case 'board':
+				return view.controlId ? host.round.controls(nameOf(view.controlId)) : host.phase.board;
+			default:
+				return host.phase[phase as keyof typeof host.phase];
+		}
+	});
+	const inFinal = $derived(phase.startsWith('final'));
+	const judging = $derived(phase === 'answering' || phase === 'wagerAnswering');
+	const roundLabel = $derived(
+		view.roundCount > 1 && !inFinal && phase !== 'finished' && phase !== 'lobby'
+			? host.round.label(view.round + 1, view.roundCount)
+			: null
 	);
+	let root = $state<HTMLElement>();
+	// Focus lands on the primary action of each new panel (and of the next final step).
+	const focusKey = $derived(
+		phase === 'wager' || phase === 'wagerAnswering' || phase === 'intermission' || inFinal
+			? `${phase}|${view.final?.reveal?.playerId ?? ''}|${view.final?.reveal?.correct ?? ''}`
+			: ''
+	);
+	$effect(() => {
+		if (!focusKey) return;
+		tick().then(() => root?.querySelector<HTMLElement>('[data-primary]')?.focus());
+	});
 	// The deadline mirrors server state; totalMs is only the ring's scale.
 	const total = $derived(phase === 'answering' ? view.settings.answerMs : view.settings.buzzMs);
 </script>
 
-<section class="panel" aria-label={host.panel.label}>
+<section class="panel" aria-label={host.panel.label} bind:this={root}>
+	{#if roundLabel}<p class="label">{roundLabel}</p>{/if}
 	<p class="phase" role="status">{headline}</p>
 
-	{#if view.clue && phase !== 'board' && phase !== 'finished'}
+	{#if view.clue && phase !== 'board' && phase !== 'finished' && phase !== 'intermission'}
 		<p class="meta">
 			{view.clue.category} <span aria-hidden="true">·</span>
 			<span class="val">{view.clue.value}</span>
@@ -56,6 +84,16 @@
 			<p class="label">{host.panel.answer}</p>
 			<p class="answer">{view.clue.answer}</p>
 		</div>
+	{/if}
+
+	{#if phase === 'wager' || phase === 'wagerAnswering'}
+		<WagerPanel {view} {busy} {onact} />
+	{/if}
+	{#if phase === 'intermission'}
+		<RoundBreak {view} {busy} {onact} />
+	{/if}
+	{#if inFinal}
+		<FinalPanel {view} {offset} {busy} {onact} />
 	{/if}
 
 	{#if phase === 'open' || phase === 'answering'}
@@ -96,13 +134,14 @@
 				{host.panel.openBuzzers} <kbd aria-hidden="true">{host.panel.keys.openBuzzers}</kbd>
 			</Button>
 		{/if}
-		{#if phase === 'answering'}
+		{#if judging}
 			<div class="judge">
 				<Button
 					size="lg"
 					class="right"
+					data-primary={phase === 'wagerAnswering' ? '' : undefined}
 					aria-keyshortcuts="R"
-					disabled={busy}
+					aria-disabled={busy ? 'true' : undefined}
 					onclick={() => onact(judge(view, true))}
 				>
 					{host.panel.correct} <kbd aria-hidden="true">{host.panel.keys.correct}</kbd>
@@ -111,14 +150,14 @@
 					size="lg"
 					variant="danger"
 					aria-keyshortcuts="F"
-					disabled={busy}
+					aria-disabled={busy ? 'true' : undefined}
 					onclick={() => onact(judge(view, false))}
 				>
 					{host.panel.wrong} <kbd aria-hidden="true">{host.panel.keys.wrong}</kbd>
 				</Button>
 			</div>
 		{/if}
-		{#if phase === 'reading' || phase === 'open' || phase === 'answering'}
+		{#if phase === 'reading' || phase === 'open' || judging || phase === 'wager'}
 			<Button
 				variant="secondary"
 				aria-keyshortcuts="Escape"
@@ -145,7 +184,8 @@
 				disabled={busy || !view.canUndo}
 				onclick={() => onact({ type: 'undo' })}
 			>
-				{host.panel.undo} <kbd aria-hidden="true">{host.panel.keys.undo}</kbd>
+				{inFinal ? host.panel.undoFinal : host.panel.undo}
+				<kbd aria-hidden="true">{host.panel.keys.undo}</kbd>
 			</Button>
 		{/if}
 	</div>

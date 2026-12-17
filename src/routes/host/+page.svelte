@@ -175,7 +175,7 @@
 					{view}
 					lan={lan.info}
 					onchoose={lan.choose}
-					onstart={() => act({ type: 'start' })}
+					onstart={(options) => act({ type: 'start', options })}
 					onremove={(id) => remove(id)}
 					{busy}
 				/>
@@ -185,12 +185,18 @@
 					<div class="left">
 						<BoardGrid
 							board={view.board}
+							wagerCells={view.wagerCells}
 							size="host"
 							onSelect={view.phase === 'board'
 								? (cell) => act({ type: 'select', cell })
 								: undefined}
 						/>
-						<ScoreRow {view} onadjust={adjust} onremove={(id) => remove(id)} />
+						<ScoreRow
+							{view}
+							onadjust={adjust}
+							onremove={(id) => remove(id)}
+							oncontrol={(playerId) => act({ type: 'setControl', playerId })}
+						/>
 					</div>
 					<div class="side">
 						<Panel {view} offset={session.offset()} {pending} {error} {busy} onact={act} />
@@ -208,6 +214,8 @@
 		base={lan.info.base}
 		{local}
 		finished={view.phase === 'finished'}
+		canEndRound={view.phase === 'board'}
+		onendround={() => act({ type: 'endRound' })}
 		{call}
 		onend={() => act({ type: 'end' })}
 		onrevoke={revokeDevices}

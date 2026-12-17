@@ -131,6 +131,38 @@ describe('keymap', () => {
 		expect(km.handle('f', a, 0)).toEqual({ type: 'judge', correct: false, expect: 'p1' });
 	});
 
+	test('r/f judge a wager clue and an unjudged final reveal step', () => {
+		const km = createKeymap();
+		const w = view('wagerAnswering', { answeringPlayerId: 'p2' });
+		expect(km.handle('r', w, 0)).toEqual({ type: 'judge', correct: true, expect: 'p2' });
+		const reveal = (correct: boolean | null) =>
+			view('finalReveal', {
+				final: {
+					category: 'K',
+					question: 'Q',
+					wageredIds: [],
+					answeredIds: [],
+					answer: 'A',
+					reveal: { playerId: 'p3', answer: 'x', correct, wager: 50 }
+				}
+			});
+		expect(km.handle('f', reveal(null), 0)).toEqual({
+			type: 'judge',
+			correct: false,
+			expect: 'p3'
+		});
+		// already judged: the keys do nothing until "Nästa spelare"
+		expect(km.handle('r', reveal(true), 0)).toBeNull();
+		expect(km.handle('r', view('wager'), 0)).toBeNull();
+		expect(km.handle('r', view('intermission'), 0)).toBeNull();
+	});
+
+	test('escape also reveals a wager clue', () => {
+		const km = createKeymap();
+		for (const p of ['wager', 'wagerAnswering'] as const)
+			expect(km.handle('Escape', view(p), 0)).toEqual({ type: 'reveal' });
+	});
+
 	test('modifier-free only: unknown keys do nothing', () => {
 		const km = createKeymap();
 		expect(km.handle('x', view('answering'), 0)).toBeNull();

@@ -10,16 +10,20 @@
 		base: string;
 		local: boolean;
 		finished: boolean;
+		/** The board is showing, so the round can be ended. */
+		canEndRound: boolean;
+		onendround: () => void;
 		call: (event: string, payload?: unknown) => Promise<object>;
 		onend: () => void;
 		/** Disconnects every other host device (loopback only). */
 		onrevoke: () => Promise<void>;
 	}
-	let { base, local, finished, call, onend, onrevoke }: Props = $props();
+	let { base, local, finished, canEndRound, onendround, call, onend, onrevoke }: Props = $props();
 
 	let dialog = $state<Dialog>();
 	let endConfirm = $state<Confirm>();
 	let quitConfirm = $state<Confirm>();
+	let endRoundConfirm = $state<Confirm>();
 	let revokeConfirm = $state<Confirm>();
 	let notice = $state<string | null>(null);
 	let pairPath = $state<string | null>(null);
@@ -111,6 +115,15 @@
 		</section>
 	{/if}
 	<div class="row">
+		{#if canEndRound}
+			<Button
+				variant="danger"
+				onclick={() => {
+					dialog?.close();
+					endRoundConfirm?.show();
+				}}>{host.round.endRound}</Button
+			>
+		{/if}
 		{#if !finished}
 			<Button
 				variant="danger"
@@ -140,6 +153,13 @@
 	text={host.menu.endConfirm}
 	confirmLabel={host.menu.confirmYes}
 	onconfirm={onend}
+/>
+<Confirm
+	bind:this={endRoundConfirm}
+	title={host.round.endRound}
+	text={host.round.endRoundConfirm}
+	confirmLabel={host.round.endRoundYes}
+	onconfirm={onendround}
 />
 <Confirm
 	bind:this={revokeConfirm}

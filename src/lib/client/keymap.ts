@@ -13,8 +13,21 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 /** Judge the player the host sees answering (the server rejects it if that changed). */
 export function judge(view: HostView, correct: boolean): Action {
-	const id = view.answeringPlayerId;
+	const id = view.phase === 'finalReveal' ? view.final?.reveal?.playerId : view.answeringPlayerId;
 	return id ? { type: 'judge', correct, expect: id } : { type: 'judge', correct };
+}
+
+/** R/F judge the player answering, a wager clue, or an unjudged final reveal step. */
+export function canJudge(view: HostView): boolean {
+	switch (view.phase) {
+		case 'answering':
+		case 'wagerAnswering':
+			return true;
+		case 'finalReveal':
+			return view.final?.reveal != null && view.final.reveal.correct === null;
+		default:
+			return false;
+	}
 }
 
 /**
@@ -59,7 +72,13 @@ export function createKeymap() {
 				pendingCol = null;
 				return null;
 			}
-			if (phase === 'reading' || phase === 'open' || phase === 'answering')
+			if (
+				phase === 'reading' ||
+				phase === 'open' ||
+				phase === 'answering' ||
+				phase === 'wager' ||
+				phase === 'wagerAnswering'
+			)
 				return { type: 'reveal' };
 			if (phase === 'revealed') return { type: 'backToBoard' };
 			return null;
@@ -71,10 +90,10 @@ export function createKeymap() {
 				return phase === 'reading' ? { type: 'openBuzzers' } : null;
 			case 'r':
 			case 'R':
-				return phase === 'answering' ? judge(view, true) : null;
+				return canJudge(view) ? judge(view, true) : null;
 			case 'f':
 			case 'F':
-				return phase === 'answering' ? judge(view, false) : null;
+				return canJudge(view) ? judge(view, false) : null;
 			case 'z':
 			case 'Z':
 				// Ångra is hidden once the game is over; the key must not undo the ending.
