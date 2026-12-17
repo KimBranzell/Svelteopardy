@@ -96,9 +96,7 @@
 				return tv.live.finalCategory(f?.category ?? '');
 			case 'finalWagering': {
 				const done = f?.wageredIds.length ?? 0;
-				const total = view.players.filter(
-					(p) => p.score > 0 || f?.wageredIds.includes(p.id)
-				).length;
+				const total = f?.playerIds.length ?? 0;
 				return tv.live.finalWagering(done, total);
 			}
 			case 'finalAnswering':

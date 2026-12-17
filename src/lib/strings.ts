@@ -1,5 +1,6 @@
 import { CLUES_PER_CATEGORY } from './bank/limits.ts';
 import type { ErrorCode } from './game/types.ts';
+import { FINAL_ANSWER_MS } from './game/constants.ts';
 
 const UNNAMED_CATEGORY = 'Namnlös kategori';
 
@@ -418,7 +419,7 @@ export const tv = {
 		roundBreak: (done: number, next: number) => `Omgång ${done} klar. Omgång ${next} börjar strax.`,
 		finalCategory: (category: string) => `Final. Kategori: ${category}.`,
 		finalWagering: (n: number, total: number) => `Final. ${n} av ${total} har satt insats.`,
-		finalAnswering: 'Final. Frågan visas. 30 sekunder att svara.',
+		finalAnswering: `Final. Frågan visas. ${FINAL_ANSWER_MS / 1000} sekunder att svara.`,
 		finalReveal: (name: string) => `Final. ${name} avslöjas.`,
 		finalJudged: (name: string, correct: boolean) => `${name} svarade ${correct ? 'rätt' : 'fel'}.`
 	}

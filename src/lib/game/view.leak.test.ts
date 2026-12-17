@@ -121,6 +121,29 @@ describe('view leak guard', () => {
 		expect(hostView(wager, 0).clue?.question).toBe(wagerClue.question);
 	});
 
+	test('revealed keeps the public stake and who set it, after a correct and a wrong answer', () => {
+		const answering = walk().find((s) => kind(s) === 'wagerAnswering')!;
+		const id = answering.controlId!;
+		for (const correct of [true, false]) {
+			const s = ok(answering, { type: 'judge', correct });
+			expect(kind(s)).toBe('revealed');
+			const views = [tvView(s, 0), ...s.players.map((p) => playerView(s, p.id, 0))];
+			for (const v of views) expect(v.wager).toEqual({ playerId: id, amount: 77 });
+			expect(tvView(s, 0).correctPlayerId).toBe(correct ? id : null);
+		}
+	});
+
+	test('final playerIds follow the server finalists, not later score changes', () => {
+		const states = walk();
+		const cat = states.find((s) => kind(s) === 'finalCategory')!;
+		expect(tvView(cat, 0).final?.playerIds).toEqual(['a', 'b']);
+		const wagering = states.find((s) => kind(s) === 'finalWagering')!;
+		const zero = ok(wagering, { type: 'join', playerId: 'c', name: 'Cia' });
+		const bumped = ok(zero, { type: 'adjustScore', playerId: 'c', delta: 500 });
+		expect(tvView(bumped, 0).final?.playerIds).toEqual(['a', 'b']);
+		expect(playerView(bumped, 'a', 0).final?.playerIds).toEqual(['a', 'b']);
+	});
+
 	test('final question hidden from tv and players before finalAnswering', () => {
 		for (const s of walk()) {
 			const early = [

@@ -53,6 +53,8 @@ export type Phase =
 			timedOut?: boolean;
 			/** Set when the clue came from a wager tile. */
 			wager?: number;
+			/** Who set that wager (a wrong answer leaves no correctPlayerId). */
+			wagerPlayerId?: PlayerId;
 	  }
 	| { kind: 'intermission'; nextRound: number }
 	| { kind: 'finalCategory' }

@@ -120,7 +120,8 @@ describe('wager tile flow', () => {
 			kind: 'revealed',
 			cell: at(1, 2),
 			correctPlayerId: 'A',
-			wager: 300
+			wager: 300,
+			wagerPlayerId: 'A'
 		});
 		expect(score(s, 'A')).toBe(300);
 		expect(s.controlId).toBe('A');
@@ -131,7 +132,8 @@ describe('wager tile flow', () => {
 			kind: 'revealed',
 			cell: at(1, 2),
 			correctPlayerId: null,
-			wager: 250
+			wager: 250,
+			wagerPlayerId: 'A'
 		});
 		expect(score(w, 'A')).toBe(-250);
 		expect(w.controlId).toBe('A');

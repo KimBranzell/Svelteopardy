@@ -10,12 +10,8 @@
 
 	const session = getSession();
 	const fmt = new Intl.NumberFormat('sv-SE');
-	// Finalists are those above 0 when wagering opens; scores do not change until the reveal.
-	const finalists = $derived(
-		view.players.filter(
-			(p) => p.score > 0 || final.wageredIds.includes(p.id) || final.answeredIds.includes(p.id)
-		)
-	);
+	// The server fixes the finalists; scores adjusted during the final do not change who is in.
+	const finalists = $derived(view.players.filter((p) => final.playerIds.includes(p.id)));
 	const ticks = $derived(
 		finalists.map((p) => ({
 			...p,
@@ -286,7 +282,7 @@
 	}
 
 	.q.small {
-		font-size: 3.2vh;
+		font-size: 4vh;
 		font-weight: 500;
 		color: var(--color-dust);
 	}

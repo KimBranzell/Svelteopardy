@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CurrentClueView, TvView, WagerView } from '$lib/game/view.ts';
+	import type { CurrentClueView, TvView } from '$lib/game/view.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { tv, ui } from '$lib/strings.ts';
 	import Countdown from '$lib/ui/Countdown.svelte';
@@ -30,14 +30,9 @@
 	);
 	const fmt = new Intl.NumberFormat('sv-SE');
 
-	// An insatsruta clue: the stake is public from wagerAnswering. The revealed view no longer
-	// carries it, so keep what this scene has already been shown for the result line.
-	let seen = $state<WagerView | null>(null);
-	$effect(() => {
-		if (view.wager && view.wager.amount !== null) seen = view.wager;
-	});
-	const stake = $derived(seen && seen.amount !== null ? seen.amount : null);
-	const stakeName = $derived(nameOf(seen?.playerId ?? null));
+	// An insatsruta clue: the stake is public from wagerAnswering and stays in the view once judged.
+	const stake = $derived(view.wager?.amount ?? null);
+	const stakeName = $derived(nameOf(view.wager?.playerId ?? null));
 	const wagerAnswering = $derived(view.phase === 'wagerAnswering');
 
 	// Spec §1: once the answer time has run out the TV says "Tiden ute" (the host still
@@ -105,8 +100,8 @@
 					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
 				{:else if view.phase === 'answering' || wagerAnswering}
 					<span class="who">{answering}</span> <span class="verb">{tv.status.answerVerb}</span>
-					{#if wagerAnswering && view.wager?.amount != null}
-						<span class="stake">{tv.wager.stake(view.wager.amount)}</span>
+					{#if wagerAnswering && stake !== null}
+						<span class="stake">{tv.wager.stake(stake)}</span>
 					{/if}
 				{:else if revealed && correct}
 					<span class="mark">{tv.status.correct}</span>

@@ -140,6 +140,7 @@ describe('keymap', () => {
 			view('finalReveal', {
 				final: {
 					category: 'K',
+					playerIds: [],
 					question: 'Q',
 					wageredIds: [],
 					answeredIds: [],

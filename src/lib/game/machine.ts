@@ -414,7 +414,8 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 							kind: 'revealed',
 							cell: phase.cell,
 							correctPlayerId: action.correct ? phase.playerId : null,
-							wager: phase.wager
+							wager: phase.wager,
+							wagerPlayerId: phase.playerId
 						}
 					})
 				);

@@ -1,4 +1,11 @@
-import { availableOptions, clueAt, currentBoard, valueAt, wagerBounds } from './machine.ts';
+import {
+	availableOptions,
+	clueAt,
+	currentBoard,
+	finalEligible,
+	valueAt,
+	wagerBounds
+} from './machine.ts';
 import type { CellRef, Clue, GameState, Phase, PlayerId, PlayOptions, Settings } from './types.ts';
 
 export interface PublicPlayer {
@@ -38,6 +45,8 @@ export interface FinalView {
 	category: string;
 	/** From finalAnswering on (host: always). */
 	question: string | null;
+	/** Who takes part in the final: finalPlayers from wagering on; before that the score > 0 preview. */
+	playerIds: PlayerId[];
 	wageredIds: PlayerId[];
 	answeredIds: PlayerId[];
 	reveal: FinalReveal | null;
@@ -186,6 +195,11 @@ function wagerView(s: GameState): WagerView | null {
 	const p = s.phase;
 	if (p.kind === 'wager') return { playerId: p.playerId, amount: null };
 	if (p.kind === 'wagerAnswering') return { playerId: p.playerId, amount: p.wager };
+	// Still public once judged; a wrong answer leaves no correctPlayerId, so the machine records who.
+	if (p.kind === 'revealed' && p.wager !== undefined) {
+		const id = p.wagerPlayerId ?? p.correctPlayerId;
+		return id ? { playerId: id, amount: p.wager } : null;
+	}
 	return null;
 }
 
@@ -225,6 +239,7 @@ function finalView(s: GameState, viewer: FinalViewer): FinalView | null {
 	return {
 		category: f.category,
 		question: host || questionOut ? f.question : null,
+		playerIds: p.kind === 'finalCategory' ? finalEligible(s) : [...s.finalPlayers],
 		wageredIds: s.finalPlayers.filter((id) => id in s.finalWagers),
 		answeredIds: s.finalPlayers.filter((id) => (s.finalAnswers[id] ?? '') !== ''),
 		reveal,
