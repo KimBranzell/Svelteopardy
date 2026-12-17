@@ -2,9 +2,11 @@
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { getBankClient, type BankClient } from '$lib/client/bank.svelte.ts';
+	import { loadAiEnabled } from '$lib/client/aiStatus.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { badRows, isPlayableCategory } from '$lib/bank/ops.ts';
 	import type { BankCategory } from '$lib/bank/types.ts';
+	import AiCategoryDialog from '$lib/bank-ui/AiCategoryDialog.svelte';
 	import AdminGate from '$lib/bank-ui/AdminGate.svelte';
 	import CategoryColumn from '$lib/bank-ui/CategoryColumn.svelte';
 	import ClueDialog from '$lib/bank-ui/ClueDialog.svelte';
@@ -13,6 +15,7 @@
 	import MissingBanner from '$lib/bank-ui/MissingBanner.svelte';
 	import '$lib/bank-ui/editor.css';
 	import { ROUND1_VALUES } from '$lib/game/constants.ts';
+	import Button from '$lib/ui/Button.svelte';
 	import { bank as t } from '$lib/strings.ts';
 
 	let client = $state<BankClient>();
@@ -20,6 +23,9 @@
 	let dialog = $state<ClueDialog>();
 	let board = $state<HTMLElement>();
 	let row = $state(0);
+	let aiDialog = $state<AiCategoryDialog>();
+	let aiEnabled = $state(false);
+	let aiApplied = $state('');
 
 	onMount(() => {
 		session = getSession();
@@ -29,6 +35,15 @@
 	onDestroy(() => {
 		client?.focus(null);
 		void client?.flush();
+	});
+
+	$effect(() => {
+		if (client?.access !== 'granted' || !session) return;
+		let live = true;
+		void loadAiEnabled(session).then((on) => {
+			if (live) aiEnabled = on;
+		});
+		return () => (live = false);
 	});
 
 	const id = $derived($page.params.id ?? '');
@@ -84,6 +99,29 @@
 					items={missing}
 				/>
 
+				{#if aiEnabled && session}
+					<div class="ai">
+						<Button
+							variant="secondary"
+							onclick={() => {
+								aiApplied = '';
+								aiDialog?.show();
+							}}>{t.ai.suggest}</Button
+						>
+						<p class="sr-note" role="status">{aiApplied}</p>
+					</div>
+					<AiCategoryDialog
+						bind:this={aiDialog}
+						{category}
+						values={ROUND1_VALUES}
+						{session}
+						onapply={(c) => {
+							edit(c);
+							aiApplied = t.ai.applied;
+						}}
+					/>
+				{/if}
+
 				<div class="board" bind:this={board}>
 					<CategoryColumn
 						{category}
@@ -112,5 +150,20 @@
 <style>
 	main {
 		max-inline-size: 30rem;
+	}
+
+	.ai {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
+	}
+
+	.sr-note {
+		margin: 0;
+		color: var(--color-dust);
+	}
+
+	.sr-note:empty {
+		display: none;
 	}
 </style>
