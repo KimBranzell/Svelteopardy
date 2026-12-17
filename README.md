@@ -17,6 +17,15 @@ Ett svenskt festquiz i Jeopardy-stil. En person är värd och styr spelet, en TV
 - **Omgångsbyte:** omgången tar slut av sig själv när sista rutan är spelad. Vill värden avsluta den i förtid väljer hen **Meny → Avsluta omgången**; rutor som inte spelats hoppas då över. Efter omgång 1 kommer ett mellanspel och sedan omgång 2 med nya kategorier.
 - **Final:** först visas kategorin. Alla med mer än 0 poäng när insatserna öppnas deltar; de satsar i mobilen mellan 0 och sina poäng. Den som inte hinner satsa satsar 0. Sedan visas frågan och spelarna har 30 sekunder på sig att skriva sitt svar (max 120 tecken); det som står i rutan när tiden är ute räknas. Svaren avslöjas ett i taget, den med lägst poäng först (vid lika i den ordning de gick med), och värden dömer varje svar med `R` eller `F`. Insatsen läggs till eller dras av, och därefter är kvällen slut.
 
+### Ljud
+
+Ljudet kommer från TV:n, som har högtalarna. Alla ljud skapas i själva programmet: det finns inga ljudfiler.
+
+- **Slå på ljudet:** första gången visar TV-vyn **Tryck för att slå på ljud** (webbläsare kräver ett tryck eller klick). Vill du köra utan väljer du **Fortsätt utan ljud**.
+- **Ljud…:** under **Meny → Ljud…** hos värden finns ljud av/på och volym. Där väljer du också vilken variant av varje ljud som ska användas och kan förhandslyssna på dem. **Spara som standard för nya spel** sparar valen på värdens dator, så att nästa spel startar med dem.
+- **Tangenten `M`:** slår ljudet av och på.
+- **Mobilerna:** spelarnas telefoner är tysta. Bara när man själv buzzar hörs ett litet klick (och telefonen vibrerar som förut).
+
 ### Värdens tangenter
 
 | Tangent                                 | Gör                                                              |
@@ -26,6 +35,7 @@ Ett svenskt festquiz i Jeopardy-stil. En person är värd och styr spelet, en TV
 | `R` / `F`                               | Rätt / fel på den som svarar, en insatsfråga eller ett finalsvar |
 | `Esc`                                   | Visar svaret, och sedan tillbaka till spelplanen                 |
 | `Z`                                     | Ångrar senaste ändringen                                         |
+| `M`                                     | Slår ljudet av och på                                            |
 
 `Enter` har ingen egen funktion: det trycker på den knapp som har fokus, som vanligt i en webbsida.
 
@@ -89,4 +99,4 @@ Mer: [designspecen](docs/superpowers/specs/2026-12-16-festquiz-omtag-design.md) 
 
 ## Status
 
-Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar) och plan 3 (kontroll, två omgångar, insatsrutor och final) är klara. Nästa steg: ljud, AI-förslag på frågor och släppta versioner.
+Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar) plan 3 (kontroll, två omgångar, insatsrutor och final) och plan 4 (ljud) är klara. Nästa steg: AI-förslag på frågor och släppta versioner.
