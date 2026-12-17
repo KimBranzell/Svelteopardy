@@ -279,6 +279,12 @@ export const tv = {
 
 export const bank = {
 	copySuffix: ' (kopia)',
+	seed: {
+		boardName: 'Exempelbräde',
+		finalCategory: 'Svensk historia',
+		finalQuestion: 'Vilket år blev Sverige medlem i EU?',
+		finalAnswer: '1995'
+	},
 	lastPlayed: {
 		never: 'aldrig',
 		today: 'i dag',

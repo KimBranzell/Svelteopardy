@@ -80,7 +80,7 @@ function sanitizeSlots(raw: unknown): (string | null)[] | null {
 	const out: (string | null)[] = [];
 	for (const s of raw) {
 		if (s === null) out.push(null);
-		else if (typeof s === 'string' && s) out.push(s);
+		else if (typeof s === 'string' && s.trim()) out.push(s.trim());
 		else return null;
 	}
 	return out;
@@ -277,7 +277,7 @@ export function isStartable(bank: Bank, board: SavedBoard): boolean {
 	if (board.round1.length < MIN_SLOTS || board.round1.length > MAX_SLOTS) return false;
 	return boardIssues(bank, board).every((i) => {
 		if (i.kind === 'name') return false;
-		if (i.kind === 'duplicate') return !board.round1.includes(i.categoryId);
+		if (i.kind === 'duplicate') return board.round1.filter((id) => id === i.categoryId).length < 2;
 		if ('round' in i) return i.round === 2;
 		return true;
 	});
@@ -317,12 +317,13 @@ export function toGameBoard(bank: Bank, board: SavedBoard): Board {
 function mergeItems<T extends { id: string; updatedAt: number }>(
 	existing: T[],
 	incoming: T[],
-	valid: (item: T) => boolean,
+	clean: (item: unknown) => T | null,
 	summary: ImportSummary
 ): T[] {
 	const out = [...existing];
-	for (const item of incoming) {
-		if (!valid(item)) {
+	for (const raw of incoming) {
+		const item = clean(raw);
+		if (!item) {
 			summary.skipped++;
 			continue;
 		}
@@ -350,24 +351,9 @@ export function mergeImport(
 	_now: number
 ): { bank: Bank; summary: ImportSummary } {
 	const summary: ImportSummary = { added: 0, updated: 0, unchanged: 0, skipped: 0 };
-	const categories = mergeItems(
-		bank.categories,
-		incoming.categories,
-		(c) => sanitizeCategory(c) !== null,
-		summary
-	);
-	const finals = mergeItems(
-		bank.finals,
-		incoming.finals,
-		(f) => sanitizeFinal(f) !== null,
-		summary
-	);
-	const boards = mergeItems(
-		bank.boards,
-		incoming.boards,
-		(b) => sanitizeBoard(b) !== null,
-		summary
-	);
+	const categories = mergeItems(bank.categories, incoming.categories, sanitizeCategory, summary);
+	const finals = mergeItems(bank.finals, incoming.finals, sanitizeFinal, summary);
+	const boards = mergeItems(bank.boards, incoming.boards, sanitizeBoard, summary);
 	return { bank: { version: 1, categories, finals, boards }, summary };
 }
 
@@ -382,16 +368,16 @@ export function seedBank(now: number, id: () => string): Bank {
 	}));
 	const final: BankFinal = {
 		id: id(),
-		category: 'Svensk historia',
-		question: 'Vilket år blev Sverige medlem i EU?',
-		answer: '1995',
+		category: bankText.seed.finalCategory,
+		question: bankText.seed.finalQuestion,
+		answer: bankText.seed.finalAnswer,
 		createdAt: now,
 		updatedAt: now,
 		lastPlayedAt: null
 	};
 	const board: SavedBoard = {
 		id: id(),
-		name: 'Exempelbräde',
+		name: bankText.seed.boardName,
 		round1: categories.map((c) => c.id),
 		round2: null,
 		finalId: final.id,

@@ -91,6 +91,27 @@ describe('sanitize', () => {
 		expect(r.bank.boards).toHaveLength(1);
 	});
 
+	test('duplicate ids are deduped and counted', () => {
+		const r = sanitizeBank({
+			version: 1,
+			categories: [cat('a'), cat('a', { name: 'Annan' })],
+			finals: [],
+			boards: []
+		})!;
+		expect(r.dropped).toBe(1);
+		expect(r.bank.categories.map((c) => c.name)).toEqual(['Kat a']);
+	});
+
+	test('board slot bounds, round 2 length and slot-id trimming', () => {
+		const mk = (o: Partial<SavedBoard>) =>
+			sanitizeBank({ version: 1, categories: [], finals: [], boards: [board(o)] })!;
+		expect(mk({ round1: ['a', 'b'] }).dropped).toBe(1);
+		expect(mk({ round1: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }).dropped).toBe(1);
+		expect(mk({ round1: ['a', 'b', 'c', 'd', 'e', 'f'] }).dropped).toBe(0);
+		expect(mk({ round2: ['a', 'b'] }).dropped).toBe(1);
+		expect(mk({ round1: [' a ', 'b', 'c'] }).bank.boards[0]!.round1).toEqual(['a', 'b', 'c']);
+	});
+
 	test('sanitizeCategory trims and cuts to 5 clues', () => {
 		const c = sanitizeCategory({ ...cat('a'), name: '  Namn ', clues: [...clues(), ...clues()] })!;
 		expect(c.name).toBe('Namn');
@@ -128,6 +149,7 @@ describe('search', () => {
 		];
 		expect(searchCategories(cats, 'ÖSTEN').map((c) => c.id)).toEqual(['1']);
 		expect(searchCategories(cats, 'vänern').map((c) => c.id)).toEqual(['2']);
+		expect(searchCategories(cats, 'VÄNERN').map((c) => c.id)).toEqual(['2']);
 		expect(searchCategories(cats, 'största').map((c) => c.id)).toEqual(['2']);
 		expect(searchCategories(cats, '  ').map((c) => c.id)).toEqual(['2', '3', '1']);
 	});
@@ -226,6 +248,13 @@ describe('boards', () => {
 		]);
 	});
 
+	test('same category in round 1 and round 2 warns but stays startable', () => {
+		const b = bankOf();
+		const dup = board({ round2: ['a', 'b', 'c'] });
+		expect(isStartable(b, dup)).toBe(true);
+		expect(boardIssues(b, dup)).toContainEqual({ kind: 'duplicate', categoryId: 'a' });
+	});
+
 	test('isStartable ignores round 2 and final problems', () => {
 		const b = bankOf();
 		expect(isStartable(b, board())).toBe(true);
@@ -313,6 +342,19 @@ describe('import and seed', () => {
 		expect(bank.finals).toHaveLength(1);
 		expect(bank.boards).toHaveLength(1);
 		expect(current.categories).toHaveLength(3);
+	});
+
+	test('equal updatedAt but different content: existing wins, unchanged, no aliasing', () => {
+		const current = bankOf({ categories: [cat('a', { name: 'Lokal' })], finals: [], boards: [] });
+		const incoming = bankOf({
+			categories: [cat('a', { name: 'Annan' }), cat('n')],
+			finals: [],
+			boards: []
+		});
+		const { bank, summary } = mergeImport(current, incoming, 1);
+		expect(summary).toMatchObject({ added: 1, updated: 0, unchanged: 1 });
+		expect(bank.categories[0]!.name).toBe('Lokal');
+		expect(bank.categories[1]).not.toBe(incoming.categories[1]);
 	});
 
 	test('seedBank gives a startable Exempelbräde', () => {
