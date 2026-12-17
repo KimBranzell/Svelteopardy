@@ -682,8 +682,9 @@ function step(state: GameState, action: Action, now: number): ReduceResult {
 				return reject(state, 'invalidSettings');
 			if (music !== undefined && !variantOk(music)) return reject(state, 'invalidSettings');
 			if (variants !== undefined) {
-				if (typeof variants !== 'object' || variants === null)
+				if (typeof variants !== 'object' || variants === null || Array.isArray(variants))
 					return reject(state, 'invalidSettings');
+				if (Object.keys(variants).length === 0) return reject(state, 'invalidSettings');
 				for (const [id, v] of Object.entries(variants))
 					if (!(SOUND_IDS as readonly string[]).includes(id) || !variantOk(v))
 						return reject(state, 'invalidSettings');

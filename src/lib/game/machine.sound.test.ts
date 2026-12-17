@@ -43,6 +43,8 @@ describe('setSound', () => {
 		const s = lobby();
 		bad(s, { type: 'setSound' });
 		bad(s, { type: 'setSound', volume: 11 });
+		bad(s, { type: 'setSound', variants: {} });
+		bad(s, { type: 'setSound', variants: [] as never });
 		bad(s, { type: 'setSound', volume: -1 });
 		bad(s, { type: 'setSound', volume: 2.5 });
 		bad(s, { type: 'setSound', on: 'x' as unknown as boolean });
@@ -97,5 +99,16 @@ describe('cause', () => {
 		s = ok(s, { type: 'select', cell });
 		const t = reduce(s, { type: 'tick' }, 0);
 		expect(t.state).toBe(s);
+		expect(t.state.cause).toBe('select');
+	});
+
+	test('a real tick sets the cause tick', () => {
+		let s = ok(lobby(), { type: 'start', rand: 0 });
+		s = ok(s, { type: 'select', cell });
+		s = ok(s, { type: 'openBuzzers' }, 0);
+		const d = (s.phase as { deadline: number }).deadline;
+		const t = ok(s, { type: 'tick' }, d + 1);
+		expect(t.phase.kind).toBe('revealed');
+		expect(t.cause).toBe('tick');
 	});
 });
