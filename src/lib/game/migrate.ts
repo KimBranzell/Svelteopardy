@@ -32,7 +32,14 @@ export function migrateState(raw: unknown): GameState | null {
 		!Array.isArray(raw.played)
 	)
 		return null;
-	if (Array.isArray(raw.rounds)) return raw as unknown as GameState; // current shape
+	if (Array.isArray(raw.rounds)) {
+		const s = raw as unknown as GameState;
+		if (!Array.isArray(s.finalPlayers) && s.phase.kind.startsWith('final'))
+			s.finalPlayers = s.finalOrder?.length
+				? [...s.finalOrder]
+				: s.players.filter((p) => p.score > 0).map((p) => p.id);
+		return s;
+	} // current shape
 	if (!isObj(raw.board) || !Array.isArray(raw.board.categories)) return null;
 	const { board, ...rest } = raw;
 	const undo = (Array.isArray(raw.undo) ? raw.undo : []).map(migrateEntry);

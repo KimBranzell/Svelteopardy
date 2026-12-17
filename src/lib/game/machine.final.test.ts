@@ -205,4 +205,41 @@ describe('final', () => {
 		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
 		expect(s.finalOrder).toEqual(['B', 'C', 'A']);
 	});
+
+	test('undo during reveal after an answering-phase entry keeps order and answers', () => {
+		let s = createGame('KXTP', board);
+		for (const id of ['A', 'B', 'C']) s = ok(s, { type: 'join', playerId: id, name: id });
+		s = ok(s, { type: 'start', rand: 0 });
+		s = { ...s, players: s.players.map((p) => ({ ...p, score: p.id === 'C' ? 10 : 100 })) };
+		s = ok(ok(s, { type: 'endRound' }), { type: 'finalNext' });
+		s = ok(s, { type: 'finalNext' }, 1000);
+		s = ok(s, { type: 'finalAnswer', playerId: 'A', text: 'a' }, 1100);
+		s = ok(s, { type: 'adjustScore', playerId: 'B', delta: -50 });
+		s = ok(s, { type: 'finalAnswer', playerId: 'C', text: 'c' }, 1200);
+		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
+		expect(s.finalOrder).toEqual(['C', 'B', 'A']);
+		const r = ok(s, { type: 'undo' });
+		expect(r.phase).toEqual(s.phase);
+		expect(r.finalOrder).toEqual(['C', 'B', 'A']);
+		expect(r.finalAnswers).toEqual({ A: 'a', C: 'c' });
+		expect(score(r, 'B')).toBe(100);
+	});
+
+	test('undo of a pre-wager entry after finalNext restores scores only', () => {
+		let s = atCategory();
+		s = ok(s, { type: 'finalNext' });
+		s = ok(s, { type: 'adjustScore', playerId: 'B', delta: 10 });
+		s = ok(s, { type: 'finalWager', playerId: 'A', amount: 50 });
+		s = ok(s, { type: 'undo' });
+		expect(s.phase.kind).toBe('finalWagering');
+		expect(s.finalWagers).toEqual({ A: 50 });
+		expect(s.finalPlayers).toEqual(['A', 'B', 'C']);
+		expect(score(s, 'B')).toBe(100);
+	});
+
+	test('entering the final empties the undo stack', () => {
+		const s = atCategory();
+		expect(s.undo).toEqual([]);
+		bad(s, { type: 'undo' }, 'nothingToUndo');
+	});
 });

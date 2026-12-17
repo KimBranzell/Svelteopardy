@@ -63,4 +63,20 @@ describe('migrateState', () => {
 		for (const v of [null, undefined, 5, 'x', [], {}, { code: 'A' }, { board: 1, players: [] }])
 			expect(migrateState(v)).toBeNull();
 	});
+
+	test('mid-final save without finalPlayers keeps the eligible players', () => {
+		const s = createGame('KXTP', sampleGameBoard);
+		const raw = JSON.parse(JSON.stringify(s));
+		raw.phase = { kind: 'finalWagering' };
+		raw.players = [
+			{ id: 'A', name: 'A', score: 50, connected: true },
+			{ id: 'B', name: 'B', score: 0, connected: true }
+		];
+		delete raw.finalPlayers;
+		expect(migrateState(raw)!.finalPlayers).toEqual(['A']);
+		raw.phase = { kind: 'finalReveal', index: 0, judged: false, correct: null };
+		raw.finalOrder = ['B', 'A'];
+		delete raw.finalPlayers;
+		expect(migrateState(raw)!.finalPlayers).toEqual(['B', 'A']);
+	});
 });

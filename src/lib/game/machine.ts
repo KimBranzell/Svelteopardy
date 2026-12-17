@@ -120,6 +120,11 @@ const without = <T>(rec: Record<PlayerId, T>, id: PlayerId): Record<PlayerId, T>
 	return rest;
 };
 
+/** Entering the final empties the undo stack: nothing before it can be undone from inside. */
+function enterRoundEnd(patch: Partial<GameState>): Partial<GameState> {
+	return patch.phase?.kind === 'finalCategory' ? { ...patch, undo: [] } : patch;
+}
+
 export function wagerBounds(s: GameState, playerId: PlayerId): { min: number; max: number } {
 	const score = s.players.find((p) => p.id === playerId)?.score ?? 0;
 	return { min: MIN_WAGER, max: Math.max(score, ...currentBoard(s).values) };
@@ -287,7 +292,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'endRound': {
 			if (state.phase.kind !== 'board') return reject(state, 'wrongPhase');
-			return accept(state, withUndo(state, { phase: afterRound(state) }));
+			return accept(state, enterRoundEnd(withUndo(state, { phase: afterRound(state) })));
 		}
 		case 'nextRound': {
 			if (state.phase.kind !== 'intermission') return reject(state, 'wrongPhase');
@@ -535,10 +540,12 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			);
 			return accept(
 				state,
-				withUndo(state, {
-					played,
-					phase: played.every((row) => row.every(Boolean)) ? afterRound(state) : { kind: 'board' }
-				})
+				enterRoundEnd(
+					withUndo(state, {
+						played,
+						phase: played.every((row) => row.every(Boolean)) ? afterRound(state) : { kind: 'board' }
+					})
+				)
 			);
 		}
 		case 'adjustScore': {
@@ -558,9 +565,31 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'undo': {
 			const entry = state.undo[state.undo.length - 1];
 			if (!entry) return reject(state, 'nothingToUndo');
-			// Inside the final, undo must not reach back into the rounds.
-			if (state.phase.kind.startsWith('final') && !entry.phase.kind.startsWith('final'))
-				return reject(state, 'nothingToUndo');
+			// Inside the final (ruling R8): scores, plus the reveal step when the entry was one.
+			const inFinal = state.phase.kind.startsWith('final') || entry.phase.kind.startsWith('final');
+			if (inFinal) {
+				if (!entry.phase.kind.startsWith('final')) return reject(state, 'nothingToUndo');
+				const scores = state.players.map((p) => {
+					const old = entry.players.find((o) => o.id === p.id);
+					return old ? { ...p, score: old.score } : p;
+				});
+				let phase = state.phase;
+				const ep = entry.phase;
+				if (
+					ep.kind === 'finalReveal' &&
+					(phase.kind === 'finalReveal' || phase.kind === 'finished')
+				) {
+					const present = (id: PlayerId) => state.finalOrder.includes(id);
+					const index = entry.finalOrder.slice(0, ep.index).filter(present).length;
+					const at = entry.finalOrder[ep.index];
+					if (index < state.finalOrder.length)
+						phase =
+							at !== undefined && present(at)
+								? { ...ep, index }
+								: { kind: 'finalReveal', index, judged: false, correct: null };
+				}
+				return accept(state, { players: scores, phase, undo: state.undo.slice(0, -1) });
+			}
 			// Ruling R15: never resurrect or delete players; only restore scores of current ones.
 			const players = state.players.map((p) => {
 				const old = entry.players.find((o) => o.id === p.id);
@@ -587,18 +616,6 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const here = (id: PlayerId) => players.some((p) => p.id === id);
 			const keep = <T>(rec: Record<PlayerId, T>) =>
 				Object.fromEntries(Object.entries(rec).filter(([id]) => here(id)));
-			const finalOrder = entry.finalOrder.filter(here);
-			if (phase.kind === 'finalAnswering') phase = state.phase; // keep the running deadline
-			if (phase.kind === 'finalReveal') {
-				const at = entry.finalOrder[phase.index];
-				const index = entry.finalOrder.slice(0, phase.index).filter(here).length;
-				phase =
-					index >= finalOrder.length
-						? { kind: 'finished' }
-						: at !== undefined && here(at)
-							? { ...phase, index }
-							: { kind: 'finalReveal', index, judged: false, correct: null };
-			}
 			return accept(state, {
 				players,
 				lockedOut,
@@ -608,7 +625,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				controlId: players.some((p) => p.id === entry.controlId) ? entry.controlId : null,
 				finalWagers: keep(entry.finalWagers),
 				finalAnswers: keep(entry.finalAnswers),
-				finalOrder,
+				finalOrder: entry.finalOrder.filter(here),
 				finalPlayers: entry.finalPlayers.filter(here),
 				undo: state.undo.slice(0, -1)
 			});
