@@ -1,6 +1,7 @@
 import {
 	DEFAULT_SETTINGS,
 	FINAL_ANSWER_MAX,
+	FINAL_ANSWER_GRACE_MS,
 	FINAL_ANSWER_MS,
 	MIN_PLAYERS,
 	MIN_WAGER,
@@ -111,7 +112,8 @@ export function finalEligible(s: GameState): PlayerId[] {
 /** The one server-owned deadline of a game, or null when no timer is needed. */
 export function nextDeadline(s: GameState): number | null {
 	const p = s.phase;
-	return p.kind === 'open' || p.kind === 'finalAnswering' ? p.deadline : null;
+	if (p.kind === 'finalAnswering') return p.deadline + FINAL_ANSWER_GRACE_MS;
+	return p.kind === 'open' ? p.deadline : null;
 }
 
 const without = <T>(rec: Record<PlayerId, T>, id: PlayerId): Record<PlayerId, T> => {
@@ -489,7 +491,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (phase.kind !== 'finalAnswering') return reject(state, 'wrongPhase');
 			const player = state.players.find((p) => p.id === action.playerId);
 			if (!player) return reject(state, 'unknownPlayer');
-			if (now >= phase.deadline) return reject(state, 'tooLate');
+			if (now >= phase.deadline + FINAL_ANSWER_GRACE_MS) return reject(state, 'tooLate');
 			if (!state.finalPlayers.includes(player.id)) return reject(state, 'notEligible');
 			const text = String(action.text ?? '')
 				.trim()
@@ -500,7 +502,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'tick': {
 			const phase = state.phase;
 			if (phase.kind === 'finalAnswering') {
-				if (now < phase.deadline) return { state };
+				if (now < phase.deadline + FINAL_ANSWER_GRACE_MS) return { state };
 				const rank = new Map(state.players.map((p, i) => [p.id, i]));
 				const score = (id: PlayerId) => state.players[rank.get(id)!]!.score;
 				const finalOrder = state.finalPlayers

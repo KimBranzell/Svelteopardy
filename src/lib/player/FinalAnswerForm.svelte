@@ -25,7 +25,7 @@
 
 	let value = $state(untrack(() => current));
 	let status = $state<DraftStatus>('idle');
-	let over = $state(false);
+	let timeUp = $state(false);
 	let errorCode = $state<ErrorCode | null>(null);
 	let announced = $state('');
 	let headingEl = $state<HTMLHeadingElement>();
@@ -49,7 +49,7 @@
 	onMount(() => {
 		headingEl?.focus({ preventScroll: true });
 		const ms = deadline - (Date.now() + session.offset());
-		const t = setTimeout(() => (over = true), Math.max(0, ms));
+		const t = setTimeout(() => (timeUp = true), Math.max(0, ms));
 		return () => {
 			clearTimeout(t);
 			draft.dispose();
@@ -69,10 +69,7 @@
 		if (session.status === 'online') untrack(() => draft.flush());
 	});
 
-	// Announce only settled states, and only when the text changes (never '' -> text -> '').
-	$effect(() => {
-		if (over || status === 'sent' || status === 'error') announced = note;
-	});
+	const over = $derived(timeUp || status === 'closed');
 
 	const note = $derived(
 		over
@@ -89,6 +86,11 @@
 								: f.error
 							: ''
 	);
+
+	// Announce only settled states, and only when the text changes (never '' -> text -> '').
+	$effect(() => {
+		if (over || status === 'sent' || status === 'error') announced = note;
+	});
 </script>
 
 <section class="final" aria-labelledby="{id}-h">

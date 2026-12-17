@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FINAL_ANSWER_MS } from './constants.ts';
+import { FINAL_ANSWER_GRACE_MS, FINAL_ANSWER_MS } from './constants.ts';
 import { createGame, reduce } from './machine.ts';
 import { sampleBoard } from './sampleBoard.ts';
 import { hostView, playerView, tvView } from './view.ts';
@@ -58,7 +58,7 @@ function walk(): GameState[] {
 	s = ok(s, { type: 'finalAnswer', playerId: 'a', text: ANSWER_A }, 1100);
 	s = ok(s, { type: 'finalAnswer', playerId: 'b', text: ANSWER_B }, 1200);
 	out.push(s);
-	s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
+	s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS);
 	out.push(s); // finalReveal 0 (Anna, lowest)
 	s = ok(s, { type: 'judge', correct: true });
 	out.push(s);

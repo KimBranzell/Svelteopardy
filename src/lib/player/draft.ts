@@ -7,7 +7,7 @@
  * - the server copy is adopted only while the player has not touched the field
  *   (mount/resume); afterwards the local text is authoritative.
  */
-export type DraftStatus = 'idle' | 'pending' | 'saving' | 'sent' | 'error';
+export type DraftStatus = 'idle' | 'pending' | 'saving' | 'sent' | 'error' | 'closed';
 
 export interface DraftOptions {
 	initial: string;
@@ -55,6 +55,11 @@ export function createDraft(opts: DraftOptions) {
 			setStatus(text === sending ? 'sent' : 'pending');
 		} catch (err) {
 			if (mine === seq && !disposed) {
+				// The window shut while the send was in flight: the last accepted draft stands.
+				if ((err === 'tooLate' || err === 'wrongPhase') && !open()) {
+					setStatus('closed');
+					return;
+				}
 				opts.onError?.(err);
 				setStatus('error');
 			}

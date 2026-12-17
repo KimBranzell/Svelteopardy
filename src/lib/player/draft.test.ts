@@ -78,6 +78,34 @@ describe('draft sending', () => {
 		expect(codes).toEqual(['tooLate']);
 	});
 
+	it('treats tooLate/wrongPhase at or after the deadline as closed, not as an error', async () => {
+		const codes: unknown[] = [];
+		const { draft, states } = setup({
+			send: async (t) => {
+				if (t !== 'last') return;
+				await new Promise((r) => setTimeout(r, 200));
+				throw 'tooLate';
+			},
+			onError: (c) => codes.push(c)
+		});
+		await vi.advanceTimersByTimeAsync(29_850);
+		draft.input('last');
+		await vi.advanceTimersByTimeAsync(400); // send leaves before the deadline, ack lands after
+		expect(states.at(-1)).toBe('closed');
+		expect(codes).toEqual([]);
+	});
+
+	it('still reports tooLate as an error when it arrives before the deadline', async () => {
+		const { draft, states } = setup({
+			send: async () => {
+				throw 'wrongPhase';
+			}
+		});
+		draft.input('a');
+		await vi.advanceTimersByTimeAsync(500);
+		expect(states.at(-1)).toBe('error');
+	});
+
 	it('never sends after the deadline', async () => {
 		const { draft, sent } = setup();
 		await vi.advanceTimersByTimeAsync(31_000);

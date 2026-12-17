@@ -332,7 +332,7 @@ export const player = {
 		submit: 'Sätt insats',
 		submitting: 'Skickar…',
 		change: 'Ändra insats',
-		picked: (n: number) => `Insats satt till ${n} poäng. Tryck på Sätt insats för att skicka.`,
+		picked: (n: number) => `Insats satt till ${n} poäng. Tryck på knappen för att skicka.`,
 		finalSet: (n: number) => `Din insats är ${n} poäng. Du kan ändra den tills finalen går vidare.`,
 		invalid: (min: number, max: number) => `Skriv ett heltal mellan ${min} och ${max}.`,
 		offline: 'Ingen anslutning. Försök igen när den är tillbaka.'

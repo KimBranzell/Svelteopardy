@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FINAL_ANSWER_MAX, FINAL_ANSWER_MS } from './constants.ts';
+import { FINAL_ANSWER_GRACE_MS, FINAL_ANSWER_MAX, FINAL_ANSWER_MS } from './constants.ts';
 import { createGame, finalEligible, nextDeadline, reduce } from './machine.ts';
 import { sampleBoard } from './sampleBoard.ts';
 import type { Action, GameBoard, GameState } from './types.ts';
@@ -27,7 +27,8 @@ const atCategory = (scores = [300, 100, 100, 0]): GameState => {
 };
 const toWagering = (s = atCategory()) => ok(s, { type: 'finalNext' });
 const toAnswering = (s = toWagering(), now = 1000) => ok(s, { type: 'finalNext' }, now);
-const toReveal = (s = toAnswering()) => ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
+const toReveal = (s = toAnswering()) =>
+	ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS);
 const score = (s: GameState, id: string) => s.players.find((p) => p.id === id)!.score;
 
 describe('final', () => {
@@ -38,7 +39,7 @@ describe('final', () => {
 		expect(s.phase.kind).toBe('finalWagering');
 		s = ok(s, { type: 'finalNext' }, 5);
 		expect(s.phase).toEqual({ kind: 'finalAnswering', deadline: 5 + FINAL_ANSWER_MS });
-		s = ok(s, { type: 'tick' }, 5 + FINAL_ANSWER_MS);
+		s = ok(s, { type: 'tick' }, 5 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS);
 		expect(s.phase.kind).toBe('finalReveal');
 		for (let i = 0; i < 3; i++) {
 			s = ok(s, { type: 'judge', correct: true });
@@ -91,13 +92,21 @@ describe('final', () => {
 		s = ok(s, { type: 'finalAnswer', playerId: 'A', text: `  ${'x'.repeat(200)}  ` }, 3000);
 		expect(s.finalAnswers.A).toBe('x'.repeat(FINAL_ANSWER_MAX));
 		bad(s, { type: 'finalAnswer', playerId: 'D', text: 'hej' }, 'notEligible', 3000);
-		bad(s, { type: 'finalAnswer', playerId: 'A', text: 'sent' }, 'tooLate', deadline);
+		s = ok(s, { type: 'finalAnswer', playerId: 'A', text: 'late' }, deadline + 500);
+		expect(s.finalAnswers.A).toBe('late');
+		bad(
+			s,
+			{ type: 'finalAnswer', playerId: 'A', text: 'sent' },
+			'tooLate',
+			deadline + FINAL_ANSWER_GRACE_MS
+		);
 		bad(toWagering(), { type: 'finalAnswer', playerId: 'A', text: 'x' }, 'wrongPhase');
 	});
 
 	test('tick at the deadline locks answers and orders reveal lowest score first', () => {
 		const s = toAnswering();
-		const deadline = 1000 + FINAL_ANSWER_MS;
+		const deadline = 1000 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS;
+		expect(reduce(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS).state).toBe(s);
 		expect(reduce(s, { type: 'tick' }, deadline - 1).state).toBe(s);
 		const r = ok(s, { type: 'tick' }, deadline);
 		expect(r.phase).toEqual({ kind: 'finalReveal', index: 0, judged: false, correct: null });
@@ -134,7 +143,7 @@ describe('final', () => {
 	test('nextDeadline covers open and finalAnswering only', () => {
 		expect(nextDeadline(atCategory())).toBeNull();
 		expect(nextDeadline(toWagering())).toBeNull();
-		expect(nextDeadline(toAnswering())).toBe(1000 + FINAL_ANSWER_MS);
+		expect(nextDeadline(toAnswering())).toBe(1000 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS);
 		expect(nextDeadline(toReveal())).toBeNull();
 		const open = {
 			...atCategory(),
@@ -202,7 +211,7 @@ describe('final', () => {
 		s = toAnswering(s);
 		bad(s, { type: 'finalAnswer', playerId: 'D', text: 'x' }, 'notEligible', 2000);
 		s = ok(s, { type: 'finalAnswer', playerId: 'B', text: 'x' }, 2000);
-		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
+		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS);
 		expect(s.finalOrder).toEqual(['B', 'C', 'A']);
 	});
 
@@ -216,7 +225,7 @@ describe('final', () => {
 		s = ok(s, { type: 'finalAnswer', playerId: 'A', text: 'a' }, 1100);
 		s = ok(s, { type: 'adjustScore', playerId: 'B', delta: -50 });
 		s = ok(s, { type: 'finalAnswer', playerId: 'C', text: 'c' }, 1200);
-		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS);
+		s = ok(s, { type: 'tick' }, 1000 + FINAL_ANSWER_MS + FINAL_ANSWER_GRACE_MS);
 		expect(s.finalOrder).toEqual(['C', 'B', 'A']);
 		const r = ok(s, { type: 'undo' });
 		expect(r.phase).toEqual(s.phase);

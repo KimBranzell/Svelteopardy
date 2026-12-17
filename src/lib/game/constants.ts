@@ -13,3 +13,5 @@ export const MIN_WAGER = 5;
 export const WAGER_TILES = [1, 2];
 export const FINAL_ANSWER_MS = 30000;
 export const FINAL_ANSWER_MAX = 120;
+/** Answers that arrive this long after the displayed deadline still count (network latency). */
+export const FINAL_ANSWER_GRACE_MS = 750;
