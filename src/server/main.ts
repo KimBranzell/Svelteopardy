@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import type { Settings } from '../lib/game/types.ts';
-import { isLoopback, lanAddresses, listenWithFallback } from './net.ts';
+import { isFestquizAt, isLoopback, lanAddresses, listenWithFallback, sameOrigin } from './net.ts';
 import { dataDir as defaultDataDir, GAMES_FILE, readJson, writeJsonAtomic } from './persist.ts';
 import type { Registry, LiveGame } from './registry.ts';
 import { attachSockets } from './sockets.ts';
@@ -21,6 +21,8 @@ export interface ServerOptions {
 	onQuit?: () => void;
 	/** Overrides game settings for newly created games (tests use short timers). */
 	gameSettings?: Partial<Settings>;
+	/** Throw EADDRINUSE instead of falling back to a free port. */
+	strictPort?: boolean;
 }
 
 export interface RunningServer {
@@ -66,6 +68,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 	const http = createHttpServer((req, res) => {
 		if (req.method === 'GET' && req.url?.split('?')[0] === '/api/info') {
 			const body = JSON.stringify({
+				app: 'festquiz',
 				lanUrls: lanAddresses().map((ip) => `http://${ip}:${boundPort}`),
 				port: boundPort
 			});
@@ -75,7 +78,11 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 		}
 		handleStatic(req, res);
 	});
-	const io = new Server(http);
+	// Bind first: a refused port (strictPort) must not read or touch the data dir.
+	boundPort = await listenWithFallback(http, opts.port, opts.strictPort);
+	const io = new Server(http, {
+		allowRequest: (req, done) => done(null, sameOrigin(req.headers.origin, req.headers.host))
+	});
 	const file = join(opts.dataDir, GAMES_FILE);
 	const { registry, beginClose } = attachSockets(io, {
 		isLocal: opts.isLocal ?? ((socket) => isLoopback(socket.handshake.address)),
@@ -84,7 +91,6 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 		gameSettings: opts.gameSettings
 	});
 	registry.load(validGames(readJson<unknown>(file)));
-	boundPort = await listenWithFallback(http, opts.port);
 	return {
 		url: `http://localhost:${boundPort}`,
 		port: boundPort,
@@ -97,6 +103,39 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 			registry.closeTimers();
 		}
 	};
+}
+
+export interface LaunchOptions {
+	port: number;
+	assets: AssetReader;
+	/** Only a path: nothing there is read or written unless this process gets a port. */
+	dataDir: () => string;
+	/** Opens a browser tab (on the existing instance when there is one). */
+	open: (url: string) => void;
+}
+
+/**
+ * Program start: one Festquiz per machine. If the preferred port is taken by another
+ * Festquiz, open the browser there and resolve null without touching the data dir (two
+ * servers would both rewrite live-games.json). Anything else on the port: fall back to a
+ * free port as before.
+ */
+export async function launch(o: LaunchOptions): Promise<RunningServer | null> {
+	try {
+		return await createServer({
+			port: o.port,
+			assets: o.assets,
+			dataDir: o.dataDir(),
+			strictPort: true
+		});
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
+	}
+	if (await isFestquizAt(o.port)) {
+		o.open(`http://localhost:${o.port}`);
+		return null;
+	}
+	return createServer({ port: o.port, assets: o.assets, dataDir: o.dataDir() });
 }
 
 function openBrowser(url: string) {
@@ -123,11 +162,18 @@ async function main() {
 				: fileURLToPath(new URL('../../', import.meta.url));
 		assets = diskAssets(join(root, 'build'));
 	}
-	const server = await createServer({ port: 4747, assets, dataDir: defaultDataDir() });
+	const open = (url: string) => {
+		if (process.env.FESTQUIZ_NO_OPEN !== '1') openBrowser(url);
+	};
+	const server = await launch({ port: 4747, assets, dataDir: defaultDataDir, open });
+	if (!server) {
+		console.log('Festquiz körs redan på den här datorn. Öppnar det i webbläsaren.');
+		return;
+	}
 	console.log(`Spelet körs på ${server.url}`);
 	for (const ip of lanAddresses()) console.log(`  I nätverket: http://${ip}:${server.port}`);
 	console.log('Spelet körs. Stäng det här fönstret för att avsluta.');
-	if (process.env.FESTQUIZ_NO_OPEN !== '1') openBrowser(server.url);
+	open(server.url);
 }
 
 /**

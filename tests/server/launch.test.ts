@@ -1,0 +1,99 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { io } from 'socket.io-client';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { launch } from '../../src/server/main.ts';
+import { createHarness } from './helpers.ts';
+
+const t = createHarness();
+let dir2 = '';
+beforeEach(() => {
+	t.setup();
+	dir2 = mkdtempSync(join(tmpdir(), 'festquiz-launch-'));
+});
+afterEach(async () => {
+	await t.teardown();
+	rmSync(dir2, { recursive: true, force: true });
+});
+
+// Final review #3a (R35): a second start must not split the party across two servers.
+test('second launch on a port held by Festquiz opens the browser there and exits', async () => {
+	const first = await t.start();
+	const h = await t.host(first);
+	const before = readFileSync(join(t.dir, 'live-games.json'), 'utf8');
+	const opened: string[] = [];
+	const res = await launch({
+		port: first.port,
+		assets: () => null,
+		dataDir: () => dir2,
+		open: (url) => opened.push(url)
+	});
+	expect(res).toBeNull();
+	expect(opened).toEqual([`http://localhost:${first.port}`]);
+	expect(readdirSync(dir2)).toEqual([]);
+	expect(readFileSync(join(t.dir, 'live-games.json'), 'utf8')).toBe(before);
+	expect(first.registry.get(h.code)).toBeDefined();
+});
+
+test('a port held by something else still falls back to a free port', async () => {
+	const other = createHttpServer((_req, res) => res.end('nope'));
+	await new Promise<void>((resolve) => other.listen(0, resolve));
+	const busy = (other.address() as AddressInfo).port;
+	const opened: string[] = [];
+	try {
+		const server = await launch({
+			port: busy,
+			assets: () => null,
+			dataDir: () => dir2,
+			open: (url) => opened.push(url)
+		});
+		expect(server).not.toBeNull();
+		t.servers.push(server!);
+		expect(server!.port).not.toBe(busy);
+		expect(opened).toEqual([]);
+	} finally {
+		await new Promise((resolve) => other.close(resolve));
+	}
+});
+
+test('/api/info identifies the app', async () => {
+	const s = await t.start();
+	const body = (await (await fetch(`http://127.0.0.1:${s.port}/api/info`)).json()) as {
+		app: string;
+	};
+	expect(body.app).toBe('festquiz');
+});
+
+// Final review minor 5: the socket endpoint refuses requests from other origins.
+test('socket.io handshake is refused for a foreign Origin, allowed for same or none', async () => {
+	const s = await t.start();
+	const url = `http://127.0.0.1:${s.port}/socket.io/?EIO=4&transport=polling`;
+	const foreign = await fetch(url, { headers: { origin: 'https://evil.example' } });
+	expect(foreign.status).toBe(403);
+	const same = await fetch(url, { headers: { origin: `http://127.0.0.1:${s.port}` } });
+	expect(same.status).toBe(200);
+	const none = await fetch(url);
+	expect(none.status).toBe(200);
+});
+
+test('a WebSocket from a foreign Origin never connects', async () => {
+	const s = await t.start();
+	const sock = io(`http://127.0.0.1:${s.port}`, {
+		transports: ['websocket'],
+		forceNew: true,
+		reconnection: false,
+		extraHeaders: { origin: 'https://evil.example' }
+	});
+	try {
+		const outcome = await new Promise<string>((resolve) => {
+			sock.on('connect', () => resolve('connected'));
+			sock.on('connect_error', () => resolve('refused'));
+		});
+		expect(outcome).toBe('refused');
+	} finally {
+		sock.close();
+	}
+});

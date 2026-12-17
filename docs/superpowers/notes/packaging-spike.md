@@ -9,7 +9,7 @@ Date: 2026-12-17. Result: **works**. The SEA serves the whole SPA and socket.io;
 - `node scripts/build-sea.mjs` (or `pnpm build:sea` for all three steps) writes `dist/sea-config.json` with every file in `build/` as an asset (key = URL path, e.g. `_app/immutable/...`), then builds `dist/festquiz`.
 - Node v26.12.1 has `node --build-sea`, which is used when `node --help` lists it. Otherwise the script falls back to `--experimental-sea-config` + copy of `process.execPath` + `npx postject` (with `codesign --remove-signature` before and the `NODE_SEA` Mach-O segment). The fallback branch is **untested** here (Node 26 only).
 - On macOS the result is ad-hoc signed (`codesign --sign -`); `codesign --verify` passes.
-- `seaAssets()` in `static.ts` reads `node:sea` `getAsset(path)` when `isSea()`; `main.ts` uses `seaAssets() ?? diskAssets(...)`. SEA data dir: `data/` next to the executable.
+- `seaAssets()` in `static.ts` reads `node:sea` `getAsset(path)` when `isSea()`; `main.ts` uses `seaAssets() ?? diskAssets(...)`. Data dir (SEA and plain node alike): `~/Documents/Festquiz`, overridable with `FESTQUIZ_DATA_DIR` (see `dataDir()` in `persist.ts`).
 - Entry detection (R3): `isSea()`, or `require.main === module` in the CJS bundle, or the `import.meta.url` check for `node src/server/main.ts`. `createServer` stays importable without auto-start. The esbuild build defines `import.meta.url` as `undefined`.
 - Plain `node dist/server.cjs` (no SEA) finds `build/` beside it or one level up.
 

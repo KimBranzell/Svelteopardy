@@ -21,6 +21,8 @@ xattr -cr /sökväg/till/festquiz /sökväg/till/Festquiz.command
 
 Spelen sparas i `~/Documents/Festquiz` (ändra med miljövariabeln `FESTQUIZ_DATA_DIR`).
 
+Startar du programmet en gång till medan det redan körs öppnas det pågående spelet i webbläsaren i stället för ett nytt program.
+
 ## Utveckling
 
 ```bash
