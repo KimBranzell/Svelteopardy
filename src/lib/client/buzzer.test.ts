@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import type { MyStatus, PlayerView } from '../game/view.ts';
+import { buzzerLabel } from './buzzer.ts';
+
+function view(status: MyStatus, extra: Partial<PlayerView> = {}): PlayerView {
+	return {
+		role: 'player',
+		code: 'KXTP',
+		version: 1,
+		serverNow: 1000,
+		phase: status === 'open' ? 'open' : 'reading',
+		me: { id: 'p1', name: 'Anna', score: 0, connected: true, rank: 1 },
+		players: [],
+		status,
+		canBuzz: status === 'open',
+		penalizedUntil: null,
+		clue: null,
+		deadline: null,
+		answeringName: null,
+		...extra
+	};
+}
+
+describe('buzzerLabel', () => {
+	it('reading is Låst', () => {
+		expect(buzzerLabel(view('locked'), false, 1000, 0)).toMatchObject({
+			label: 'Låst',
+			enabled: false
+		});
+	});
+	it('open is Buzza! and enabled', () => {
+		expect(buzzerLabel(view('open'), false, 1000, 0)).toMatchObject({
+			label: 'Buzza!',
+			enabled: true
+		});
+	});
+	it('sending overrides and disables', () => {
+		expect(buzzerLabel(view('open'), true, 1000, 0)).toMatchObject({
+			label: 'Skickar…',
+			enabled: false
+		});
+	});
+	it('penalized is Spärrad while the penalty lasts', () => {
+		const v = view('penalized', { phase: 'open', penalizedUntil: 1500 });
+		expect(buzzerLabel(v, false, 1000, 0)).toMatchObject({ label: 'Spärrad', enabled: false });
+	});
+	it('penalty expiry reopens the buzzer without a new view', () => {
+		const open = view('penalized', { phase: 'open', penalizedUntil: 1500 });
+		expect(buzzerLabel(open, false, 1600, 0)).toMatchObject({ label: 'Buzza!', enabled: true });
+		const reading = view('penalized', { phase: 'reading', penalizedUntil: 1500 });
+		expect(buzzerLabel(reading, false, 1600, 0)).toMatchObject({ label: 'Låst', enabled: false });
+	});
+	it('uses the server clock offset for the penalty', () => {
+		const v = view('penalized', { phase: 'open', penalizedUntil: 1500 });
+		expect(buzzerLabel(v, false, 1000, 600).label).toBe('Buzza!');
+	});
+	it('answering is Du svarar!', () => {
+		expect(buzzerLabel(view('answering'), false, 1000, 0)).toMatchObject({
+			label: 'Du svarar!',
+			enabled: false
+		});
+	});
+	it('otherAnswering names the player', () => {
+		const v = view('otherAnswering', { answeringName: 'Bertil' });
+		expect(buzzerLabel(v, false, 1000, 0)).toMatchObject({
+			label: 'Bertil svarar',
+			enabled: false
+		});
+	});
+	it('lockedOut', () => {
+		expect(buzzerLabel(view('lockedOut'), false, 1000, 0)).toMatchObject({
+			label: 'Utelåst på den här frågan',
+			enabled: false
+		});
+	});
+	it('idle', () => {
+		expect(buzzerLabel(view('idle'), false, 1000, 0)).toMatchObject({
+			label: 'Vänta på nästa fråga',
+			enabled: false
+		});
+	});
+	it('finished game is not a wait state', () => {
+		const v = view('idle', { phase: 'finished' });
+		expect(buzzerLabel(v, false, 1000, 0).label).toBe('Spelet är slut');
+	});
+});

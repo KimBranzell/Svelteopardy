@@ -4,9 +4,10 @@
 	import type { ErrorCode } from '$lib/game/types.ts';
 	import { getSession, type Session } from '$lib/client/session.svelte.ts';
 	import { isLocalHostname } from '$lib/client/lan.ts';
-	import { errorText, host } from '$lib/strings.ts';
+	import { errorText, host, player } from '$lib/strings.ts';
 	import Button from '$lib/ui/Button.svelte';
 	import Confirm from '$lib/host/Confirm.svelte';
+	import JoinForm from '$lib/player/JoinForm.svelte';
 
 	let mounted = $state(false);
 	let local = $state(false);
@@ -17,7 +18,7 @@
 	onMount(() => {
 		local = isLocalHostname(location.hostname);
 		s = getSession();
-		if (local) s.useRole('host');
+		s.useRole(local ? 'host' : 'player');
 		mounted = true;
 	});
 
@@ -74,9 +75,8 @@
 			onconfirm={newGame}
 		/>
 	{:else}
-		<!-- Placeholder: Task 12 replaces this with the join form -->
-		<h1>{host.start.joinTitle}</h1>
-		<p class="lede">{host.start.joinPlaceholder}</p>
+		<h1 class="join-title">{player.join.title}</h1>
+		<JoinForm onjoined={(code) => goto(`/${code}`)} />
 	{/if}
 </main>
 
@@ -99,6 +99,10 @@
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
 		text-shadow: var(--glow-text);
+	}
+
+	.join-title {
+		font-size: var(--text-3xl);
 	}
 
 	.lede {

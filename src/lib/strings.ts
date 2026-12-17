@@ -160,3 +160,49 @@ export const host = {
 	stale: 'Fortfarande ingen kontakt med spelet.',
 	quitting: 'Programmet stängs.'
 } as const;
+
+/** Player pages (phones). */
+export const player = {
+	join: {
+		title: 'Gå med i spelet',
+		codeLabel: 'Spelkod',
+		codeHint: '4 bokstäver, visas på TV:n.',
+		nameLabel: 'Ditt namn',
+		nameHint: 'Max 20 tecken.',
+		submit: 'Gå med',
+		submitting: 'Går med…',
+		forGame: (code: string) => `Spel ${code}`
+	},
+	buzzer: {
+		locked: 'Låst',
+		lockedSub: 'Vänta tills frågan är uppläst',
+		open: 'Buzza!',
+		openSub: 'Tryck här när du kan svaret',
+		sending: 'Skickar…',
+		penalized: 'Spärrad',
+		penalizedSub: 'Du tryckte för tidigt. Vänta en kort stund.',
+		mine: 'Du svarar!',
+		mineSub: 'Svara högt till spelledaren',
+		other: (name: string) => `${name} svarar`,
+		otherSub: 'Vänta, du kan få en ny chans',
+		lockedOut: 'Utelåst på den här frågan',
+		lockedOutSub: 'Du har redan svarat fel',
+		idle: 'Vänta på nästa fråga',
+		idleSub: 'Spelledaren väljer en ruta',
+		finished: 'Spelet är slut',
+		finishedSub: 'Tack för att du spelade!',
+		region: 'Buzzer'
+	},
+	me: {
+		rank: (n: number) => `Plats ${n}`,
+		score: 'Dina poäng',
+		clue: (category: string, value: number) => `${category} · ${value}`,
+		noClue: 'Ingen fråga just nu'
+	},
+	removed: 'Du har tagits bort från spelet.',
+	removedLink: 'Till startsidan',
+	connecting: 'Ansluter till spelet…',
+	stale: 'Ingen kontakt med spelet. Försöker igen…',
+	offlineBuzz: 'Ingen anslutning. Vänta tills den är tillbaka.',
+	otherGame: (code: string) => `Du är med i ett annat spel. Det här är spel ${code}.`
+} as const;
