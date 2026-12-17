@@ -6,6 +6,7 @@
 	import { isLocalHostname } from '$lib/client/lan.ts';
 	import { errorText, host } from '$lib/strings.ts';
 	import Button from '$lib/ui/Button.svelte';
+	import Confirm from '$lib/host/Confirm.svelte';
 
 	let mounted = $state(false);
 	let local = $state(false);
@@ -26,8 +27,10 @@
 			: null
 	);
 
+	let confirm = $state<Confirm>();
+
 	async function newGame() {
-		if (!s) return;
+		if (!s || creating) return;
 		creating = true;
 		error = null;
 		try {
@@ -53,7 +56,7 @@
 			{#if resumable}
 				<Button size="lg" onclick={() => goto('/host')}>{host.start.resume}</Button>
 				<p class="meta">{host.start.resumeHint(resumable.code)}</p>
-				<Button size="lg" variant="secondary" disabled={creating} onclick={newGame}
+				<Button size="lg" variant="secondary" disabled={creating} onclick={() => confirm?.show()}
 					>{host.start.newGame}</Button
 				>
 			{:else}
@@ -63,6 +66,13 @@
 			{/if}
 		</div>
 		<p class="error" aria-live="polite">{error ?? ''}</p>
+		<Confirm
+			bind:this={confirm}
+			title={host.start.newGame}
+			text={host.start.newConfirm}
+			confirmLabel={host.menu.confirmYes}
+			onconfirm={newGame}
+		/>
 	{:else}
 		<!-- Placeholder: Task 12 replaces this with the join form -->
 		<h1>{host.start.joinTitle}</h1>

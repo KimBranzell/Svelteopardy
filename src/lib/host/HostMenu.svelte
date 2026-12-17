@@ -27,7 +27,11 @@
 		dialog?.show();
 	}
 
+	let working = $state(false);
+
 	async function pair() {
+		if (working) return;
+		working = true;
 		error = null;
 		try {
 			const res = (await call('host:pair')) as { path: string };
@@ -35,6 +39,8 @@
 		} catch (e) {
 			pairPath = null;
 			error = errorText(e as ErrorCode);
+		} finally {
+			working = false;
 		}
 	}
 
@@ -57,9 +63,13 @@
 		{#if pairUrl}
 			<p>{host.menu.pairHelp}</p>
 			<Qr text={pairUrl} label={host.menu.pairLabel(pairUrl)} />
-			<div><Button variant="secondary" onclick={pair}>{host.menu.pairNew}</Button></div>
+			<div>
+				<Button variant="secondary" disabled={working} onclick={pair}>{host.menu.pairNew}</Button>
+			</div>
 		{:else}
-			<div><Button variant="secondary" onclick={pair}>{host.menu.pair}</Button></div>
+			<div>
+				<Button variant="secondary" disabled={working} onclick={pair}>{host.menu.pair}</Button>
+			</div>
 		{/if}
 	</section>
 	<div class="row">
@@ -101,7 +111,7 @@
 	onconfirm={quit}
 />
 {#if quitting}
-	<p class="sr-only" role="status">Programmet stängs.</p>
+	<p class="sr-only" role="status">{host.quitting}</p>
 {/if}
 
 <style>

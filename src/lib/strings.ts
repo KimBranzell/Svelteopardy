@@ -57,6 +57,8 @@ export const host = {
 		lede: 'Frågesport för ett helt sällskap. Spelarna buzzar in från sina mobiler, du leder från datorn.',
 		newGame: 'Nytt spel',
 		resume: 'Fortsätt spelet',
+		newConfirm:
+			'Starta ett nytt spel? Det pågående spelet sparas men du kommer inte åt det härifrån.',
 		resumeHint: (code: string) => `Pågående spel: ${code}`,
 		creating: 'Skapar spel…',
 		joinTitle: 'Gå med i ett spel',
@@ -127,6 +129,10 @@ export const host = {
 		plus: 'Lägg till',
 		minus: 'Dra av',
 		invalid: 'Skriv ett heltal som inte är 0.',
+		adjustButton: 'Justera',
+		correctTag: 'Rätt',
+		addPreset: (v: number) => `Lägg till ${v}`,
+		subPreset: (v: number) => `Dra av ${v}`,
 		close: 'Stäng'
 	},
 	menu: {
@@ -149,5 +155,8 @@ export const host = {
 		title: 'Ansluter som spelledare…',
 		failed: 'Koden gäller inte längre. Skapa en ny kod i menyn på spelledarens enhet.'
 	},
-	keyhelp: 'Tangenter'
+	keyhelp: 'Tangenter',
+	codeLabel: (code: string) => `Spelkod ${code.split('').join(' ')}`,
+	stale: 'Fortfarande ingen kontakt med spelet.',
+	quitting: 'Programmet stängs.'
 } as const;

@@ -27,13 +27,18 @@
 		dialog?.show();
 	}
 
+	let saving = $state(false);
+
 	async function apply(delta: number) {
-		if (!targetId) return;
+		if (!targetId || saving) return;
+		saving = true;
 		try {
 			await onadjust(targetId, delta);
 			dialog?.close();
 		} catch (e) {
 			error = errorText(e as ErrorCode);
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -64,13 +69,13 @@
 			<span class="tags">
 				{#if !p.connected}<span>{ui.scoreline.disconnected}</span>{/if}
 				{#if answering}<span>{host.phase.answering}</span>{/if}
-				{#if correct}<span>Rätt</span>{/if}
+				{#if correct}<span>{host.score.correctTag}</span>{/if}
 				{#if view.lockedOut.includes(p.id) && (view.phase === 'open' || view.phase === 'answering')}
 					<span>{host.panel.lockedOut}</span>
 				{/if}
 			</span>
 			<Button variant="ghost" aria-label={host.score.adjust(p.name)} onclick={() => openFor(p.id)}
-				>Justera</Button
+				>{host.score.adjustButton}</Button
 			>
 		</li>
 	{/each}
@@ -81,11 +86,20 @@
 		<p class="cur">{host.score.current(fmt.format(target.score))}</p>
 		<div class="presets">
 			{#each view.board.values as v (v)}
-				<Button variant="secondary" aria-label="Lägg till {v}" onclick={() => apply(v)}>+{v}</Button
+				<Button
+					variant="secondary"
+					aria-label={host.score.addPreset(v)}
+					disabled={saving}
+					onclick={() => apply(v)}>+{v}</Button
 				>
 			{/each}
 			{#each view.board.values as v (v)}
-				<Button variant="secondary" aria-label="Dra av {v}" onclick={() => apply(-v)}>−{v}</Button>
+				<Button
+					variant="secondary"
+					aria-label={host.score.subPreset(v)}
+					disabled={saving}
+					onclick={() => apply(-v)}>−{v}</Button
+				>
 			{/each}
 		</div>
 		<div class="free">
@@ -106,8 +120,10 @@
 			/>
 			<p id="{id}-hint" class="hintp">{host.score.amountHint}</p>
 			<div class="row">
-				<Button onclick={() => applyFree(1)}>{host.score.plus}</Button>
-				<Button variant="secondary" onclick={() => applyFree(-1)}>{host.score.minus}</Button>
+				<Button disabled={saving} onclick={() => applyFree(1)}>{host.score.plus}</Button>
+				<Button variant="secondary" disabled={saving} onclick={() => applyFree(-1)}
+					>{host.score.minus}</Button
+				>
 			</div>
 		</div>
 		<p id="{id}-err" class="err" aria-live="polite">{error ?? ''}</p>

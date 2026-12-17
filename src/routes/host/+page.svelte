@@ -21,7 +21,10 @@
 	let mounted = $state(false);
 	let local = $state(false);
 	let error = $state<string | null>(null);
-	let busy = $state(false);
+	let inflight = $state(0);
+	const busy = $derived(inflight > 0);
+	let stale = $state(false);
+	let staleTimer: ReturnType<typeof setTimeout> | undefined;
 	let pending = $state<number | null>(null);
 	let pendingTimer: ReturnType<typeof setTimeout> | undefined;
 	let menu = $state<HostMenu>();
@@ -45,29 +48,50 @@
 	}
 
 	async function act(action: Action) {
+		if (inflight > 0) return;
 		error = null;
-		busy = true;
+		inflight++;
 		try {
 			await session.call('host:action', action);
 		} catch (e) {
 			error = errorText(e as ErrorCode);
 		} finally {
-			busy = false;
+			inflight--;
 		}
 	}
 
 	async function remove(playerId: string) {
+		if (inflight > 0) return;
 		error = null;
+		inflight++;
 		try {
 			await session.call('host:remove', { playerId });
 		} catch (e) {
 			error = errorText(e as ErrorCode);
+		} finally {
+			inflight--;
 		}
 	}
 
 	async function adjust(playerId: string, delta: number) {
 		await session.call('host:action', { type: 'adjustScore', playerId, delta });
 	}
+
+	// Stale creds / unreachable game: never leave the host on a spinner.
+	$effect(() => {
+		stale = false;
+		clearTimeout(staleTimer);
+		if (mounted && creds && !view) staleTimer = setTimeout(() => (stale = true), 5000);
+		return () => clearTimeout(staleTimer);
+	});
+
+	// The network can change mid-party: refresh phone-reachable addresses on reconnect.
+	let wasOnline = false;
+	$effect(() => {
+		const online = session.status === 'online';
+		if (online && !wasOnline) lan.refresh();
+		wasOnline = online;
+	});
 
 	function syncPending() {
 		pending = keymap.pending;
@@ -82,6 +106,7 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		const v = view;
+		if (busy || e.repeat) return;
 		if (!v || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (isTypingTarget(e.target) || document.querySelector('dialog[open]')) return;
 		// A focused button handles Space/Enter itself; don't also fire the shortcut.
@@ -119,13 +144,16 @@
 		<h1 class="mark">Festquiz</h1>
 		<p role="status">{host.connecting}</p>
 		<ConnectionBadge status={session.status} />
+		{#if stale}
+			<p>{host.stale} <a class="home" href="/">{host.toStart}</a></p>
+		{/if}
 	</main>
 {:else}
 	<div class="shell" class:game={view.phase !== 'lobby'}>
 		<header class="bar">
 			<h1 class="mark">Festquiz</h1>
 			{#if view.phase !== 'lobby'}
-				<p class="mini" aria-label="Spelkod {view.code.split('').join(' ')}">{view.code}</p>
+				<p class="mini" aria-label={host.codeLabel(view.code)}>{view.code}</p>
 			{/if}
 			<div class="grow"></div>
 			<ConnectionBadge status={session.status} />
@@ -158,7 +186,7 @@
 					<div class="side">
 						<Panel {view} offset={session.offset()} {pending} {error} {busy} onact={act} />
 						{#if view.phase === 'finished'}
-							<a class="home" href="/">Till startsidan</a>
+							<a class="home" href="/">{host.toStart}</a>
 						{/if}
 					</div>
 				</div>

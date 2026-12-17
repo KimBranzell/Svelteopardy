@@ -76,6 +76,7 @@
 						{#if !p.connected}<span class="off">{ui.scoreline.disconnected}</span>{/if}
 						<Button
 							variant="ghost"
+							disabled={busy}
 							aria-label={host.lobby.remove(p.name)}
 							onclick={() => onremove(p.id, p.name)}>{host.lobby.removeShort}</Button
 						>
