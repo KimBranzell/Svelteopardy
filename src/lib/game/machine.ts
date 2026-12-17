@@ -12,6 +12,14 @@ import type {
 	UndoEntry
 } from './types.ts';
 
+function finiteOnly(settings?: Partial<Settings>): Partial<Settings> {
+	const out: Partial<Settings> = {};
+	for (const [key, value] of Object.entries(settings ?? {})) {
+		if (typeof value === 'number' && Number.isFinite(value)) out[key as keyof Settings] = value;
+	}
+	return out;
+}
+
 export function createGame(code: string, board: Board, settings?: Partial<Settings>): GameState {
 	return {
 		code,
@@ -21,7 +29,7 @@ export function createGame(code: string, board: Board, settings?: Partial<Settin
 		phase: { kind: 'lobby' },
 		lockedOut: [],
 		penalizedUntil: {},
-		settings: { ...DEFAULT_SETTINGS, ...settings },
+		settings: { ...DEFAULT_SETTINGS, ...finiteOnly(settings) },
 		undo: [],
 		version: 0
 	};

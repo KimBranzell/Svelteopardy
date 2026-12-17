@@ -276,3 +276,16 @@ export const tv = {
 	},
 	offline: 'Tappade kontakten. Försöker igen…'
 } as const;
+
+export const bank = {
+	copySuffix: ' (kopia)',
+	lastPlayed: {
+		never: 'aldrig',
+		today: 'i dag',
+		yesterday: 'i går',
+		days: (n: number) => `för ${n} dagar sedan`,
+		weeks: (n: number) => (n === 1 ? 'för 1 vecka sedan' : `för ${n} veckor sedan`),
+		months: (n: number) => (n === 1 ? 'för 1 månad sedan' : `för ${n} månader sedan`),
+		overYear: 'för över ett år sedan'
+	}
+} as const;

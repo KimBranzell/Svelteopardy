@@ -14,6 +14,16 @@ const join = (s: GameState, id: string, name: string) =>
 	ok(s, { type: 'join', playerId: id, name });
 
 describe('lobby', () => {
+	test('createGame ignores undefined and non-finite settings', () => {
+		const s = createGame('KXTP', sampleBoard, { buzzMs: undefined, answerMs: NaN, maxPlayers: 4 });
+		expect(s.settings).toEqual({
+			buzzMs: 10000,
+			answerMs: 15000,
+			earlyPenaltyMs: 500,
+			maxPlayers: 4
+		});
+	});
+
 	test('createGame defaults', () => {
 		const s = fresh();
 		expect(s.phase).toEqual({ kind: 'lobby' });

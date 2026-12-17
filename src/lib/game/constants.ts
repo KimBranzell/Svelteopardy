@@ -2,6 +2,7 @@ import type { Settings } from './types.ts';
 
 export const MIN_PLAYERS = 2;
 export const ROUND1_VALUES = [100, 200, 300, 400, 500];
+export const ROUND2_VALUES = [200, 400, 600, 800, 1000];
 export const DEFAULT_SETTINGS: Settings = {
 	buzzMs: 10000,
 	answerMs: 15000,
