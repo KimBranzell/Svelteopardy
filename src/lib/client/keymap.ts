@@ -97,6 +97,9 @@ export function createKeymap() {
 			case 'z':
 			case 'Z':
 				return view.canUndo ? { type: 'undo' } : null;
+			case 'm':
+			case 'M':
+				return { type: 'setSound', on: !view.sound.on };
 			default:
 				return null;
 		}

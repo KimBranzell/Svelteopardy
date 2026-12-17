@@ -243,6 +243,7 @@ export const host = {
 	menu: {
 		open: 'Meny',
 		title: 'Meny',
+		sound: 'Ljud…',
 		pair: 'Styr från en annan enhet',
 		pairHelp:
 			'Scanna koden med surfplattan eller mobilen som ska styra spelet. Koden gäller i 10 minuter och bara en gång.',
@@ -261,6 +262,47 @@ export const host = {
 		confirmYes: 'Ja, gör det',
 		cancel: 'Avbryt',
 		close: 'Stäng'
+	},
+	sound: {
+		title: 'Ljud',
+		toggle: 'Ljud på TV:n',
+		onText: 'På',
+		offText: 'Av',
+		announceOn: 'Ljud på',
+		announceOff: 'Ljud av',
+		volume: 'Volym',
+		choice: 'Ljudval',
+		preview: (label: string, variant: string) => `Lyssna: ${label}, ${variant}`,
+		musicLabel: 'Tänkmusik i finalen',
+		save: 'Spara som standard för nya spel',
+		saved: 'Sparat som standard.',
+		saveFailed: 'Kunde inte spara ljudet som standard.',
+		close: 'Stäng',
+		labels: {
+			boardFill: 'Brädan fylls',
+			select: 'Välj fråga',
+			buzzOpen: 'Buzzern öppnar',
+			buzz: 'Buzz',
+			correct: 'Rätt svar',
+			wrong: 'Fel svar',
+			tick: 'Nedräkning',
+			wager: 'Insatsruta',
+			roundJingle: 'Rundpaus',
+			winner: 'Vinnare'
+		} as Record<string, string>,
+		variants: {
+			boardFill: ['Kaskad uppåt', 'Glitter', 'Två lager + glans'],
+			select: ['Svisch + ton', 'Zoom', 'Svisch + pling'],
+			buzzOpen: ['Pling', 'Klick', 'Mjuk swell'],
+			buzz: ['Klocka', 'Arkad', 'Vibrafon'],
+			correct: ['Fanfar', 'Arpeggio upp', 'Ding-ding-ding'],
+			wrong: ['Bwomp', 'Trombon wah-wah', 'Kort summer'],
+			tick: ['Träkloss', 'Klocktick', 'Hjärtslag'],
+			wager: ['Stigande sting', 'Trumvirvel + slag', 'Synthsvep'],
+			roundJingle: ['Glad jingel', 'Klockkaskad', 'Chip-retro'],
+			winner: ['Stor fanfar', 'Arpeggiovåg', 'Fanfar + applåd'],
+			music: ['Pizzicato-klocka', 'Lounge-shuffle', 'Speldosa']
+		} as Record<string, string[]>
 	},
 	revoked: 'Den här enheten är inte längre spelledare.',
 	claim: {

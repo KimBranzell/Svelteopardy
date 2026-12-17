@@ -14,11 +14,13 @@
 		canEndRound: boolean;
 		onendround: () => void;
 		call: (event: string, payload?: unknown) => Promise<object>;
+		onsound: () => void;
 		onend: () => void;
 		/** Disconnects every other host device (loopback only). */
 		onrevoke: () => Promise<void>;
 	}
-	let { base, local, finished, canEndRound, onendround, call, onend, onrevoke }: Props = $props();
+	let { base, local, finished, canEndRound, onendround, call, onsound, onend, onrevoke }: Props =
+		$props();
 
 	let dialog = $state<Dialog>();
 	let endConfirm = $state<Confirm>();
@@ -114,6 +116,15 @@
 			</div>
 		</section>
 	{/if}
+	<section class="blk">
+		<Button
+			variant="secondary"
+			onclick={() => {
+				dialog?.close();
+				onsound();
+			}}>{host.menu.sound}</Button
+		>
+	</section>
 	<div class="row">
 		{#if canEndRound}
 			<Button

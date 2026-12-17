@@ -45,6 +45,33 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 }
 
 describe('keymap', () => {
+	test('M toggles the TV sound in every phase', () => {
+		const phases: HostView['phase'][] = [
+			'lobby',
+			'board',
+			'reading',
+			'open',
+			'answering',
+			'revealed',
+			'finished'
+		];
+		for (const phase of phases) {
+			const km = createKeymap();
+			expect(km.handle('m', view(phase), 0)).toEqual({ type: 'setSound', on: false });
+			expect(km.handle('M', view(phase, { sound: { ...DEFAULT_SOUND, on: false } }), 0)).toEqual({
+				type: 'setSound',
+				on: true
+			});
+		}
+	});
+
+	test('M clears a pending column', () => {
+		const km = createKeymap();
+		km.handle('2', view('board'), 0);
+		km.handle('m', view('board'), 10);
+		expect(km.pending).toBeNull();
+	});
+
 	test('2 then 3 selects category 1 row 2', () => {
 		const km = createKeymap();
 		const v = view('board');

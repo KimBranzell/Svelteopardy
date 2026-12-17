@@ -10,6 +10,7 @@
 	import Button from '$lib/ui/Button.svelte';
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
 	import HostMenu from '$lib/host/HostMenu.svelte';
+	import SoundDialog from '$lib/host/SoundDialog.svelte';
 	import Lobby from '$lib/host/Lobby.svelte';
 	import Panel from '$lib/host/Panel.svelte';
 	import ScoreRow from '$lib/host/ScoreRow.svelte';
@@ -28,6 +29,9 @@
 	let pending = $state<number | null>(null);
 	let pendingTimer: ReturnType<typeof setTimeout> | undefined;
 	let menu = $state<HostMenu>();
+	let soundDialog = $state<SoundDialog>();
+	let soundNote = $state('');
+	let lastSoundOn: boolean | null = null;
 
 	onMount(() => {
 		session.useRole('host');
@@ -82,6 +86,14 @@
 	async function adjust(playerId: string, delta: number) {
 		await session.call('host:action', { type: 'adjustScore', playerId, delta });
 	}
+
+	// Announce sound on/off (the M key, the dialog, another host device).
+	$effect(() => {
+		const on = view?.sound.on ?? null;
+		if (on !== null && lastSoundOn !== null && on !== lastSoundOn)
+			soundNote = on ? host.sound.announceOn : host.sound.announceOff;
+		lastSoundOn = on;
+	});
 
 	// Stale creds / unreachable game: never leave the host on a spinner.
 	$effect(() => {
@@ -218,8 +230,11 @@
 		onendround={() => act({ type: 'endRound' })}
 		{call}
 		onend={() => act({ type: 'end' })}
+		onsound={() => soundDialog?.show()}
 		onrevoke={revokeDevices}
 	/>
+	<SoundDialog bind:this={soundDialog} {view} {local} {call} />
+	<p class="sr-only" role="status">{soundNote}</p>
 {/if}
 
 <style>
