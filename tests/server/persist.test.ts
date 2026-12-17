@@ -93,7 +93,8 @@ test('load reschedules expired open deadline → revealed on next tick', () => {
 	b.closeTimers();
 });
 
-test('R18: data dir 0700 and file 0600', () => {
+// POSIX permissions.
+test.skipIf(process.platform === 'win32')('R18: data dir 0700 and file 0600', () => {
 	const file = join(dir, 'sub', GAMES_FILE);
 	writeJsonAtomic(file, { a: 1 });
 	expect(statSync(join(dir, 'sub')).mode & 0o777).toBe(0o700);

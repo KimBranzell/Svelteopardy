@@ -394,29 +394,35 @@ async function readOnlyDir<T>(fn: () => Promise<T>): Promise<T> {
 	}
 }
 
-test('a failing disk write acks saveFailed and leaves the bank unchanged', async () => {
-	const s = await start();
-	const c = await t.client(s);
-	const before = await bank(c);
-	const pushed: unknown[] = [];
-	const other = await t.client(s);
-	await admin(other);
-	other.socket.on('bank', (m) => pushed.push(m));
-	await readOnlyDir(async () => {
-		expect(await c.emit('bank:saveCategory', { category: category('Fel') })).toEqual({
-			ok: false,
-			error: 'saveFailed'
+// POSIX permissions.
+test.skipIf(process.platform === 'win32')(
+	'a failing disk write acks saveFailed and leaves the bank unchanged',
+	async () => {
+		const s = await start();
+		const c = await t.client(s);
+		const before = await bank(c);
+		const pushed: unknown[] = [];
+		const other = await t.client(s);
+		await admin(other);
+		other.socket.on('bank', (m) => pushed.push(m));
+		await readOnlyDir(async () => {
+			expect(await c.emit('bank:saveCategory', { category: category('Fel') })).toEqual({
+				ok: false,
+				error: 'saveFailed'
+			});
+			expect(
+				await c.emit('settings:save', { settings: { buzzMs: 7000, answerMs: 20000 } })
+			).toEqual({
+				ok: false,
+				error: 'saveFailed'
+			});
 		});
-		expect(await c.emit('settings:save', { settings: { buzzMs: 7000, answerMs: 20000 } })).toEqual({
-			ok: false,
-			error: 'saveFailed'
-		});
-	});
-	await new Promise((r) => setTimeout(r, 100));
-	expect(pushed).toHaveLength(0);
-	expect(await bank(c)).toEqual(before);
-	expect(await c.emit('settings:get')).toMatchObject({ settings: { buzzMs: 10000 } });
-});
+		await new Promise((r) => setTimeout(r, 100));
+		expect(pushed).toHaveLength(0);
+		expect(await bank(c)).toEqual(before);
+		expect(await c.emit('settings:get')).toMatchObject({ settings: { buzzMs: 10000 } });
+	}
+);
 
 test('delete of an unknown id is a no-op: no write, no rev bump, no push', async () => {
 	const s = await start();
@@ -452,19 +458,25 @@ test('lastPlayedAt sent on a first create is ignored', async () => {
 	expect(res.category.lastPlayedAt).toBeNull();
 });
 
-test('a failing markPlayed during select still acks ok and the game advances', async () => {
-	const s = await start();
-	const c = await t.client(s);
-	const { board } = await firstBoard(c);
-	const res = (await c.emit('host:create', { boardId: board.id })) as Data<{ code: string }>;
-	await t.joinGame(s, res.code, 'Anna');
-	await t.joinGame(s, res.code, 'Bo');
-	await c.emit('host:action', { type: 'start' });
-	await readOnlyDir(async () => {
-		expect(await c.emit('host:action', { type: 'select', cell: { category: 0, row: 0 } })).toEqual({
-			ok: true
+// POSIX permissions.
+test.skipIf(process.platform === 'win32')(
+	'a failing markPlayed during select still acks ok and the game advances',
+	async () => {
+		const s = await start();
+		const c = await t.client(s);
+		const { board } = await firstBoard(c);
+		const res = (await c.emit('host:create', { boardId: board.id })) as Data<{ code: string }>;
+		await t.joinGame(s, res.code, 'Anna');
+		await t.joinGame(s, res.code, 'Bo');
+		await c.emit('host:action', { type: 'start' });
+		await readOnlyDir(async () => {
+			expect(
+				await c.emit('host:action', { type: 'select', cell: { category: 0, row: 0 } })
+			).toEqual({
+				ok: true
+			});
 		});
-	});
-	expect(s.registry.get(res.code)!.state.phase.kind).toBe('reading');
-	expect((await bank(c)).categories.every((x) => x.lastPlayedAt === null)).toBe(true);
-});
+		expect(s.registry.get(res.code)!.state.phase.kind).toBe('reading');
+		expect((await bank(c)).categories.every((x) => x.lastPlayedAt === null)).toBe(true);
+	}
+);

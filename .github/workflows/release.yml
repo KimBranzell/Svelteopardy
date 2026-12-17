@@ -3,6 +3,11 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: ['**']
+    paths:
+      - 'scripts/**'
+      - package.json
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
@@ -52,6 +57,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Tag matches package.json version
         run: |
           V=$(node -p "require('./package.json').version")

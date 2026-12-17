@@ -159,7 +159,8 @@ test('release leaves a lock written by another pid in place', async () => {
 	expect(readLock().pid).toBe(OTHER_PID);
 });
 
-test('EACCES from the data dir propagates', async () => {
+// POSIX permissions.
+test.skipIf(process.platform === 'win32')('EACCES from the data dir propagates', async () => {
 	mkdirSync(join(dir, 'ro'));
 	chmodSync(join(dir, 'ro'), 0o500);
 	try {
