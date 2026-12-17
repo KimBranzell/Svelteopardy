@@ -1,6 +1,6 @@
 {
 	"name": "festquiz",
-	"version": "0.0.1",
+	"version": "1.0.0",
 	"type": "module",
 	"imports": {
 		"#*": "./*"
@@ -48,5 +48,9 @@
 		"@anthropic-ai/sdk": "^1.22.0",
 		"socket.io": "^4.8.4",
 		"socket.io-client": "^4.8.4"
+	},
+	"packageManager": "pnpm@12.16.1",
+	"engines": {
+		"node": ">=26"
 	}
 }

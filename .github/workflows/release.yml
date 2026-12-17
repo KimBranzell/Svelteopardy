@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            name: mac-arm64
+            smoke: dist/Festquiz.app/Contents/MacOS/festquiz-server
+          - runner: macos-15-intel
+            name: mac-intel
+            smoke: dist/Festquiz.app/Contents/MacOS/festquiz-server
+          - runner: windows-latest
+            name: windows-x64
+            smoke: dist/festquiz.exe
+          - runner: ubuntu-latest
+            name: linux-x64
+            smoke: dist/festquiz
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: node scripts/package.mjs
+      - run: node scripts/smoke.mjs ${{ matrix.smoke }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches package.json version
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME#v}" != "$V" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $V" >&2
+            exit 1
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --title "Festquiz $V" \
+            --notes-file .github/release-notes.md
