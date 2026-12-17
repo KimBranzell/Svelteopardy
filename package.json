@@ -20,6 +20,8 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.16.0",
+		"@fontsource-variable/big-shoulders-display": "^5.3.1",
+		"@fontsource-variable/familjen-grotesk": "^5.3.1",
 		"@sveltejs/adapter-static": "^3.0.0",
 		"@sveltejs/kit": "^2.0.0",
 		"@sveltejs/vite-plugin-svelte": "^4.0.0",

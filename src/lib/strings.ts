@@ -23,3 +23,26 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
 export function errorText(code: ErrorCode): string {
 	return ERROR_TEXT[code];
 }
+
+/** Shared UI copy for the components in src/lib/ui. */
+export const ui = {
+	points: 'poäng',
+	board: {
+		label: 'Spelbräde',
+		played: 'spelad',
+		tile: (category: string, value: number) => `${category}, ${value} poäng`
+	},
+	countdown: {
+		idle: 'Ingen nedräkning',
+		remaining: (seconds: number) => (seconds === 1 ? '1 sekund kvar' : `${seconds} sekunder kvar`)
+	},
+	scoreline: {
+		label: 'Poängställning',
+		disconnected: 'frånkopplad'
+	},
+	connection: {
+		connecting: 'Ansluter…',
+		online: 'Ansluten',
+		offline: 'Ingen anslutning'
+	}
+} as const;
