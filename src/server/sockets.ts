@@ -74,6 +74,7 @@ function parseHostAction(payload: unknown): Action | null {
 }
 
 export function attachSockets(io: Server, opts: SocketOptions) {
+	let closing = false;
 	const registry = new Registry({
 		onChange: (code) => broadcast(code),
 		save: opts.save
@@ -173,6 +174,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			const token = randomUUID();
 			tokens.push({ token, expiresAt: now + PAIR_TTL_MS });
 			h.game.secrets.pairTokens = tokens;
+			registry.persist();
 			return { ok: true, path: `/host/claim/${token}` };
 		},
 		'host:claim': (socket, payload) => {
@@ -184,6 +186,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 				const hit = tokens.find((t) => safeEqual(t.token, token));
 				if (!hit) continue;
 				game.secrets.pairTokens = tokens.filter((t) => t !== hit); // single use
+				registry.persist();
 				if (hit.expiresAt <= now) return fail('invalidSecret');
 				const code = game.state.code;
 				bind(socket, { code, role: 'host' });
@@ -298,6 +301,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			});
 		}
 		socket.on('disconnect', () => {
+			if (closing) return; // shutdown must not dispatch, re-arm timers or write to disk
 			try {
 				release(socket);
 			} catch (err) {
@@ -306,5 +310,10 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		});
 	});
 
-	return { registry };
+	return {
+		registry,
+		beginClose: () => {
+			closing = true;
+		}
+	};
 }

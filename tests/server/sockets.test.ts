@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { io as connect, type Socket } from 'socket.io-client';
@@ -429,4 +429,53 @@ test('GET /api/info lists LAN urls with port', async () => {
 	expect(body.port).toBe(s.port);
 	expect(Array.isArray(body.lanUrls)).toBe(true);
 	for (const u of body.lanUrls) expect(u).toMatch(new RegExp(`^http://[\\d.]+:${s.port}$`));
+});
+
+test('close while a question is open leaves no timers and no writes', async () => {
+	const s = await start({ gameSettings: { buzzMs: 5000 } });
+	const h = await host(s);
+	await joinGame(s, h.code, 'Anna');
+	await joinGame(s, h.code, 'Bo');
+	await h.c.emit('host:action', { type: 'start' });
+	await h.c.emit('host:action', { type: 'select', cell: { category: 0, row: 0 } });
+	await h.c.emit('host:action', { type: 'openBuzzers' });
+	expect(s.registry.pendingTimers).toBe(1);
+	const file = join(dir, 'live-games.json');
+	const before = statSync(file).mtimeMs;
+	await s.close();
+	servers = [];
+	expect(s.registry.pendingTimers).toBe(0);
+	expect(statSync(file).mtimeMs).toBe(before);
+});
+
+test('startup survives a parseable but wrong live-games.json', async () => {
+	for (const body of ['{}', '[{"foo":1}]', '[null, 5]']) {
+		writeFileSync(join(dir, 'live-games.json'), body);
+		const s = await start();
+		const h = await host(s);
+		expect(h.code).toHaveLength(4);
+		await s.close();
+		servers = [];
+		clients.forEach((c) => c.socket.close());
+		clients = [];
+		rmSync(join(dir, 'live-games.json.bak'), { force: true });
+	}
+});
+
+test('claimed pair token stays consumed across a restart', async () => {
+	const s1 = await start();
+	const h = await host(s1);
+	const pair = (await h.c.emit('host:pair')) as { ok: true; path: string };
+	const token = pair.path.split('/').pop();
+	// issuing persisted immediately: a restart before claim still honours it
+	const peek = JSON.parse(readFileSync(join(dir, 'live-games.json'), 'utf8'));
+	expect(peek[0].secrets.pairTokens).toHaveLength(1);
+	const other = await client(s1);
+	expect(await other.emit('host:claim', { token })).toMatchObject({ ok: true });
+	clients.forEach((c) => c.socket.close());
+	await s1.close();
+	servers = [];
+	const s2 = await start();
+	const again = await client(s2);
+	expect(await again.emit('host:claim', { token })).toEqual({ ok: false, error: 'invalidSecret' });
 });

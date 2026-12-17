@@ -31,6 +31,35 @@ export interface RunningServer {
 	close(): Promise<void>;
 }
 
+const isObj = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Minimal shape check of the persisted file; bad entries are logged and skipped. */
+function validGames(raw: unknown): LiveGame[] {
+	if (raw === null) return [];
+	if (!Array.isArray(raw)) {
+		console.error('[festquiz] live-games.json is not an array, starting empty');
+		return [];
+	}
+	return raw.filter((g): g is LiveGame => {
+		const ok =
+			isObj(g) &&
+			isObj(g.state) &&
+			typeof g.state.code === 'string' &&
+			Array.isArray(g.state.players) &&
+			isObj(g.state.phase) &&
+			isObj(g.state.settings) &&
+			isObj(g.state.board) &&
+			isObj(g.secrets) &&
+			typeof g.secrets.host === 'string' &&
+			isObj(g.secrets.players) &&
+			Array.isArray(g.secrets.pairTokens) &&
+			typeof g.updatedAt === 'number';
+		if (!ok) console.error('[festquiz] skipping malformed game in live-games.json');
+		return ok;
+	});
+}
+
 export async function createServer(opts: ServerOptions): Promise<RunningServer> {
 	const handleStatic = createStaticHandler(opts.assets);
 	let boundPort = opts.port;
@@ -48,22 +77,24 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 	});
 	const io = new Server(http);
 	const file = join(opts.dataDir, GAMES_FILE);
-	const { registry } = attachSockets(io, {
+	const { registry, beginClose } = attachSockets(io, {
 		isLocal: opts.isLocal ?? ((socket) => isLoopback(socket.handshake.address)),
 		onQuit: opts.onQuit ?? (() => setTimeout(() => process.exit(0), 200)),
 		save: (games) => writeJsonAtomic(file, games),
 		gameSettings: opts.gameSettings
 	});
-	registry.load(readJson<LiveGame[]>(file) ?? []);
+	registry.load(validGames(readJson<unknown>(file)));
 	boundPort = await listenWithFallback(http, opts.port);
 	return {
 		url: `http://localhost:${boundPort}`,
 		port: boundPort,
 		io,
 		registry,
-		close: () => {
+		close: async () => {
+			// Disconnects during io.close() must not dispatch; clear timers once they are done.
+			beginClose();
+			await io.close();
 			registry.closeTimers();
-			return io.close().then(() => undefined);
 		}
 	};
 }

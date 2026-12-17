@@ -138,6 +138,15 @@ export class Registry {
 		for (const code of this.#games.keys()) this.#schedule(code);
 	}
 
+	/** Runs the guarded save (for secrets changed outside a game action, e.g. pair tokens). */
+	persist(): void {
+		this.#persist();
+	}
+
+	get pendingTimers(): number {
+		return this.#timers.size;
+	}
+
 	closeTimers(): void {
 		for (const t of this.#timers.values()) clearTimeout(t);
 		this.#timers.clear();
