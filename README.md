@@ -99,4 +99,4 @@ Mer: [designspecen](docs/superpowers/specs/2026-12-16-festquiz-omtag-design.md) 
 
 ## Status
 
-Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar) plan 3 (kontroll, två omgångar, insatsrutor och final) och plan 4 (ljud) är klara. Nästa steg: AI-förslag på frågor och släppta versioner.
+Plan 1 (kärnan), plan 2 (frågebank, brädeditor, export och import, tidsinställningar), plan 3 (kontroll, två omgångar, insatsrutor och final) och plan 4 (ljud) är klara. Nästa steg: AI-förslag på frågor och släppta versioner.

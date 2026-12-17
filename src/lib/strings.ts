@@ -1,5 +1,5 @@
 import { CLUES_PER_CATEGORY } from './bank/limits.ts';
-import type { ErrorCode } from './game/types.ts';
+import type { ErrorCode, SoundId } from './game/types.ts';
 import { FINAL_ANSWER_MS } from './game/constants.ts';
 
 const UNNAMED_CATEGORY = 'Namnlös kategori';
@@ -270,6 +270,7 @@ export const host = {
 		offText: 'Av',
 		announceOn: 'Ljud på',
 		announceOff: 'Ljud av',
+		chip: 'Ljud av',
 		volume: 'Volym',
 		choice: 'Ljudval',
 		preview: (label: string, variant: string) => `Lyssna: ${label}, ${variant}`,
@@ -289,7 +290,7 @@ export const host = {
 			wager: 'Insatsruta',
 			roundJingle: 'Rundpaus',
 			winner: 'Vinnare'
-		} as Record<string, string>,
+		} satisfies Record<SoundId, string>,
 		variants: {
 			boardFill: ['Kaskad uppåt', 'Glitter', 'Två lager + glans'],
 			select: ['Svisch + ton', 'Zoom', 'Svisch + pling'],
@@ -302,7 +303,7 @@ export const host = {
 			roundJingle: ['Glad jingel', 'Klockkaskad', 'Chip-retro'],
 			winner: ['Stor fanfar', 'Arpeggiovåg', 'Fanfar + applåd'],
 			music: ['Pizzicato-klocka', 'Lounge-shuffle', 'Speldosa']
-		} as Record<string, string[]>
+		} satisfies Record<SoundId | 'music', string[]>
 	},
 	revoked: 'Den här enheten är inte längre spelledare.',
 	claim: {

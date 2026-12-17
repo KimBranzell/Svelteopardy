@@ -11,6 +11,7 @@
 	let { view, locked = $bindable(false) }: { view: TvView; locked?: boolean } = $props();
 
 	const session = getSession();
+	const PROMPT_GRACE_MS = 300;
 	const LEAD_MS = 200; // fire a timed sound this long before it is due, then schedule it on the audio clock
 
 	let ctx: AudioContext | null = null;
@@ -23,9 +24,21 @@
 
 	let ctxState = $state<string>('none');
 	let skipped = $state(false);
-	const prompting = $derived(
+	// A new context reports 'suspended' until its first statechange, even where autoplay is
+	// allowed: only prompt once it has stayed unrunning for a short grace.
+	let settled = $state(false);
+	const stuck = $derived(
 		view.sound.on && !skipped && ctxState !== 'none' && ctxState !== 'running'
 	);
+	$effect(() => {
+		if (!stuck) {
+			settled = false;
+			return;
+		}
+		const t = setTimeout(() => (settled = true), PROMPT_GRACE_MS);
+		return () => clearTimeout(t);
+	});
+	const prompting = $derived(stuck && settled);
 	$effect(() => {
 		locked = prompting;
 	});
@@ -146,6 +159,7 @@
 	}
 
 	onDestroy(() => {
+		locked = false;
 		clearTimers();
 		if (ctx) ctx.onstatechange = null;
 		engine?.close();

@@ -1,4 +1,4 @@
-import { FINAL_ANSWER_MS } from '../game/constants.ts';
+import { FINAL_ANSWER_MS, TICK_LEAD_MS } from '../game/constants.ts';
 import type { TvView } from '../game/view.ts';
 
 export interface Timeline {
@@ -8,7 +8,7 @@ export interface Timeline {
 	lobby: boolean; // lobby music plays
 }
 
-const TICK_OFFSETS = [3000, 2000, 1000];
+const TICK_OFFSETS = [TICK_LEAD_MS, TICK_LEAD_MS - 1000, TICK_LEAD_MS - 2000];
 
 /** Timed sound events for a view; the caller drops times already in the past. */
 export function timelineFor(view: TvView): Timeline {

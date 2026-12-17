@@ -212,6 +212,18 @@ describe('music', () => {
 		expect(h.sources).toHaveLength(n);
 	});
 
+	it('startMusic twice stops the first run and does not double the sources', () => {
+		engine.startMusic(0);
+		const first = [...h.sources];
+		engine.startMusic(0);
+		for (const s of first) expect(s.stopCalls).toBeGreaterThan(0);
+		const second = h.sources.slice(first.length);
+		expect(second).toHaveLength(first.length);
+		h.ctx.currentTime += 3;
+		vi.advanceTimersByTime(100);
+		for (const s of first) expect(s.stopCalls).toBeGreaterThan(0);
+	});
+
 	it('startMusic at the end schedules nothing', () => {
 		engine.startMusic(30000);
 		expect(h.sources).toHaveLength(0);

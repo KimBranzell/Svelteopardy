@@ -4,6 +4,8 @@
  * the engine supplies the synth primitives and does all scheduling.
  */
 
+import { FINAL_ANSWER_MS } from '../game/constants.ts';
+
 export interface ToneOpts {
 	type?: string;
 	to?: number;
@@ -295,7 +297,7 @@ export const scoreRoll: Recipe = (s, t) => {
 /* ---------- final music ---------- */
 
 /** The loop is FINAL_ANSWER_MS long; the closing hit lands exactly at its end. */
-export const MUSIC_LOOP_S = 30;
+export const MUSIC_LOOP_S = FINAL_ANSWER_MS / 1000;
 export const MUSIC_BEAT_S = 0.5;
 export const MUSIC_BEATS = MUSIC_LOOP_S / MUSIC_BEAT_S;
 
