@@ -43,11 +43,17 @@ export function cuesFor(prev: TvView | null, next: TvView): Cue[] {
 		judged = true;
 	}
 	if (
+		cause !== 'undo' &&
 		(next.phase === 'intermission' || next.phase === 'finalCategory') &&
 		prev.phase !== next.phase
 	)
 		cues.push({ kind: 'roundJingle' });
-	if (next.phase === 'finished' && prev.phase !== 'finished' && prev.phase !== 'lobby')
+	if (
+		cause !== 'undo' &&
+		next.phase === 'finished' &&
+		prev.phase !== 'finished' &&
+		prev.phase !== 'lobby'
+	)
 		cues.push({ kind: 'winner' });
 	if (cause === 'join' && next.phase === 'lobby' && next.players.length > prev.players.length)
 		cues.push({ kind: 'join' });

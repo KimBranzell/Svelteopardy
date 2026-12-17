@@ -188,6 +188,10 @@ describe('cuesFor guards', () => {
 				cause
 			).toEqual([]);
 	});
+	test('undo with a phase change stays silent', () => {
+		for (const to of ['intermission', 'finalCategory', 'finished'] as const)
+			expect(step({ phase: 'board' }, { phase: to, cause: 'undo' }), to).toEqual([]);
+	});
 	test('join after the lobby', () => {
 		expect(step({ phase: 'board' }, { phase: 'board', cause: 'join' })).toEqual([]);
 	});
