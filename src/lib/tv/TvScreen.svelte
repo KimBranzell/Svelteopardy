@@ -31,13 +31,16 @@
 		const c = code;
 		void retry;
 		let timer: ReturnType<typeof setTimeout> | undefined;
+		let cancelled = false;
 		untrack(() => {
 			session.call('tv:watch', { code: c }).then(
 				() => {
+					if (cancelled) return;
 					unknown = null;
 					session.remember({ code: c, role: 'tv' });
 				},
 				(err: ErrorCode) => {
+					if (cancelled) return;
 					if (err === 'unknownGame' || err === 'invalidCode') {
 						unknown = tv.form.notFound(c);
 						session.forget();
@@ -48,7 +51,10 @@
 				}
 			);
 		});
-		return () => clearTimeout(timer);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
 	});
 
 	const view = $derived.by(() => {

@@ -19,7 +19,17 @@
 	);
 	const len = $derived(clue.question.length);
 	const size = $derived(
-		len <= 60 ? 'l' : len <= 110 ? 'm' : len <= 180 ? 's' : len <= 260 ? 'xs' : 'xxs'
+		len <= 60
+			? 'l'
+			: len <= 110
+				? 'm'
+				: len <= 180
+					? 's'
+					: len <= 260
+						? 'xs'
+						: len <= 400
+							? 'xxs'
+							: 'xxxs'
 	);
 	const fmt = new Intl.NumberFormat('sv-SE');
 	const statusText = $derived.by(() => {
@@ -144,9 +154,9 @@
 
 	.body {
 		overflow: hidden;
-		padding-block: 1vh;
+		padding: 1.4vh 1.4vw 2vh;
 		display: grid;
-		align-content: center;
+		align-content: safe center;
 		justify-items: center;
 		gap: 4vh;
 		min-block-size: 0;
@@ -180,7 +190,11 @@
 	}
 
 	.q.xxs {
-		font-size: 4.4vh;
+		font-size: 4.2vh;
+	}
+
+	.q.xxxs {
+		font-size: 3.4vh;
 	}
 
 	.q.small {
@@ -194,25 +208,29 @@
 		font-size: 3.4vh;
 	}
 
-	.q.small.xxs {
+	.q.small.xxs,
+	.q.small.xxxs {
 		font-size: 3vh;
 	}
 
 	.body.s,
 	.body.xs,
-	.body.xxs {
+	.body.xxs,
+	.body.xxxs {
 		gap: 2vh;
 	}
 
 	.body.s .a,
 	.body.xs .a,
-	.body.xxs .a {
+	.body.xxs .a,
+	.body.xxxs .a {
 		padding: 1.4vh 4vw 1.8vh;
 	}
 
 	.body.s .text,
 	.body.xs .text,
-	.body.xxs .text {
+	.body.xxs .text,
+	.body.xxxs .text {
 		font-size: 7vh;
 	}
 
