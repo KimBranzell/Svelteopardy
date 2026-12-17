@@ -175,19 +175,36 @@ describe('final', () => {
 		expect(s.finalOrder).toEqual(before.finalOrder);
 	});
 
-	test('undo inside the final never reaches back into the rounds', () => {
+	test('undo from wagering on never reaches back into the rounds (R8)', () => {
 		let s = createGame('KXTP', board);
 		for (const id of ['A', 'B']) s = ok(s, { type: 'join', playerId: id, name: id });
 		s = ok(s, { type: 'start', rand: 0 });
 		s = ok(s, { type: 'adjustScore', playerId: 'A', delta: 100 }); // entry with a board phase
 		s = ok(s, { type: 'endRound' });
 		expect(s.phase.kind).toBe('finalCategory');
-		const states = [s, (s = toWagering(s)), (s = toAnswering(s))];
+		const states = [(s = toWagering(s)), (s = toAnswering(s))];
 		for (const cur of states) {
 			const r = reduce(cur, { type: 'undo' }, 5000);
 			expect(r.error).toBe('nothingToUndo');
 			expect(r.state).toBe(cur);
 		}
+	});
+
+	test('ending the last round early can be undone from finalCategory (R15)', () => {
+		let s = createGame('KXTP', board);
+		for (const id of ['A', 'B']) s = ok(s, { type: 'join', playerId: id, name: id });
+		s = ok(s, { type: 'start', rand: 0 });
+		s = ok(s, { type: 'select', cell: { category: 0, row: 0 } });
+		s = ok(s, { type: 'reveal' });
+		s = ok(s, { type: 'backToBoard' });
+		const onBoard = s;
+		s = ok(s, { type: 'endRound' });
+		expect(s.phase.kind).toBe('finalCategory');
+		s = ok(s, { type: 'undo' });
+		expect(s.phase).toEqual({ kind: 'board' });
+		expect(s.played).toEqual(onBoard.played);
+		expect(s.played[0]![0]).toBe(true);
+		expect(s.played.flat().filter((v) => !v).length).toBeGreaterThan(0);
 	});
 
 	test('undo of a judgement still works across finalNext', () => {
@@ -246,9 +263,38 @@ describe('final', () => {
 		expect(score(s, 'B')).toBe(100);
 	});
 
-	test('entering the final empties the undo stack', () => {
+	test('finalNext into wagering empties the undo stack', () => {
 		const s = atCategory();
-		expect(s.undo).toEqual([]);
-		bad(s, { type: 'undo' }, 'nothingToUndo');
+		expect(s.undo.length).toBeGreaterThan(0);
+		const w = ok(s, { type: 'finalNext' });
+		expect(w.undo).toEqual([]);
+		bad(w, { type: 'undo' }, 'nothingToUndo');
+	});
+
+	test('a finalist pushed below 0 can still wager 0', () => {
+		let s = toWagering();
+		s = ok(s, { type: 'adjustScore', playerId: 'B', delta: -300 });
+		expect(score(s, 'B')).toBe(-200);
+		s = ok(s, { type: 'finalWager', playerId: 'B', amount: 0 });
+		expect(s.finalWagers.B).toBe(0);
+		bad(s, { type: 'finalWager', playerId: 'B', amount: 1 }, 'invalidWager');
+	});
+
+	test('removing a player in finished then undoing gives the removed player no reveal step', () => {
+		let s = toWagering();
+		s = toReveal(toAnswering(s));
+		expect(s.finalOrder).toEqual(['B', 'C', 'A']);
+		s = ok(s, { type: 'judge', correct: true });
+		s = ok(s, { type: 'finalNext' });
+		s = ok(s, { type: 'judge', correct: true });
+		s = ok(s, { type: 'finalNext' });
+		s = ok(s, { type: 'judge', correct: true }); // last step: A
+		s = ok(s, { type: 'finalNext' });
+		expect(s.phase.kind).toBe('finished');
+		s = ok(s, { type: 'remove', playerId: 'A' });
+		s = ok(s, { type: 'undo' });
+		if (s.phase.kind === 'finalReveal') expect(s.phase.index).toBeLessThan(s.finalOrder.length);
+		expect(s.players.some((p) => p.id === 'A')).toBe(false);
+		expect(s.phase).toEqual({ kind: 'finished' });
 	});
 });

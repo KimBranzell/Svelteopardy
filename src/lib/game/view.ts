@@ -3,6 +3,7 @@ import {
 	clueAt,
 	currentBoard,
 	finalEligible,
+	isRoundPhase,
 	valueAt,
 	wagerBounds
 } from './machine.ts';
@@ -93,8 +94,8 @@ export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	finalWagers: Record<PlayerId, number>;
 	finalAnswers: Record<PlayerId, string>;
 	finalOrder: PlayerId[];
-	/** Fixed when final wagering opens (score above 0); empty before. */
-	finalPlayers: PlayerId[];
+	/** Bounds for the insats in the `wager` phase (same rule as the server); null otherwise. */
+	wagerBounds: { min: number; max: number } | null;
 	options: PlayOptions;
 	available: { rounds2: boolean; final: boolean };
 }
@@ -293,7 +294,7 @@ export function hostView(s: GameState, now: number): HostView {
 		finalWagers: { ...s.finalWagers },
 		finalAnswers: { ...s.finalAnswers },
 		finalOrder: [...s.finalOrder],
-		finalPlayers: [...s.finalPlayers],
+		wagerBounds: s.phase.kind === 'wager' ? wagerBounds(s, s.phase.playerId) : null,
 		options: { ...s.options },
 		available: availableOptions(s)
 	};
@@ -379,7 +380,7 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 		controlId,
 		wager,
 		final: finalView(s, { playerId }),
-		hasControl: s.controlId === playerId,
+		hasControl: isRoundPhase(s.phase.kind) && s.controlId === playerId,
 		prompt,
 		answeringName: answering ? (s.players.find((p) => p.id === answering)?.name ?? null) : null
 	};

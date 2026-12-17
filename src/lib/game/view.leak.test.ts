@@ -194,7 +194,7 @@ describe('view leak guard', () => {
 		expect(h.finalAnswers).toEqual({ a: ANSWER_A, b: ANSWER_B });
 		expect(h.finalWagers).toEqual({ a: 137, b: 211 });
 		expect(h.wagerCells).toEqual([WAGER_CELL]); // host only
-		expect(h.finalPlayers).toEqual(['a', 'b']);
+		expect(h.final?.playerIds).toEqual(['a', 'b']);
 	});
 
 	test('tv sees a reveal answer at its step and the wager only after judging', () => {

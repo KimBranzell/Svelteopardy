@@ -14,7 +14,7 @@ Ett svenskt festquiz i Jeopardy-stil. En person är värd och styr spelet, en TV
 - **Alternativ i lobbyn:** _En omgång_ eller _Två omgångar_, och _Med final_. Valen är bara öppna när brädet har en komplett omgång 2 respektive en final.
 - **Kontroll:** den som svarade rätt senast väljer nästa ruta (markerat `Väljer` på spelarkortet). Vid start av en omgång får den med lägst poäng kontrollen, vid lika slumpas den. Värden kan ge kontrollen till någon annan under **Justera**.
 - **Insatsruta:** några dolda rutor per omgång (en i omgång 1, två i omgång 2, aldrig översta raden) är insatsrutor. Den som har kontrollen satsar själv i mobilen, eller värden gör det åt hen, innan frågan visas. Insatsen är minst 5 och högst det större av spelarens poäng och omgångens högsta rutvärde. Rätt ger insatsen, fel drar den, och ingen annan får buzza. Insatsrutorna syns bara för värden.
-- **Omgångsbyte:** värden väljer **Meny → Avsluta omgången**. Efter omgång 1 kommer ett mellanspel och sedan omgång 2 med nya kategorier.
+- **Omgångsbyte:** omgången tar slut av sig själv när sista rutan är spelad. Vill värden avsluta den i förtid väljer hen **Meny → Avsluta omgången**; rutor som inte spelats hoppas då över. Efter omgång 1 kommer ett mellanspel och sedan omgång 2 med nya kategorier.
 - **Final:** först visas kategorin. Alla med mer än 0 poäng när insatserna öppnas deltar; de satsar i mobilen mellan 0 och sina poäng. Den som inte hinner satsa satsar 0. Sedan visas frågan och spelarna har 30 sekunder på sig att skriva sitt svar (max 120 tecken); det som står i rutan när tiden är ute räknas. Svaren avslöjas ett i taget, den med lägst poäng först (vid lika i den ordning de gick med), och värden dömer varje svar med `R` eller `F`. Insatsen läggs till eller dras av, och därefter är kvällen slut.
 
 ### Värdens tangenter
@@ -25,8 +25,9 @@ Ett svenskt festquiz i Jeopardy-stil. En person är värd och styr spelet, en TV
 | Mellanslag                              | Öppnar buzzers                                                   |
 | `R` / `F`                               | Rätt / fel på den som svarar, en insatsfråga eller ett finalsvar |
 | `Esc`                                   | Visar svaret, och sedan tillbaka till spelplanen                 |
-| `Z`                                     | Ångrar senaste poängändringen                                    |
-| `Enter`                                 | Går vidare på den markerade knappen (mellanspel, final)          |
+| `Z`                                     | Ångrar senaste ändringen                                         |
+
+`Enter` har ingen egen funktion: det trycker på den knapp som har fokus, som vanligt i en webbsida.
 
 Stänger du programmet och startar det igen fortsätter pågående spel där de var, och spelare och TV hittar tillbaka av sig själva.
 

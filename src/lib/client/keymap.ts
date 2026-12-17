@@ -96,8 +96,7 @@ export function createKeymap() {
 				return canJudge(view) ? judge(view, false) : null;
 			case 'z':
 			case 'Z':
-				// Ångra is hidden once the game is over; the key must not undo the ending.
-				return view.canUndo && phase !== 'finished' ? { type: 'undo' } : null;
+				return view.canUndo ? { type: 'undo' } : null;
 			default:
 				return null;
 		}

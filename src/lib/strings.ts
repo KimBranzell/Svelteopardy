@@ -208,7 +208,6 @@ export const host = {
 		timeUp: 'Tiden ute, ingen buzzade',
 		winner: (names: string) => `Vinnare: ${names}`,
 		keys: {
-			enter: 'Enter',
 			openBuzzers: 'Mellanslag',
 			reveal: 'Esc',
 			correct: 'R',
@@ -407,14 +406,8 @@ export const tv = {
 	wager: {
 		title: 'Insats!',
 		sets: (name: string) => `${name} sätter sin insats`,
-		forPoints: (category: string, value: number) => `${category} för ${value} poäng`,
 		stake: (n: number) => `Insats ${n} poäng`,
-		answering: (name: string) => `${name} svarar`,
-		wins: (name: string, n: number) => `${name} vann ${n} poäng`,
-		loses: (name: string, n: number) => `${name} förlorade ${n} poäng`,
-		right: 'Rätt!',
-		wrong: 'Fel svar',
-		noOne: 'Ingen fick poäng'
+		wrong: 'Fel svar'
 	},
 	round: {
 		done: (n: number) => `Omgång ${n} klar`,

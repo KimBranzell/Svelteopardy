@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { createGame, currentBoard, reduce } from './machine.ts';
 import { sampleBoard, sampleGameBoard } from './sampleBoard.ts';
 import { hostView, playerView, tvView } from './view.ts';
-import type { Action, GameState } from './types.ts';
+import type { Action, GameState, Phase } from './types.ts';
 
 const answers = sampleBoard.categories.flatMap((c) => c.clues.map((q) => q.answer));
 const ok = (s: GameState, a: Action, now = 0) => {
@@ -168,4 +168,41 @@ test('tv, player and host views carry the timers', () => {
 	expect(hostView(s, 0).timing).toEqual(timing);
 	const custom = { ...s, settings: { ...s.settings, buzzMs: 7000, answerMs: 20000 } };
 	expect(tvView(custom, 0).timing).toEqual({ buzzMs: 7000, answerMs: 20000 });
+});
+
+describe('hasControl is for round phases only', () => {
+	const cell = { category: 0, row: 0 };
+	const phases: [Phase, boolean][] = [
+		[{ kind: 'lobby' }, false],
+		[{ kind: 'board' }, true],
+		[{ kind: 'reading', cell }, true],
+		[{ kind: 'open', cell, deadline: 1 }, true],
+		[{ kind: 'answering', cell, playerId: 'b', deadline: 1 }, true],
+		[{ kind: 'wager', cell, playerId: 'a' }, true],
+		[{ kind: 'wagerAnswering', cell, playerId: 'a', wager: 10 }, true],
+		[{ kind: 'revealed', cell, correctPlayerId: null }, true],
+		[{ kind: 'intermission', nextRound: 1 }, false],
+		[{ kind: 'finalCategory' }, false],
+		[{ kind: 'finalWagering' }, false],
+		[{ kind: 'finalAnswering', deadline: 1 }, false],
+		[{ kind: 'finalReveal', index: 0, judged: false, correct: null }, false],
+		[{ kind: 'finished' }, false]
+	];
+	test.each(phases)('%j -> %s', (phase, expected) => {
+		const s: GameState = { ...lobby(), controlId: 'a', phase };
+		expect(playerView(s, 'a', 0).hasControl).toBe(expected);
+		expect(playerView(s, 'b', 0).hasControl).toBe(false);
+	});
+});
+
+describe('host wager bounds', () => {
+	test('wagerBounds is set in the wager phase only, from the machine rule', () => {
+		const s: GameState = {
+			...lobby(),
+			phase: { kind: 'wager', cell: { category: 0, row: 0 }, playerId: 'a' }
+		};
+		const bounds = hostView(s, 0).wagerBounds;
+		expect(bounds).toEqual({ min: 5, max: Math.max(0, ...s.rounds[s.round]!.values) });
+		expect(hostView({ ...s, phase: { kind: 'board' } }, 0).wagerBounds).toBeNull();
+	});
 });

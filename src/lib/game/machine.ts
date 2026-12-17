@@ -87,14 +87,30 @@ export function availableOptions(s: GameState): { rounds2: boolean; final: boole
 	return { rounds2: s.rounds.length === 2, final: s.final !== null };
 }
 
-/** The lowest-scoring player; ties are broken by `rand` in [0, 1). */
-function lowestScorer(players: Player[], rand = 0): PlayerId | null {
+/**
+ * The lowest-scoring player. Ties go to the earliest joiner, or, with `rand` in [0, 1),
+ * to a random one of the tied players (ruling R2).
+ */
+function lowestScorer(players: Player[], rand?: number): PlayerId | null {
 	if (players.length === 0) return null;
 	const min = Math.min(...players.map((p) => p.score));
 	const tied = players.filter((p) => p.score === min);
+	if (rand === undefined) return tied[0]!.id;
 	const i = Math.min(tied.length - 1, Math.max(0, Math.floor(rand * tied.length)));
 	return tied[Number.isFinite(i) ? i : 0]!.id;
 }
+
+/** Phases in which a round is being played: the host can hand control to someone. */
+const ROUND_PHASES: ReadonlySet<Phase['kind']> = new Set([
+	'board',
+	'reading',
+	'open',
+	'answering',
+	'wager',
+	'wagerAnswering',
+	'revealed'
+]);
+export const isRoundPhase = (kind: Phase['kind']): boolean => ROUND_PHASES.has(kind);
 
 /** Where the game goes once the current round has no more clues. */
 function afterRound(state: GameState): Phase {
@@ -122,21 +138,9 @@ const without = <T>(rec: Record<PlayerId, T>, id: PlayerId): Record<PlayerId, T>
 	return rest;
 };
 
-/** Entering the final empties the undo stack: nothing before it can be undone from inside. */
-function enterRoundEnd(patch: Partial<GameState>): Partial<GameState> {
-	return patch.phase?.kind === 'finalCategory' ? { ...patch, undo: [] } : patch;
-}
-
 export function wagerBounds(s: GameState, playerId: PlayerId): { min: number; max: number } {
 	const score = s.players.find((p) => p.id === playerId)?.score ?? 0;
 	return { min: MIN_WAGER, max: Math.max(score, ...currentBoard(s).values) };
-}
-
-/** Lowest score among present players; ties go to the earliest joiner. */
-function lowestFirst(players: Player[]): PlayerId | null {
-	let best: Player | null = null;
-	for (const p of players) if (!best || p.score < best.score) best = p;
-	return best?.id ?? null;
 }
 
 function reject(state: GameState, error: NonNullable<ReduceResult['error']>): ReduceResult {
@@ -210,7 +214,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const players = state.players.filter((p) => p.id !== action.playerId);
 			const phase = state.phase;
 			if (state.controlId === action.playerId) state = { ...state, controlId: null };
-			if (phase.kind.startsWith('final')) {
+			if (phase.kind.startsWith('final') || phase.kind === 'finished') {
 				const pos = state.finalOrder.indexOf(action.playerId);
 				const finalOrder = state.finalOrder.filter((id) => id !== action.playerId);
 				const patch: Partial<GameState> = {
@@ -282,19 +286,18 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			return accept(state, {
 				phase: { kind: 'board' },
 				options: { rounds: options.rounds, final: options.final },
-				controlId: lowestScorer(state.players, action.rand)
+				controlId: lowestScorer(state.players, action.rand ?? 0)
 			});
 		}
 		case 'setControl': {
-			const k = state.phase.kind;
-			if (k === 'lobby' || k === 'finished') return reject(state, 'wrongPhase');
+			if (!isRoundPhase(state.phase.kind)) return reject(state, 'wrongPhase');
 			if (!state.players.some((p) => p.id === action.playerId))
 				return reject(state, 'unknownPlayer');
 			return accept(state, withUndo(state, { controlId: action.playerId }));
 		}
 		case 'endRound': {
 			if (state.phase.kind !== 'board') return reject(state, 'wrongPhase');
-			return accept(state, enterRoundEnd(withUndo(state, { phase: afterRound(state) })));
+			return accept(state, withUndo(state, { phase: afterRound(state) }));
 		}
 		case 'nextRound': {
 			if (state.phase.kind !== 'intermission') return reject(state, 'wrongPhase');
@@ -306,7 +309,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 					played: emptyGrid(state.rounds[round]!),
 					lockedOut: [],
 					phase: { kind: 'board' },
-					controlId: lowestScorer(state.players, action.rand)
+					controlId: lowestScorer(state.players, action.rand ?? 0)
 				})
 			);
 		}
@@ -320,7 +323,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			if (isWager) {
 				const holder = state.players.some((p) => p.id === state.controlId)
 					? state.controlId
-					: lowestFirst(state.players);
+					: lowestScorer(state.players);
 				if (holder === null) return reject(state, 'wrongPhase');
 				return accept(state, {
 					phase: { kind: 'wager', cell: action.cell, playerId: holder },
@@ -459,6 +462,8 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				const finalPlayers = finalEligible(state);
 				return accept(state, {
 					finalPlayers,
+					// R15: from wagering on, undo only restores scores (R8); the rounds are behind us.
+					...(finalPlayers.length === 0 ? {} : { undo: [] }),
 					phase: finalPlayers.length === 0 ? { kind: 'finished' } : { kind: 'finalWagering' }
 				});
 			}
@@ -480,7 +485,11 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const player = state.players.find((p) => p.id === action.playerId);
 			if (!player) return reject(state, 'unknownPlayer');
 			if (!state.finalPlayers.includes(player.id)) return reject(state, 'notEligible');
-			if (!Number.isInteger(action.amount) || action.amount < 0 || action.amount > player.score)
+			if (
+				!Number.isInteger(action.amount) ||
+				action.amount < 0 ||
+				action.amount > Math.max(0, player.score)
+			)
 				return reject(state, 'invalidWager');
 			return accept(state, {
 				finalWagers: { ...state.finalWagers, [action.playerId]: action.amount }
@@ -543,12 +552,10 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			);
 			return accept(
 				state,
-				enterRoundEnd(
-					withUndo(state, {
-						played,
-						phase: played.every((row) => row.every(Boolean)) ? afterRound(state) : { kind: 'board' }
-					})
-				)
+				withUndo(state, {
+					played,
+					phase: played.every((row) => row.every(Boolean)) ? afterRound(state) : { kind: 'board' }
+				})
 			);
 		}
 		case 'adjustScore': {
@@ -568,10 +575,11 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'undo': {
 			const entry = state.undo[state.undo.length - 1];
 			if (!entry) return reject(state, 'nothingToUndo');
-			// Inside the final (ruling R8): scores, plus the reveal step when the entry was one.
-			const inFinal = state.phase.kind.startsWith('final') || entry.phase.kind.startsWith('final');
-			if (inFinal) {
-				if (!entry.phase.kind.startsWith('final')) return reject(state, 'nothingToUndo');
+			// From wagering on (R8/R15): scores, plus the reveal step when the entry was one.
+			const late = (k: Phase['kind']) =>
+				k === 'finalWagering' || k === 'finalAnswering' || k === 'finalReveal';
+			if (late(state.phase.kind) || late(entry.phase.kind)) {
+				if (!late(entry.phase.kind)) return reject(state, 'nothingToUndo');
 				const scores = state.players.map((p) => {
 					const old = entry.players.find((o) => o.id === p.id);
 					return old ? { ...p, score: old.score } : p;
@@ -582,7 +590,8 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 					ep.kind === 'finalReveal' &&
 					(phase.kind === 'finalReveal' || phase.kind === 'finished')
 				) {
-					const present = (id: PlayerId) => state.finalOrder.includes(id);
+					const present = (id: PlayerId) =>
+						state.finalOrder.includes(id) && state.players.some((p) => p.id === id);
 					const index = entry.finalOrder.slice(0, ep.index).filter(present).length;
 					const at = entry.finalOrder[ep.index];
 					if (index < state.finalOrder.length)
@@ -635,7 +644,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'end':
 			if (state.phase.kind === 'finished') return { state };
-			return accept(state, { phase: { kind: 'finished' } });
+			return accept(state, withUndo(state, { phase: { kind: 'finished' } }));
 		default:
 			return reject(state, 'wrongPhase');
 	}

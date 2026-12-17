@@ -16,11 +16,7 @@
 	const id = uid('wager');
 	const w = $derived(view.wager);
 	const name = $derived(view.players.find((p) => p.id === w?.playerId)?.name ?? '');
-	// Same rule as the server: min 5, max = max(score, highest value of the round).
-	const bounds = $derived.by(() => {
-		const score = view.players.find((p) => p.id === w?.playerId)?.score ?? 0;
-		return { min: MIN_WAGER, max: Math.max(score, ...view.board.values) };
-	});
+	const bounds = $derived(view.wagerBounds ?? { min: MIN_WAGER, max: MIN_WAGER });
 
 	let value = $state('');
 	let invalid = $state(false);

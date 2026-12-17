@@ -34,7 +34,7 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 		finalWagers: {},
 		finalAnswers: {},
 		finalOrder: [],
-		finalPlayers: [],
+		wagerBounds: null,
 		options: { rounds: 1, final: false },
 		available: { rounds2: false, final: false },
 		...over
@@ -121,8 +121,9 @@ describe('keymap', () => {
 		const km = createKeymap();
 		expect(km.handle('z', view('board'), 0)).toEqual({ type: 'undo' });
 		expect(km.handle('Z', view('board', { canUndo: false }), 0)).toBeNull();
-		// Ångra is hidden once the game is over (final review).
-		expect(km.handle('z', view('finished'), 0)).toBeNull();
+		// Ångra stays on in finished (R15): it undoes the early end or the last reveal step.
+		expect(km.handle('z', view('finished'), 0)).toEqual({ type: 'undo' });
+		expect(km.handle('z', view('finished', { canUndo: false }), 0)).toBeNull();
 	});
 
 	test('r/f name the player being judged (final review minor 6)', () => {

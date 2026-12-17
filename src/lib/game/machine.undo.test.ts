@@ -211,6 +211,13 @@ describe('hardening (R13)', () => {
 		}
 	});
 
+	test('end (Avsluta spelet) is undoable back to where the game was', () => {
+		const s = started();
+		const f = ok(s, { type: 'end' });
+		expect(f.phase.kind).toBe('finished');
+		expect(ok(f, { type: 'undo' }).phase).toEqual({ kind: 'board' });
+	});
+
 	test('end when finished is a no-op', () => {
 		const f = ok(started(), { type: 'end' });
 		expect(f.phase.kind).toBe('finished');

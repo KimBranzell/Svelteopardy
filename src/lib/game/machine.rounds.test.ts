@@ -111,6 +111,34 @@ describe('control', () => {
 		expect(reduce(fin, { type: 'setControl', playerId: 'A' }, 0).error).toBe('wrongPhase');
 	});
 
+	test('setControl is for round phases only: not in the intermission or the final', () => {
+		const inter = playOut(ok(lobby(full), { type: 'start', options: { rounds: 2, final: true } }));
+		expect(inter.phase.kind).toBe('intermission');
+		const r = reduce(inter, { type: 'setControl', playerId: 'B' }, 0);
+		expect(r.error).toBe('wrongPhase');
+		expect(r.state).toBe(inter);
+		let fin = ok(inter, { type: 'nextRound' });
+		fin = ok(
+			{ ...fin, players: fin.players.map((p) => ({ ...p, score: 100 })) },
+			{ type: 'endRound' }
+		);
+		expect(fin.phase.kind).toBe('finalCategory');
+		expect(reduce(fin, { type: 'setControl', playerId: 'B' }, 0).error).toBe('wrongPhase');
+		const wag = ok(fin, { type: 'finalNext' });
+		expect(wag.phase.kind).toBe('finalWagering');
+		expect(reduce(wag, { type: 'setControl', playerId: 'B' }, 0).error).toBe('wrongPhase');
+	});
+
+	test('ending a one-round game early without a final can be undone from finished (R15)', () => {
+		let s = ok(lobby(), { type: 'start' });
+		const board = s;
+		s = ok(s, { type: 'endRound' });
+		expect(s.phase.kind).toBe('finished');
+		s = ok(s, { type: 'undo' });
+		expect(s.phase).toEqual({ kind: 'board' });
+		expect(s.played).toEqual(board.played);
+	});
+
 	test('setControl is undoable', () => {
 		const s = ok(ok(lobby(), { type: 'start' }), { type: 'setControl', playerId: 'B' });
 		expect(ok(s, { type: 'undo' }).controlId).toBe('A');

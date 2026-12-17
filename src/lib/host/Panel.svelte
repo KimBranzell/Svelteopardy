@@ -183,17 +183,15 @@
 				{host.panel.back} <kbd aria-hidden="true">{host.panel.keys.back}</kbd>
 			</Button>
 		{/if}
-		{#if phase !== 'finished'}
-			<Button
-				variant="ghost"
-				aria-keyshortcuts="Z"
-				aria-disabled={busy || !view.canUndo ? 'true' : undefined}
-				onclick={() => view.canUndo && onact({ type: 'undo' })}
-			>
-				{inFinal ? host.panel.undoFinal : host.panel.undo}
-				<kbd aria-hidden="true">{host.panel.keys.undo}</kbd>
-			</Button>
-		{/if}
+		<Button
+			variant="ghost"
+			aria-keyshortcuts="Z"
+			aria-disabled={busy || !view.canUndo ? 'true' : undefined}
+			onclick={() => view.canUndo && onact({ type: 'undo' })}
+		>
+			{inFinal ? host.panel.undoFinal : host.panel.undo}
+			<kbd aria-hidden="true">{host.panel.keys.undo}</kbd>
+		</Button>
 	</div>
 
 	<p class="error" aria-live="polite">{error ?? ''}</p>

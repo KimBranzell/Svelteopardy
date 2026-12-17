@@ -18,12 +18,8 @@
 	const fmt = new Intl.NumberFormat('sv-SE');
 	const f = $derived(view.final);
 	const nameOf = (id: string) => view.players.find((p) => p.id === id)?.name ?? '';
-	// The server fixes the finalists when wagering opens; before that, scores above 0 are only a hint.
-	const eligible = $derived(
-		view.phase === 'finalCategory'
-			? view.players.filter((p) => p.score > 0)
-			: view.players.filter((p) => view.finalPlayers.includes(p.id))
-	);
+	// The server fixes the finalists when wagering opens; before that `playerIds` is the score > 0 preview.
+	const eligible = $derived(view.players.filter((p) => f?.playerIds.includes(p.id)));
 	const missing = $derived(eligible.filter((p) => !(p.id in view.finalWagers)));
 	const reveal = $derived(f?.reveal ?? null);
 	const step = $derived(reveal ? view.finalOrder.indexOf(reveal.playerId) : -1);

@@ -153,7 +153,7 @@
 				<div class="clue">
 					{#if view.clue}
 						<p class="clue-text">{player.me.clue(view.clue.category, view.clue.value)}</p>
-					{:else if !view.final}
+					{:else}
 						<p class="clue-text muted">{player.me.noClue}</p>
 					{/if}
 					{#if view.deadline !== null && (view.phase === 'open' || view.phase === 'answering')}
