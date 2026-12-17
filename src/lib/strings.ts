@@ -435,8 +435,8 @@ export const bank = {
 		confirmTitle: 'Ta bort kategorier från brädet?',
 		confirmShrink: (filled: number) =>
 			filled === 1
-				? 'En av kolumnerna som tas bort har en kategori. Den tas bort från brädet men finns kvar i banken.'
-				: `${filled} av kolumnerna som tas bort har kategorier. De tas bort från brädet men finns kvar i banken.`,
+				? 'En plats med en kategori tas bort från brädet. Kategorin finns kvar i banken.'
+				: `${filled} platser med kategorier tas bort från brädet. Kategorierna finns kvar i banken.`,
 		slotFilled: 'Kategorin lades på brädet.',
 		slotRemoved: 'Kategorin togs bort från brädet.',
 		finalPicked: 'Finalfrågan lades på brädet.',

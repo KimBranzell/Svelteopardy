@@ -82,10 +82,21 @@
 		const b = current();
 		if (b) client?.editBoard({ ...b, ...changes });
 	}
-	async function say(msg: string) {
-		announce = '';
-		await tick();
-		announce = msg;
+	// Messages raised in the same tick (an action plus a startability change) are read together.
+	let queued: string[] = [];
+	let flushing = false;
+	function say(msg: string) {
+		queued.push(msg);
+		if (flushing) return;
+		flushing = true;
+		setTimeout(async () => {
+			const text = queued.join(' ');
+			queued = [];
+			flushing = false;
+			announce = '';
+			await tick();
+			announce = text;
+		}, 0);
 	}
 	const slotEl = (round: Round, slot: number) =>
 		root?.querySelector<HTMLElement>(`[data-slot="${round}-${slot}"]`) ?? null;
@@ -93,9 +104,10 @@
 	// Announce when the board becomes (or stops being) startable.
 	let wasStartable: boolean | null = null;
 	$effect(() => {
+		if (!board) return;
 		const now = startable;
 		if (wasStartable !== null && wasStartable !== now)
-			void say(now ? t.board.nowReady : t.board.notReady);
+			say(now ? t.board.nowReady : t.board.notReady);
 		wasStartable = now;
 	});
 
@@ -120,14 +132,14 @@
 		await tick();
 		// The opener may be gone (an empty slot turned into a column): land on the new column.
 		slotEl(round, slot)?.querySelector<HTMLElement>('.tile')?.focus();
-		void say(t.board.slotFilled);
+		say(t.board.slotFilled);
 	}
 
 	async function removeSlot(round: Round, slot: number) {
 		setSlot(round, slot, null);
 		await tick();
 		slotEl(round, slot)?.querySelector<HTMLElement>('[data-primary]')?.focus();
-		void say(t.board.slotRemoved);
+		say(t.board.slotRemoved);
 	}
 
 	async function createHere(round: Round, slot: number) {
@@ -138,7 +150,7 @@
 			setSlot(round, slot, c.id);
 			await tick();
 			slotEl(round, slot)?.querySelector<HTMLElement>('input')?.focus();
-			void say(t.board.created);
+			say(t.board.created);
 		} catch {
 			error = t.board.createFailed;
 		}
@@ -180,7 +192,7 @@
 			const cur = current();
 			if (!cur) return;
 			update({ round1: resize(cur.round1), round2: cur.round2 && resize(cur.round2) });
-			void say(t.board.columnsCount(n));
+			say(t.board.columnsCount(n));
 		};
 		const dropped = [...b.round1.slice(n), ...(b.round2?.slice(n) ?? [])].filter((x) => x !== null);
 		if (dropped.length === 0) return apply();
@@ -194,7 +206,7 @@
 			update({ round2: Array<null>(b.round1.length).fill(null) });
 			void tick().then(() => {
 				root?.querySelector<HTMLElement>(`#${uidBase}-r2`)?.focus();
-				void say(t.board.round2Added);
+				say(t.board.round2Added);
 			});
 			return;
 		}
@@ -202,7 +214,7 @@
 			update({ round2: null });
 			void tick().then(() => {
 				root?.querySelector<HTMLElement>('[data-add-round]')?.focus();
-				void say(t.board.round2Removed);
+				say(t.board.round2Removed);
 			});
 		};
 		if (b.round2.some((x) => x !== null)) void ask(t.board.confirmRound2, remove);
@@ -218,7 +230,7 @@
 		const added = count(next) - count(b);
 		if (added > 0) update({ round1: next.round1, round2: next.round2 });
 		const slots = b.round1.length + (b.round2?.length ?? 0);
-		void say(
+		say(
 			added === 0
 				? t.board.nothingToFill
 				: count(next) < slots
@@ -245,13 +257,13 @@
 		update({ finalId: fid });
 		await tick();
 		root?.querySelector<HTMLElement>('[data-final] input')?.focus();
-		void say(t.board.finalPicked);
+		say(t.board.finalPicked);
 	}
 	async function removeFinal() {
 		update({ finalId: null });
 		await tick();
 		root?.querySelector<HTMLElement>('[data-final] [data-primary]')?.focus();
-		void say(t.board.finalRemoved);
+		say(t.board.finalRemoved);
 	}
 	function editFinal(f: BankFinal, changes: Partial<BankFinal>) {
 		client?.editFinal({ ...f, ...changes });
