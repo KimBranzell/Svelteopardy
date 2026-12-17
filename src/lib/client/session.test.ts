@@ -71,6 +71,17 @@ test('resumes with stored creds on connect and on every reconnect', () => {
 	expect(sock.resumes()).toHaveLength(2);
 });
 
+test('epoch increments on each connect and not on disconnect', () => {
+	const s = createSession(sock, memStorage({ [KEY]: JSON.stringify(creds) }));
+	expect(s.epoch).toBe(0);
+	sock.connect();
+	expect(s.epoch).toBe(1);
+	sock.disconnect();
+	expect(s.epoch).toBe(1);
+	sock.connect();
+	expect(s.epoch).toBe(2);
+});
+
 test('useRole after connect resumes immediately', () => {
 	const st = memStorage({ [KEY]: JSON.stringify(creds) });
 	const s = createSession(sock, st);

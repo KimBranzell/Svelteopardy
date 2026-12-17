@@ -56,6 +56,8 @@ export function createSession(
 	// Bumped on every connect/disconnect so a resume from an earlier connection can't
 	// release the queue (it may settle by timeout while we are offline again).
 	let connection = 0;
+	/** Reactive; incremented on every connect (not on disconnect). */
+	let epoch = $state(0);
 
 	function flush() {
 		if (!socket.connected) return;
@@ -192,6 +194,7 @@ export function createSession(
 		status = 'online';
 		ready = false;
 		const mine = ++connection;
+		epoch++;
 		resume().finally(() => {
 			if (mine === connection) flush();
 		});
@@ -222,6 +225,9 @@ export function createSession(
 	return {
 		get view() {
 			return view;
+		},
+		get epoch() {
+			return epoch;
 		},
 		get status() {
 			return status;
