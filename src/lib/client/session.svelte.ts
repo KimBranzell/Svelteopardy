@@ -25,7 +25,9 @@ export function createSession(
 	timeoutMs: number = CALL_TIMEOUT_MS
 ) {
 	let view = $state<AnyView | null>(null);
-	let status = $state<'connecting' | 'online' | 'offline'>('connecting');
+	let status = $state<'connecting' | 'online' | 'offline'>(
+		socket.connected ? 'online' : 'connecting'
+	);
 	let creds = $state<Creds | null>(null);
 	let lastError = $state<ErrorCode | null>(null);
 	let removed = $state(false);
@@ -70,7 +72,8 @@ export function createSession(
 
 	function remember(c: Creds) {
 		storage.setItem(keyFor(c.role), JSON.stringify(c));
-		creds = c;
+		removed = false;
+		if (c.role === role) creds = c;
 	}
 
 	function forget() {
@@ -78,20 +81,29 @@ export function createSession(
 		creds = null;
 	}
 
+	let resumeToken = 0;
 	function resume() {
 		if (!role) return;
-		const c = load(role);
+		const active = role;
+		const c = load(active);
 		creds = c;
 		if (!c) return;
-		const active = role;
+		const token = ++resumeToken;
+		const current = () => token === resumeToken && role === active;
+		const sameStored = () => {
+			const s = load(active);
+			return !!s && s.code === c.code && s.secret === c.secret;
+		};
 		call<{ playerId?: string }>('resume', { code: c.code, role: c.role, secret: c.secret }).then(
 			(res) => {
-				if (role !== active) return;
+				if (!current() || !sameStored()) return;
 				if (res.playerId && res.playerId !== c.playerId) remember({ ...c, playerId: res.playerId });
 			},
 			(err: ErrorCode) => {
+				if (!current() || !sameStored()) return;
 				if (err === 'unknownGame' || err === 'invalidSecret') {
-					forget();
+					storage.removeItem(keyFor(active));
+					creds = null;
 					view = null;
 				}
 			}
@@ -99,6 +111,10 @@ export function createSession(
 	}
 
 	function useRole(r: Role) {
+		if (role !== r) {
+			view = null;
+			offset = 0;
+		}
 		role = r;
 		removed = false;
 		creds = load(r);
@@ -113,6 +129,7 @@ export function createSession(
 		status = 'offline';
 	});
 	socket.on('view', (v: AnyView) => {
+		if (role && v.role !== role) return;
 		if (view && view.code === v.code && v.version <= view.version) return;
 		view = v;
 		offset = v.serverNow - Date.now();

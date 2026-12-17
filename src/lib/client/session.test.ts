@@ -181,7 +181,87 @@ test('call rejects with timeout after 8000 ms without ack', async () => {
 test('remember stores creds under role key', () => {
 	const st = memStorage();
 	const s = createSession(sock, st);
+	s.useRole('player');
 	s.remember({ code: 'ABCD', role: 'player', secret: 'x', playerId: 'p1' });
 	expect(JSON.parse(st.m.get('festquiz:creds:player')!).secret).toBe('x');
 	expect(s.creds?.code).toBe('ABCD');
+});
+
+test('stale failure after useRole switch does not touch the new role', async () => {
+	const tvKey = 'festquiz:creds:tv';
+	const st = memStorage({
+		[KEY]: JSON.stringify(creds),
+		[tvKey]: JSON.stringify({ code: 'ABCD', role: 'tv' })
+	});
+	let pending: ((r: unknown) => void) | null = null;
+	sock.silent = true;
+	sock.emit = (ev: string, ...a: any[]) => {
+		if (ev === 'resume' && a[0].role === 'host') pending = a.at(-1);
+	};
+	const s = createSession(sock, st);
+	s.useRole('host');
+	sock.connect();
+	s.useRole('tv');
+	pending!({ ok: false, error: 'unknownGame' });
+	await flush();
+	expect(st.m.has(tvKey)).toBe(true);
+	expect(st.m.has(KEY)).toBe(true);
+	expect(s.creds?.role).toBe('tv');
+});
+
+test('stale failure after remember(new) keeps new creds', async () => {
+	const st = memStorage({ [KEY]: JSON.stringify(creds) });
+	let pending: ((r: unknown) => void) | null = null;
+	sock.emit = (_ev: string, ...a: any[]) => {
+		pending = a.at(-1);
+	};
+	const s = createSession(sock, st);
+	s.useRole('host');
+	sock.connect();
+	s.remember({ code: 'NEWC', role: 'host', secret: 'n' });
+	pending!({ ok: false, error: 'invalidSecret' });
+	await flush();
+	expect(JSON.parse(st.m.get(KEY)!).code).toBe('NEWC');
+	expect(s.creds?.code).toBe('NEWC');
+});
+
+test('stale success does not overwrite newer creds', async () => {
+	const key = 'festquiz:creds:player';
+	const old = { code: 'ABCD', role: 'player', secret: 'p' };
+	const st = memStorage({ [key]: JSON.stringify(old) });
+	let pending: ((r: unknown) => void) | null = null;
+	sock.emit = (_ev: string, ...a: any[]) => {
+		pending = a.at(-1);
+	};
+	const s = createSession(sock, st);
+	s.useRole('player');
+	sock.connect();
+	s.remember({ code: 'NEWC', role: 'player', secret: 'n' });
+	pending!({ ok: true, playerId: 'pl1' });
+	await flush();
+	expect(JSON.parse(st.m.get(key)!).code).toBe('NEWC');
+	expect(s.creds?.playerId).toBeUndefined();
+});
+
+test('useRole switch resets view and ignores late views of other role', () => {
+	const s = createSession(sock, memStorage());
+	s.useRole('host');
+	sock.fire('view', view(1));
+	expect(s.view).not.toBeNull();
+	s.useRole('tv');
+	expect(s.view).toBeNull();
+	sock.fire('view', view(2));
+	expect(s.view).toBeNull();
+});
+
+test('status starts online if socket already connected; remember resets removed', () => {
+	sock.connected = true;
+	const s = createSession(sock, memStorage());
+	expect(s.status).toBe('online');
+	s.useRole('host');
+	sock.fire('removed');
+	expect(s.removed).toBe(true);
+	s.remember({ code: 'ABCD', role: 'tv' });
+	expect(s.removed).toBe(false);
+	expect(s.creds).toBeNull();
 });
