@@ -39,13 +39,17 @@ export class Registry {
 	#onChange: (code: string) => void;
 	#save: ((games: LiveGame[]) => void) | undefined;
 	#onError: (err: unknown) => void;
+	#random: () => number;
 
 	constructor(opts: {
 		now?: () => number;
 		onChange: (code: string) => void;
 		save?: (games: LiveGame[]) => void;
 		onError?: (err: unknown) => void;
+		/** Source of randomness for wager tile placement. Default: Math.random. */
+		random?: () => number;
 	}) {
+		this.#random = opts.random ?? Math.random;
 		this.#now = opts.now ?? Date.now;
 		this.#onChange = opts.onChange;
 		this.#save = opts.save;
@@ -60,7 +64,7 @@ export class Registry {
 		this.#prune();
 		const code = generateCode(new Set(this.#games.keys()));
 		const game: LiveGame = {
-			state: createGame(code, board, settings),
+			state: createGame(code, board, settings, this.#random),
 			secrets: { host: randomUUID(), players: {}, pairTokens: [] },
 			updatedAt: this.#now(),
 			...(source ? { source } : {})

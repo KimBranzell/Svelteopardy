@@ -28,6 +28,8 @@ export interface ServerOptions {
 	strictPort?: boolean;
 	/** Bind address. Default: all interfaces. Tests use 127.0.0.1 so no other app's loopback listener can shadow the port. */
 	host?: string;
+	/** Randomness for wager tile placement; tests inject a seeded one. */
+	random?: () => number;
 }
 
 export interface RunningServer {
@@ -114,7 +116,8 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 		isLocal: opts.isLocal ?? ((socket) => isLoopback(socket.handshake.address)),
 		onQuit: opts.onQuit ?? (() => setTimeout(() => process.exit(0), 200)),
 		save: (games) => writeJsonAtomic(file, games),
-		gameSettings: opts.gameSettings
+		gameSettings: opts.gameSettings,
+		...(opts.random ? { random: opts.random } : {})
 	});
 	registry.load(validGames(readJson<unknown>(file)));
 	return {

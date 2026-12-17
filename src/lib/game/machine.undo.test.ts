@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { createGame, reduce } from './machine.ts';
+import { noTiles } from './testing.ts';
 import { sampleGameBoard } from './sampleBoard.ts';
 import type { Action, CellRef, GameState } from './types.ts';
 
-/** These tests script plain clues; wager tiles are covered in machine.wager.test.ts. */
-const noTiles = (s: GameState): GameState => ({ ...s, wagerCells: s.wagerCells.map(() => []) });
 const ok = (s: GameState, a: Action, now = 0) => {
 	const r = reduce(s, a, now);
 	expect(r.error).toBeUndefined();

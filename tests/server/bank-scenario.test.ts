@@ -50,26 +50,31 @@ test('bank to finished game, then restart keeps bank, settings and game', async 
 	const act = (a: object) => c.emit('host:action', a);
 	expect(await act({ type: 'start' })).toMatchObject({ ok: true });
 
-	// Wager tiles are hidden and random: a tile (openBuzzers refused) is revealed, not scored.
+	// Tile positions are known (seeded server); a tile must show the wager phase and is revealed.
+	const tiles = s1.registry.get(created.code)!.state.wagerCells[0]!;
+	expect(tiles).toHaveLength(1);
 	let expected = 0;
+	let hits = 0;
 	for (let col = 0; col < 3; col++)
 		for (let row = 0; row < 5; row++) {
 			expect(await act({ type: 'select', cell: { category: col, row } })).toMatchObject({
 				ok: true
 			});
-			const opened = (await act({ type: 'openBuzzers' })) as { ok: boolean };
-			if (opened.ok) {
+			if (tiles.some((x) => x.category === col && x.row === row)) {
+				hits++;
+				await c.until<HostView>((v) => v.role === 'host' && v.phase === 'wager');
+				expect(await act({ type: 'reveal' })).toMatchObject({ ok: true });
+			} else {
+				expect(await act({ type: 'openBuzzers' })).toMatchObject({ ok: true });
 				expect(await anna.c.emit('player:buzz')).toMatchObject({ ok: true });
 				expect(await act({ type: 'judge', correct: true })).toMatchObject({ ok: true });
 				expected += (row + 1) * 100;
-			} else {
-				expect(await act({ type: 'reveal' })).toMatchObject({ ok: true });
 			}
 			expect(await act({ type: 'backToBoard' })).toMatchObject({ ok: true });
 		}
+	expect(hits).toBe(1);
 	const done = await c.until<HostView>((v) => v.role === 'host' && v.phase === 'finished');
 	expect(done.players.find((p) => p.id === anna.playerId)!.score).toBe(expected);
-	expect(expected).toBeGreaterThan(0);
 
 	const after = ((await c.emit('bank:get')) as Data<{ bank: Bank }>).bank;
 	for (const id of board.board.round1)

@@ -35,6 +35,7 @@ export interface SocketOptions {
 	onQuit: () => void;
 	save?: (games: LiveGame[]) => void;
 	gameSettings?: Partial<Settings>;
+	random?: () => number;
 }
 
 type Reply = { ok: true; [key: string]: unknown } | { ok: false; error: ErrorCode };
@@ -98,7 +99,8 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 	let closing = false;
 	const registry = new Registry({
 		onChange: (code) => broadcast(code),
-		save: opts.save
+		save: opts.save,
+		...(opts.random ? { random: opts.random } : {})
 	});
 
 	function socketsIn(code: string): Socket[] {

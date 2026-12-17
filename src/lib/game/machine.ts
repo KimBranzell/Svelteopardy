@@ -30,11 +30,13 @@ const emptyGrid = (board: Board): boolean[][] =>
 export function placeWagerCells(board: GameBoard, random: () => number): CellRef[][] {
 	return board.rounds.map((round, i) => {
 		const categories = round.categories.map((_, c) => c);
-		const rows = round.values.length - 1;
+		const rows = Math.max(1, round.values.length - 1);
+		const lastRow = round.values.length - 1;
+		const pick = (n: number) => Math.min(n - 1, Math.max(0, Math.floor(random() * n)));
 		const cells: CellRef[] = [];
 		for (let n = 0; n < Math.min(WAGER_TILES[i] ?? 1, categories.length); n++) {
-			const [category] = categories.splice(Math.floor(random() * categories.length), 1);
-			cells.push({ category: category!, row: 1 + Math.floor(random() * rows) });
+			const [category] = categories.splice(pick(categories.length), 1);
+			cells.push({ category: category!, row: Math.min(lastRow, 1 + pick(rows)) });
 		}
 		return cells;
 	});

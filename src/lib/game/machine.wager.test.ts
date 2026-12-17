@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { ROUND2_VALUES } from './constants.ts';
 import { createGame, placeWagerCells, reduce, wagerBounds } from './machine.ts';
 import { sampleBoard } from './sampleBoard.ts';
+import { seededRandom } from './testing.ts';
 import type { Action, Board, CellRef, GameBoard, GameState } from './types.ts';
 
 const ok = (s: GameState, a: Action, now = 0) => {
@@ -11,15 +12,11 @@ const ok = (s: GameState, a: Action, now = 0) => {
 };
 const round2: Board = { ...sampleBoard, values: ROUND2_VALUES };
 const two: GameBoard = { rounds: [sampleBoard, round2], final: null };
-const seeded = (seed: number) => () => {
-	seed = (seed * 16807) % 2147483647;
-	return seed / 2147483647;
-};
 const at = (category: number, row: number): CellRef => ({ category, row });
 
 /** A started game whose round-1 wager tile is fixed at (1, 2). */
 const game = (): GameState => {
-	let s = createGame('KXTP', two, undefined, seeded(7));
+	let s = createGame('KXTP', two, undefined, seededRandom(7));
 	for (const [id, name] of [
 		['A', 'Anna'],
 		['B', 'Bo'],
@@ -43,7 +40,7 @@ const toAnswering = (s = game(), amount = 300) => {
 describe('placeWagerCells', () => {
 	test('1 in round 1, 2 in round 2, never row 0, distinct categories, deterministic', () => {
 		for (let seed = 1; seed < 200; seed++) {
-			const cells = placeWagerCells(two, seeded(seed));
+			const cells = placeWagerCells(two, seededRandom(seed));
 			expect(cells[0]).toHaveLength(1);
 			expect(cells[1]).toHaveLength(2);
 			for (const round of cells) {
@@ -53,13 +50,26 @@ describe('placeWagerCells', () => {
 				}
 				expect(new Set(round.map((c) => c.category)).size).toBe(round.length);
 			}
-			expect(placeWagerCells(two, seeded(seed))).toEqual(cells);
+			expect(placeWagerCells(two, seededRandom(seed))).toEqual(cells);
 		}
-		expect(placeWagerCells({ rounds: [sampleBoard], final: null }, seeded(3))).toHaveLength(1);
+		expect(placeWagerCells({ rounds: [sampleBoard], final: null }, seededRandom(3))).toHaveLength(
+			1
+		);
+	});
+
+	test('is total: a random() of exactly 1 and one-row boards stay in range', () => {
+		const one: Board = { ...sampleBoard, values: [100] };
+		for (const cells of placeWagerCells({ rounds: [sampleBoard, one], final: null }, () => 1)) {
+			for (const c of cells) {
+				expect(c.category).toBeLessThan(sampleBoard.categories.length);
+				expect(c.row).toBeLessThan(5);
+			}
+		}
+		expect(placeWagerCells({ rounds: [one], final: null }, () => 0.5)[0]![0]!.row).toBe(0);
 	});
 
 	test('createGame fills wagerCells', () => {
-		const s = createGame('KXTP', two, undefined, seeded(5));
+		const s = createGame('KXTP', two, undefined, seededRandom(5));
 		expect(s.wagerCells.map((r) => r.length)).toEqual([1, 2]);
 	});
 });

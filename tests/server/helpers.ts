@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { io as connect, type Socket } from 'socket.io-client';
 import { expect } from 'vitest';
 import { createServer, type RunningServer, type ServerOptions } from '../../src/server/main.ts';
+import { seededRandom } from '../../src/lib/game/testing.ts';
 import type { AnyView } from '../../src/lib/game/view.ts';
 
 export type Ack = { ok: true; [k: string]: unknown } | { ok: false; error: string };
@@ -74,6 +75,7 @@ export function createHarness() {
 				host: '127.0.0.1',
 				assets: () => null,
 				dataDir: h.dir,
+				random: seededRandom(2), // fixed wager tile placement
 				...extra
 			});
 			h.servers.push(server);
