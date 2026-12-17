@@ -55,6 +55,11 @@ export type Phase =
 			wager?: number;
 	  }
 	| { kind: 'intermission'; nextRound: number }
+	| { kind: 'finalCategory' }
+	| { kind: 'finalWagering' }
+	| { kind: 'finalAnswering'; deadline: number }
+	/** Reveals `finalOrder[index]`; the host judges, then advances. */
+	| { kind: 'finalReveal'; index: number; judged: boolean; correct: boolean | null }
 	| { kind: 'finished' };
 export interface Settings {
 	buzzMs: number;
@@ -115,6 +120,9 @@ export type Action =
 	| { type: 'backToBoard' }
 	| { type: 'adjustScore'; playerId: PlayerId; delta: number }
 	| { type: 'undo' }
+	| { type: 'finalNext' }
+	| { type: 'finalWager'; playerId: PlayerId; amount: number }
+	| { type: 'finalAnswer'; playerId: PlayerId; text: string }
 	| { type: 'tick' }
 	| { type: 'end' };
 export type ErrorCode =
@@ -125,6 +133,7 @@ export type ErrorCode =
 	| 'wrongPhase'
 	| 'cellPlayed'
 	| 'invalidWager'
+	| 'notEligible'
 	| 'notYourTurn'
 	| 'unknownPlayer'
 	| 'tooEarly'

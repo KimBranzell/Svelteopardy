@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { generateCode, normalizeName } from '../lib/game/code.ts';
-import { createGame, reduce } from '../lib/game/machine.ts';
+import { createGame, nextDeadline, reduce } from '../lib/game/machine.ts';
 import { sampleGameBoard } from '../lib/game/sampleBoard.ts';
 import type {
 	Action,
@@ -204,9 +204,10 @@ export class Registry {
 		if (existing) clearTimeout(existing);
 		this.#timers.delete(code);
 		const game = this.#games.get(code);
-		if (!game || game.state.phase.kind !== 'open') return;
+		const deadline = game ? nextDeadline(game.state) : null;
+		if (!game || deadline === null) return;
 		// At least 1 ms, so a timer that fires early never re-arms into a busy loop.
-		const delay = Math.max(1, game.state.phase.deadline - this.#now());
+		const delay = Math.max(1, deadline - this.#now());
 		this.#timers.set(
 			code,
 			setTimeout(() => {
@@ -214,7 +215,9 @@ export class Registry {
 				if (!this.#games.has(code)) return;
 				this.dispatch(code, { type: 'tick' });
 				// A timer can fire a hair before the deadline; reduce then ignores the tick.
-				if (this.#games.get(code)?.state.phase.kind === 'open') this.#schedule(code);
+				const again = this.#games.get(code);
+				if (again && !this.#timers.has(code) && nextDeadline(again.state) !== null)
+					this.#schedule(code);
 			}, delay)
 		);
 	}

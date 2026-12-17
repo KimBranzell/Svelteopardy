@@ -11,3 +11,5 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 export const MIN_WAGER = 5;
 export const WAGER_TILES = [1, 2];
+export const FINAL_ANSWER_MS = 30000;
+export const FINAL_ANSWER_MAX = 120;

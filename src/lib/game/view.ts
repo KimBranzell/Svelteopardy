@@ -106,7 +106,9 @@ function cellOf(phase: Phase): CellRef | null {
 }
 
 function deadlineOf(phase: Phase): number | null {
-	return phase.kind === 'open' || phase.kind === 'answering' ? phase.deadline : null;
+	return phase.kind === 'open' || phase.kind === 'answering' || phase.kind === 'finalAnswering'
+		? phase.deadline
+		: null;
 }
 
 function answeringId(phase: Phase): PlayerId | null {

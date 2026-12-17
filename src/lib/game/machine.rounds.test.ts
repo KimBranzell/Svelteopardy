@@ -128,7 +128,7 @@ describe('rounds', () => {
 		const oneOfTwo = playOut(
 			ok(lobby(full), { type: 'start', options: { rounds: 1, final: true } })
 		);
-		expect(oneOfTwo.phase.kind).toBe('finished'); // final is wired in a later task
+		expect(oneOfTwo.phase.kind).toBe('finalCategory');
 	});
 
 	test('endRound only from board; nextRound resets played and gives control to lowest score', () => {

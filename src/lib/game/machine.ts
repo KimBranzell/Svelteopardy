@@ -1,4 +1,11 @@
-import { DEFAULT_SETTINGS, MIN_PLAYERS, MIN_WAGER, WAGER_TILES } from './constants.ts';
+import {
+	DEFAULT_SETTINGS,
+	FINAL_ANSWER_MAX,
+	FINAL_ANSWER_MS,
+	MIN_PLAYERS,
+	MIN_WAGER,
+	WAGER_TILES
+} from './constants.ts';
 import { normalizeName } from './code.ts';
 import type {
 	Action,
@@ -91,8 +98,26 @@ function lowestScorer(players: Player[], rand = 0): PlayerId | null {
 function afterRound(state: GameState): Phase {
 	if (state.options.rounds > state.round + 1)
 		return { kind: 'intermission', nextRound: state.round + 1 };
-	return { kind: 'finished' }; // the final is wired in a later task
+	if (state.options.final && state.final) return { kind: 'finalCategory' };
+	return { kind: 'finished' };
 }
+
+/** Players who take part in the final: score above 0, in join order. */
+export function finalEligible(s: GameState): PlayerId[] {
+	return s.players.filter((p) => p.score > 0).map((p) => p.id);
+}
+
+/** The one server-owned deadline of a game, or null when no timer is needed. */
+export function nextDeadline(s: GameState): number | null {
+	const p = s.phase;
+	return p.kind === 'open' || p.kind === 'finalAnswering' ? p.deadline : null;
+}
+
+const without = <T>(rec: Record<PlayerId, T>, id: PlayerId): Record<PlayerId, T> => {
+	const rest = { ...rec };
+	delete rest[id];
+	return rest;
+};
 
 export function wagerBounds(s: GameState, playerId: PlayerId): { min: number; max: number } {
 	const score = s.players.find((p) => p.id === playerId)?.score ?? 0;
@@ -176,6 +201,24 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 			const players = state.players.filter((p) => p.id !== action.playerId);
 			const phase = state.phase;
 			if (state.controlId === action.playerId) state = { ...state, controlId: null };
+			if (phase.kind.startsWith('final')) {
+				const pos = state.finalOrder.indexOf(action.playerId);
+				const finalOrder = state.finalOrder.filter((id) => id !== action.playerId);
+				const patch: Partial<GameState> = {
+					players,
+					finalOrder,
+					finalWagers: without(state.finalWagers, action.playerId),
+					finalAnswers: without(state.finalAnswers, action.playerId)
+				};
+				if (phase.kind === 'finalReveal' && pos !== -1) {
+					if (finalOrder.length === 0 || (pos === phase.index && phase.index >= finalOrder.length))
+						return accept(state, { ...patch, phase: { kind: 'finished' } });
+					if (pos < phase.index) patch.phase = { ...phase, index: phase.index - 1 };
+					else if (pos === phase.index)
+						patch.phase = { kind: 'finalReveal', index: phase.index, judged: false, correct: null };
+				}
+				return accept(state, patch);
+			}
 			if (
 				phase.kind === 'open' ||
 				(phase.kind === 'answering' && phase.playerId === action.playerId)
@@ -332,6 +375,22 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		}
 		case 'judge': {
 			const phase = state.phase;
+			if (phase.kind === 'finalReveal') {
+				const id = state.finalOrder[phase.index];
+				if (phase.judged || id === undefined) return reject(state, 'wrongPhase');
+				if (action.expect !== undefined && action.expect !== id)
+					return reject(state, 'answererChanged');
+				const wager = state.finalWagers[id] ?? 0;
+				return accept(
+					state,
+					withUndo(state, {
+						players: state.players.map((p) =>
+							p.id === id ? { ...p, score: p.score + (action.correct ? wager : -wager) } : p
+						),
+						phase: { ...phase, judged: true, correct: action.correct }
+					})
+				);
+			}
 			if (phase.kind === 'wagerAnswering') {
 				if (action.expect !== undefined && action.expect !== phase.playerId)
 					return reject(state, 'answererChanged');
@@ -383,8 +442,67 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				})
 			);
 		}
+		case 'finalNext': {
+			const phase = state.phase;
+			if (phase.kind === 'finalCategory')
+				return accept(state, {
+					phase:
+						finalEligible(state).length === 0 ? { kind: 'finished' } : { kind: 'finalWagering' }
+				});
+			if (phase.kind === 'finalWagering')
+				return accept(state, {
+					phase: { kind: 'finalAnswering', deadline: now + FINAL_ANSWER_MS }
+				});
+			if (phase.kind === 'finalReveal' && phase.judged)
+				return accept(state, {
+					phase:
+						phase.index + 1 < state.finalOrder.length
+							? { kind: 'finalReveal', index: phase.index + 1, judged: false, correct: null }
+							: { kind: 'finished' }
+				});
+			return reject(state, 'wrongPhase');
+		}
+		case 'finalWager': {
+			if (state.phase.kind !== 'finalWagering') return reject(state, 'wrongPhase');
+			const player = state.players.find((p) => p.id === action.playerId);
+			if (!player) return reject(state, 'unknownPlayer');
+			if (player.score <= 0) return reject(state, 'notEligible');
+			if (!Number.isInteger(action.amount) || action.amount < 0 || action.amount > player.score)
+				return reject(state, 'invalidWager');
+			return accept(state, {
+				finalWagers: { ...state.finalWagers, [action.playerId]: action.amount }
+			});
+		}
+		case 'finalAnswer': {
+			const phase = state.phase;
+			if (phase.kind !== 'finalAnswering') return reject(state, 'wrongPhase');
+			const player = state.players.find((p) => p.id === action.playerId);
+			if (!player) return reject(state, 'unknownPlayer');
+			if (now >= phase.deadline) return reject(state, 'tooLate');
+			if (player.score <= 0) return reject(state, 'notEligible');
+			const text = String(action.text ?? '')
+				.trim()
+				.slice(0, FINAL_ANSWER_MAX)
+				.trim();
+			return accept(state, { finalAnswers: { ...state.finalAnswers, [action.playerId]: text } });
+		}
 		case 'tick': {
 			const phase = state.phase;
+			if (phase.kind === 'finalAnswering') {
+				if (now < phase.deadline) return { state };
+				const rank = new Map(state.players.map((p, i) => [p.id, i]));
+				const score = (id: PlayerId) => state.players[rank.get(id)!]!.score;
+				const finalOrder = finalEligible(state).sort(
+					(a, b) => score(a) - score(b) || rank.get(a)! - rank.get(b)!
+				);
+				return accept(state, {
+					finalOrder,
+					phase:
+						finalOrder.length === 0
+							? { kind: 'finished' }
+							: { kind: 'finalReveal', index: 0, judged: false, correct: null }
+				});
+			}
 			if (phase.kind !== 'open' || now < phase.deadline) return { state };
 			return accept(state, {
 				phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: null, timedOut: true }
@@ -458,6 +576,20 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				!players.some((p) => p.id === (phase as { playerId: PlayerId }).playerId)
 			)
 				phase = { kind: 'revealed', cell: phase.cell, correctPlayerId: null };
+			const here = (id: PlayerId) => players.some((p) => p.id === id);
+			const keep = <T>(rec: Record<PlayerId, T>) =>
+				Object.fromEntries(Object.entries(rec).filter(([id]) => here(id)));
+			const finalOrder = entry.finalOrder.filter(here);
+			if (phase.kind === 'finalReveal') {
+				const at = entry.finalOrder[phase.index];
+				const index = entry.finalOrder.slice(0, phase.index).filter(here).length;
+				phase =
+					index >= finalOrder.length
+						? { kind: 'finished' }
+						: at !== undefined && here(at)
+							? { ...phase, index }
+							: { kind: 'finalReveal', index, judged: false, correct: null };
+			}
 			return accept(state, {
 				players,
 				lockedOut,
@@ -465,9 +597,9 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				played: entry.played,
 				round: entry.round,
 				controlId: players.some((p) => p.id === entry.controlId) ? entry.controlId : null,
-				finalWagers: entry.finalWagers,
-				finalAnswers: entry.finalAnswers,
-				finalOrder: entry.finalOrder,
+				finalWagers: keep(entry.finalWagers),
+				finalAnswers: keep(entry.finalAnswers),
+				finalOrder,
 				undo: state.undo.slice(0, -1)
 			});
 		}
