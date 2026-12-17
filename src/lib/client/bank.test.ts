@@ -399,3 +399,42 @@ test('first sync failure exposes error and retries with backoff until granted', 
 	await vi.advanceTimersByTimeAsync(60000);
 	expect(sock.count('admin:hello')).toBe(3);
 });
+
+test('a full snapshot with a lower rev (server restart) resets rev so later pushes apply', async () => {
+	const c = await opened();
+	expect(c.rev).toBe(5);
+	sock.disconnect();
+	serverRev = 1;
+	sock.connect();
+	await vi.advanceTimersByTimeAsync(0);
+	expect(c.rev).toBe(1);
+	sock.fire('bank', { rev: 2, bank: mkBank([cat('after')]) });
+	expect(c.bank!.categories.map((x) => x.id)).toEqual(['after']);
+});
+
+test('a sync in flight at dispose schedules no retry and does not touch the session', async () => {
+	sock.respond = () => ({ ok: false, error: 'saveFailed' });
+	const session = createSession(sock, memStorage());
+	sock.connect();
+	const c = createBankClient(session, { local: true });
+	const p = c.open();
+	c.dispose();
+	await p;
+	const before = sock.sent.length;
+	await vi.advanceTimersByTimeAsync(60000);
+	expect(sock.sent.length).toBe(before);
+});
+
+test('remove failure restores the failed state of the item', async () => {
+	const c = await opened({ debounceMs: 10 });
+	const ok = sock.respond;
+	sock.respond = (ev, p) =>
+		ev === 'bank:saveCategory' || ev === 'bank:deleteCategory'
+			? { ok: false, error: 'saveFailed' }
+			: ok(ev, p);
+	c.editCategory({ ...c.bank!.categories[0]!, name: 'x' });
+	await vi.advanceTimersByTimeAsync(11);
+	expect(c.save).toBe('error');
+	await expect(c.remove('category', 'c1')).rejects.toBe('saveFailed');
+	expect(c.save).toBe('error');
+});

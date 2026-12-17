@@ -139,6 +139,7 @@ export function createBankClient(
 	const invalid = new Set<string>();
 	let retryTimer: ReturnType<typeof setTimeout> | null = null;
 	let attempts = 0;
+	let disposed = false;
 	const versions = new Map<string, number>();
 	const timers = new Map<string, ReturnType<typeof setTimeout>>();
 	const inflight = new Map<string, Promise<boolean>>();
@@ -260,12 +261,15 @@ export function createBankClient(
 			note = hello.note ?? null;
 			const got = await session.call<{ rev: number; bank: Bank }>('bank:get');
 			bank = bank ? mergeIncoming(bank, got.bank, pendingIds(), focused) : got.bank;
-			applyRev(got.rev);
+			if (disposed) return;
+			// A full snapshot is authoritative; the server's counter restarts at 0 on restart.
+			rev = got.rev;
 			access = 'granted';
 			opened = true;
 			attempts = 0;
 			retryPending();
 		} catch (err) {
+			if (disposed) return;
 			if ((err as ErrorCode) === 'notAllowed') {
 				access = 'denied';
 				return;
@@ -280,6 +284,7 @@ export function createBankClient(
 		}
 	}
 	function runSync(): Promise<void> {
+		if (disposed) return Promise.resolve();
 		if (retryTimer) {
 			clearTimeout(retryTimer);
 			retryTimer = null;
@@ -337,6 +342,8 @@ export function createBankClient(
 		const key = keyOf(kind, id);
 		const was = pending.get(key);
 		const wasVersion = versions.get(key);
+		const wasFailed = failed.has(key);
+		const wasInvalid = invalid.has(key);
 		clearTimeout(timers.get(key));
 		timers.delete(key);
 		pending.delete(key);
@@ -352,14 +359,17 @@ export function createBankClient(
 			if (was && find(kind, id)) {
 				pending.set(key, was);
 				versions.set(key, wasVersion ?? 1);
-				save = 'saving';
-				timers.set(
-					key,
-					setTimeout(() => {
-						timers.delete(key);
-						void send(key);
-					}, debounceMs)
-				);
+				if (wasFailed) failed.add(key);
+				if (wasInvalid) invalid.add(key);
+				refreshSave();
+				if (!wasInvalid && !disposed)
+					timers.set(
+						key,
+						setTimeout(() => {
+							timers.delete(key);
+							void send(key);
+						}, debounceMs)
+					);
 			}
 			throw err;
 		}
@@ -372,6 +382,7 @@ export function createBankClient(
 
 	function dispose() {
 		// Send pending edits now (acks come through session.call, not our subscriptions).
+		disposed = true;
 		void flush();
 		for (const off of unsubscribers) off();
 		for (const t of timers.values()) clearTimeout(t);
