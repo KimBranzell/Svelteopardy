@@ -195,6 +195,26 @@ describe('hasControl is for round phases only', () => {
 	});
 });
 
+describe('sound and cause', () => {
+	test('tv and host views carry them, the player view has neither', () => {
+		const s = ok(lobby(), { type: 'setSound', volume: 4 });
+		for (const v of [tvView(s, 0), hostView(s, 0)]) {
+			expect(v.sound.volume).toBe(4);
+			expect(v.cause).toBe('setSound');
+		}
+		expect(tvView(createGame('KXTP', sampleGameBoard), 0).cause).toBeNull();
+		const p = playerView(s, 'a', 0) as unknown as Record<string, unknown>;
+		expect('sound' in p).toBe(false);
+		expect('cause' in p).toBe(false);
+	});
+
+	test('the view sound is a copy', () => {
+		const s = lobby();
+		tvView(s, 0).sound.variants.wrong = 0;
+		expect(s.sound.variants.wrong).toBe(1);
+	});
+});
+
 describe('host wager bounds', () => {
 	test('wagerBounds is set in the wager phase only, from the machine rule', () => {
 		const s: GameState = {

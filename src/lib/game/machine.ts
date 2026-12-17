@@ -1,10 +1,14 @@
 import {
 	DEFAULT_SETTINGS,
+	DEFAULT_SOUND,
 	FINAL_ANSWER_MAX,
 	FINAL_ANSWER_GRACE_MS,
 	FINAL_ANSWER_MS,
 	MIN_PLAYERS,
 	MIN_WAGER,
+	SOUND_IDS,
+	SOUND_VARIANTS,
+	VOLUME_MAX,
 	WAGER_TILES
 } from './constants.ts';
 import { normalizeName } from './code.ts';
@@ -20,6 +24,7 @@ import type {
 	PlayerId,
 	ReduceResult,
 	Settings,
+	SoundSetting,
 	UndoEntry
 } from './types.ts';
 
@@ -50,11 +55,20 @@ export function placeWagerCells(board: GameBoard, random: () => number): CellRef
 	});
 }
 
+export const copySound = (s: SoundSetting): SoundSetting => ({
+	...s,
+	variants: { ...s.variants }
+});
+
+const variantOk = (v: unknown): v is number =>
+	typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < SOUND_VARIANTS;
+
 export function createGame(
 	code: string,
 	board: GameBoard,
 	settings?: Partial<Settings>,
-	random: () => number = Math.random
+	random: () => number = Math.random,
+	sound?: SoundSetting
 ): GameState {
 	return {
 		code,
@@ -75,7 +89,9 @@ export function createGame(
 		penalizedUntil: {},
 		settings: { ...DEFAULT_SETTINGS, ...finiteOnly(settings) },
 		undo: [],
-		version: 0
+		version: 0,
+		sound: copySound(sound ?? DEFAULT_SOUND),
+		cause: null
 	};
 }
 
@@ -190,7 +206,14 @@ function canStillBuzz(players: Player[], lockedOut: string[]): boolean {
 	return players.some((p) => p.connected && !lockedOut.includes(p.id));
 }
 
+/** Every accepted change records what caused it; rejected actions keep the old cause. */
 export function reduce(state: GameState, action: Action, now: number): ReduceResult {
+	const result = step(state, action, now);
+	if (result.error || result.state === state) return result;
+	return { state: { ...result.state, cause: action.type } };
+}
+
+function step(state: GameState, action: Action, now: number): ReduceResult {
 	switch (action.type) {
 		case 'join': {
 			if (state.phase.kind === 'finished') return reject(state, 'wrongPhase');
@@ -640,6 +663,39 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				finalOrder: entry.finalOrder.filter(here),
 				finalPlayers: entry.finalPlayers.filter(here),
 				undo: state.undo.slice(0, -1)
+			});
+		}
+		case 'setSound': {
+			const { on, volume, variants, music } = action;
+			if (on === undefined && volume === undefined && variants === undefined && music === undefined)
+				return reject(state, 'invalidSettings');
+			if (on !== undefined && typeof on !== 'boolean') return reject(state, 'invalidSettings');
+			if (
+				volume !== undefined &&
+				!(
+					typeof volume === 'number' &&
+					Number.isInteger(volume) &&
+					volume >= 0 &&
+					volume <= VOLUME_MAX
+				)
+			)
+				return reject(state, 'invalidSettings');
+			if (music !== undefined && !variantOk(music)) return reject(state, 'invalidSettings');
+			if (variants !== undefined) {
+				if (typeof variants !== 'object' || variants === null)
+					return reject(state, 'invalidSettings');
+				for (const [id, v] of Object.entries(variants))
+					if (!(SOUND_IDS as readonly string[]).includes(id) || !variantOk(v))
+						return reject(state, 'invalidSettings');
+			}
+			// No undo entry: undo never touches the sound.
+			return accept(state, {
+				sound: {
+					on: on ?? state.sound.on,
+					volume: volume ?? state.sound.volume,
+					variants: { ...state.sound.variants, ...variants },
+					music: music ?? state.sound.music
+				}
 			});
 		}
 		case 'end':

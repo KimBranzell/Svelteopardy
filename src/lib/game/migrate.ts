@@ -1,4 +1,13 @@
-import type { Board, FinalClue, GameState, PlayOptions, UndoEntry } from './types.ts';
+import { DEFAULT_SOUND, SOUND_IDS, SOUND_VARIANTS, VOLUME_MAX } from './constants.ts';
+import type {
+	Action,
+	Board,
+	FinalClue,
+	GameState,
+	PlayOptions,
+	SoundSetting,
+	UndoEntry
+} from './types.ts';
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -35,6 +44,29 @@ const usableBoard = (b: unknown): b is Board =>
 
 const usableCell = (c: unknown): boolean =>
 	isObj(c) && Number.isInteger(c.category) && Number.isInteger(c.row);
+
+const isVariant = (v: unknown): v is number =>
+	typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < SOUND_VARIANTS;
+
+/** The sound setting of a save, repaired field by field; anything unusable is the default. */
+export function migrateSound(raw: unknown): SoundSetting {
+	const s = isObj(raw) ? raw : {};
+	const v = isObj(s.variants) ? s.variants : {};
+	return {
+		on: typeof s.on === 'boolean' ? s.on : DEFAULT_SOUND.on,
+		volume:
+			typeof s.volume === 'number' &&
+			Number.isInteger(s.volume) &&
+			s.volume >= 0 &&
+			s.volume <= VOLUME_MAX
+				? s.volume
+				: DEFAULT_SOUND.volume,
+		variants: Object.fromEntries(
+			SOUND_IDS.map((id) => [id, isVariant(v[id]) ? v[id] : DEFAULT_SOUND.variants[id]])
+		) as SoundSetting['variants'],
+		music: isVariant(s.music) ? s.music : DEFAULT_SOUND.music
+	};
+}
 
 /** A current-shape save: validate what the machine indexes into, default what plan 3 added. */
 function migrateCurrent(raw: Record<string, unknown>): GameState | null {
@@ -82,7 +114,9 @@ function migrateCurrent(raw: Record<string, unknown>): GameState | null {
 				: [],
 		lockedOut: orArr(raw.lockedOut),
 		penalizedUntil: orObj(raw.penalizedUntil, {}),
-		undo
+		undo,
+		sound: migrateSound(raw.sound),
+		cause: typeof raw.cause === 'string' ? (raw.cause as Action['type']) : null
 	};
 	return state as unknown as GameState;
 }
@@ -171,6 +205,8 @@ function migrateInner(raw: unknown): GameState | null {
 		finalAnswers: {},
 		finalOrder: [],
 		finalPlayers: [],
-		undo
+		undo,
+		sound: migrateSound(raw.sound),
+		cause: null
 	} as unknown as GameState;
 }

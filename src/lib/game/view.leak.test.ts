@@ -97,6 +97,13 @@ describe('view leak guard', () => {
 				expect(text).not.toContain('finalAnswers');
 				expect(text).not.toContain('finalOrder');
 				expect(text).not.toContain('finalPlayers');
+				if (v.role === 'player') {
+					expect(text).not.toContain('"sound"');
+					expect(text).not.toContain('"cause"');
+				} else {
+					expect(text).toContain('"sound"');
+					expect(text).toContain('"cause"');
+				}
 				// clue answers only on the TV, and only in `revealed`
 				for (const a of clueAnswers) {
 					const allowed = v.role === 'tv' && kind(s) === 'revealed' && a === wagerClue.answer;

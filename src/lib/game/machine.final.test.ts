@@ -304,4 +304,21 @@ describe('final', () => {
 		expect(s.players.some((p) => p.id === 'A')).toBe(false);
 		expect(s.phase).toEqual({ kind: 'finished' });
 	});
+
+	test('end from finalAnswering records no undo entry', () => {
+		const a = toAnswering();
+		const before = a.undo.length;
+		const s = ok(a, { type: 'end' });
+		expect(s.phase.kind).toBe('finished');
+		expect(s.undo).toHaveLength(before);
+	});
+
+	test('end from finalReveal stays undoable and undo returns to finalReveal', () => {
+		const r = toReveal();
+		expect(r.phase.kind).toBe('finalReveal');
+		const ended = ok(r, { type: 'end' });
+		expect(ended.phase.kind).toBe('finished');
+		expect(ended.undo.length).toBe(r.undo.length + 1);
+		expect(ok(ended, { type: 'undo' }).phase.kind).toBe('finalReveal');
+	});
 });

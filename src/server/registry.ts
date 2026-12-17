@@ -6,6 +6,7 @@ import type {
 	Action,
 	GameBoard,
 	Settings,
+	SoundSetting,
 	ErrorCode,
 	GameState,
 	PlayerId,
@@ -63,12 +64,13 @@ export class Registry {
 	create(
 		board: GameBoard = sampleGameBoard,
 		source?: GameSource,
-		settings?: Partial<Settings>
+		settings?: Partial<Settings>,
+		sound?: SoundSetting
 	): LiveGame {
 		this.#prune();
 		const code = generateCode(new Set(this.#games.keys()));
 		const game: LiveGame = {
-			state: createGame(code, board, settings, this.#random),
+			state: createGame(code, board, settings, this.#random, sound),
 			secrets: { host: randomUUID(), players: {}, pairTokens: [] },
 			updatedAt: this.#now(),
 			...(source ? { source } : {})

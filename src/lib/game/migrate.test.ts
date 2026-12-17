@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { DEFAULT_SOUND } from './constants.ts';
 import { createGame } from './machine.ts';
 import { migrateState } from './migrate.ts';
 import { sampleBoard, sampleGameBoard } from './sampleBoard.ts';
@@ -81,6 +82,29 @@ describe('migrateState', () => {
 	});
 
 	describe('current-shape hardening', () => {
+		test('a plan-3 save without sound or cause loads with the defaults', () => {
+			const raw = JSON.parse(JSON.stringify(createGame('KXTP', sampleGameBoard)));
+			delete raw.sound;
+			delete raw.cause;
+			const s = migrateState(raw)!;
+			expect(s.sound).toEqual(DEFAULT_SOUND);
+			expect(s.cause).toBeNull();
+		});
+
+		test('an unusable sound is repaired field by field, a bad cause becomes null', () => {
+			const raw = JSON.parse(JSON.stringify(createGame('KXTP', sampleGameBoard)));
+			raw.sound = { on: 'x', volume: 3, variants: { wrong: 0, buzz: 9 }, music: 'm' };
+			raw.cause = 7;
+			const s = migrateState(raw)!;
+			expect(s.sound.on).toBe(DEFAULT_SOUND.on);
+			expect(s.sound.volume).toBe(3);
+			expect(s.sound.variants).toEqual({ ...DEFAULT_SOUND.variants, wrong: 0 });
+			expect(s.sound.music).toBe(DEFAULT_SOUND.music);
+			expect(s.cause).toBeNull();
+			raw.sound = 'loud';
+			expect(migrateState(raw)!.sound).toEqual(DEFAULT_SOUND);
+		});
+
 		const fresh = () => JSON.parse(JSON.stringify(createGame('KXTP', sampleGameBoard)));
 
 		test('missing plan-3 fields get safe defaults, also in undo entries', () => {

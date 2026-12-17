@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { DEFAULT_SOUND } from '../game/constants.ts';
 import type { HostView } from '../game/view.ts';
 import { createKeymap, isTypingTarget, PENDING_MS } from './keymap.ts';
 
@@ -22,6 +23,8 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 		deadline: null,
 		timedOut: false,
 		timing: { buzzMs: 10000, answerMs: 15000 },
+		sound: DEFAULT_SOUND,
+		cause: null,
 		lockedOut: [],
 		canUndo: true,
 		settings: { buzzMs: 10000, answerMs: 15000, earlyPenaltyMs: 500, maxPlayers: 6 },

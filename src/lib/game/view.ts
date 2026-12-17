@@ -1,13 +1,24 @@
 import {
 	availableOptions,
 	clueAt,
+	copySound,
 	currentBoard,
 	finalEligible,
 	isRoundPhase,
 	valueAt,
 	wagerBounds
 } from './machine.ts';
-import type { CellRef, Clue, GameState, Phase, PlayerId, PlayOptions, Settings } from './types.ts';
+import type {
+	Action,
+	CellRef,
+	Clue,
+	GameState,
+	Phase,
+	PlayerId,
+	PlayOptions,
+	Settings,
+	SoundSetting
+} from './types.ts';
 
 export interface PublicPlayer {
 	id: PlayerId;
@@ -83,6 +94,9 @@ export interface TvView extends RoundFields {
 	timedOut: boolean;
 	/** Total length of the buzz and answer windows, for countdowns. */
 	timing: Timing;
+	sound: SoundSetting;
+	/** What caused the last change; the TV derives its sound cues from it. */
+	cause: Action['type'] | null;
 }
 export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	role: 'host';
@@ -272,6 +286,8 @@ export function tvView(s: GameState, now: number): TvView {
 		role: 'tv',
 		...common(s, now),
 		board: boardView(s),
+		sound: copySound(s.sound),
+		cause: s.cause,
 		clue: clueView(s, s.phase.kind === 'revealed'),
 		final: finalView(s, {})
 	};
@@ -285,6 +301,8 @@ export function hostView(s: GameState, now: number): HostView {
 			...boardView(s),
 			clues: currentBoard(s).categories.map((c) => c.clues.map((q) => ({ ...q })))
 		},
+		sound: copySound(s.sound),
+		cause: s.cause,
 		clue: clueView(s, true, true),
 		final: finalView(s, { host: true }),
 		lockedOut: [...s.lockedOut],

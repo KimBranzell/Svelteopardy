@@ -63,6 +63,25 @@ export type Phase =
 	/** Reveals `finalOrder[index]`; the host judges, then advances. */
 	| { kind: 'finalReveal'; index: number; judged: boolean; correct: boolean | null }
 	| { kind: 'finished' };
+export type SoundId =
+	| 'boardFill'
+	| 'select'
+	| 'buzzOpen'
+	| 'buzz'
+	| 'correct'
+	| 'wrong'
+	| 'tick'
+	| 'wager'
+	| 'roundJingle'
+	| 'winner';
+export interface SoundSetting {
+	on: boolean;
+	/** Integer 0…VOLUME_MAX. */
+	volume: number;
+	/** Per cue: an integer 0…SOUND_VARIANTS - 1. */
+	variants: Record<SoundId, number>;
+	music: number;
+}
 export interface Settings {
 	buzzMs: number;
 	answerMs: number;
@@ -106,6 +125,9 @@ export interface GameState {
 	settings: Settings;
 	undo: UndoEntry[];
 	version: number;
+	sound: SoundSetting;
+	/** The type of the last accepted action; null in a fresh game. */
+	cause: Action['type'] | null;
 }
 export type Action =
 	| { type: 'join'; playerId: PlayerId; name: string }
@@ -129,6 +151,13 @@ export type Action =
 	| { type: 'finalWager'; playerId: PlayerId; amount: number }
 	| { type: 'finalAnswer'; playerId: PlayerId; text: string }
 	| { type: 'tick' }
+	| {
+			type: 'setSound';
+			on?: boolean;
+			volume?: number;
+			variants?: Partial<Record<SoundId, number>>;
+			music?: number;
+	  }
 	| { type: 'end' };
 export type ErrorCode =
 	| 'invalidName'

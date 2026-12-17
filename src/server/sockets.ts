@@ -1,8 +1,15 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { normalizeCode } from '../lib/game/code.ts';
-import { DEFAULT_SETTINGS } from '../lib/game/constants.ts';
-import type { Action, ErrorCode, PlayerId, PlayOptions, Settings } from '../lib/game/types.ts';
+import { DEFAULT_SETTINGS, SOUND_IDS } from '../lib/game/constants.ts';
+import type {
+	Action,
+	ErrorCode,
+	PlayerId,
+	PlayOptions,
+	Settings,
+	SoundId
+} from '../lib/game/types.ts';
 import { hostView, playerView, tvView, type AnyView } from '../lib/game/view.ts';
 import {
 	markPlayed,
@@ -116,6 +123,26 @@ function parseHostAction(payload: unknown): Action | null {
 			const playerId = str(payload.playerId);
 			if (playerId === null || !Number.isSafeInteger(payload.delta)) return null;
 			return { type: 'adjustScore', playerId, delta: payload.delta as number };
+		}
+		case 'setSound': {
+			// Strict copy: only known fields, never the client object.
+			const out: Extract<Action, { type: 'setSound' }> = { type: 'setSound' };
+			if (payload.on !== undefined) out.on = payload.on as boolean;
+			if (payload.volume !== undefined) out.volume = payload.volume as number;
+			if (payload.music !== undefined) out.music = payload.music as number;
+			if (payload.variants !== undefined) {
+				if (!isObj(payload.variants)) return null;
+				const variants: Partial<Record<SoundId, number>> = {};
+				for (const id of SOUND_IDS)
+					if (payload.variants[id] !== undefined) variants[id] = payload.variants[id] as number;
+				// An unknown key is a rejected action, not a silently dropped one.
+				if (
+					Object.keys(payload.variants).some((k) => !(SOUND_IDS as readonly string[]).includes(k))
+				)
+					return null;
+				out.variants = variants;
+			}
+			return out;
 		}
 		default:
 			return null;
@@ -430,7 +457,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			const wanted = isObj(payload) ? payload.boardId : undefined;
 			let game: LiveGame;
 			if (wanted === undefined) {
-				game = registry.create(undefined, undefined, settings);
+				game = registry.create(undefined, undefined, settings, opts.settings.getSound());
 			} else {
 				const bank = opts.bank.get();
 				const board =
@@ -448,7 +475,8 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 							: {}),
 						...(gameBoard.final && board.finalId ? { finalId: board.finalId } : {})
 					},
-					settings
+					settings,
+					opts.settings.getSound()
 				);
 			}
 			const code = game.state.code;
@@ -534,6 +562,19 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			if (action.type === 'finalNext' && h.game.state.phase.kind === 'finalAnswering') {
 				const finalId = h.game.source?.finalId;
 				if (finalId) mark({ finals: [finalId] });
+			}
+			return { ok: true };
+		},
+		// Copies this game's sound into the default for new games: the host machine only.
+		'host:saveSoundDefault': (socket) => {
+			const h = requireHost(socket);
+			if ('ok' in h) return h;
+			if (!opts.isLocal(socket)) return fail('notAllowed');
+			try {
+				opts.settings.saveSound(h.game.state.sound);
+			} catch (err) {
+				console.error('[sockets] sound default save failed', err);
+				return fail('saveFailed');
 			}
 			return { ok: true };
 		},
