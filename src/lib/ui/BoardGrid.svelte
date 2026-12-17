@@ -1,17 +1,16 @@
 <script lang="ts">
-	import type { CellRef, Clue } from '../game/types.ts';
+	import type { CellRef } from '../game/types.ts';
 	import type { BoardView } from '../game/view.ts';
 	import { ui } from '../strings.ts';
 	import { uid } from './uid.ts';
 
 	interface Props {
 		board: BoardView;
-		clues?: Clue[][];
 		onSelect?: (cell: CellRef) => void;
 		size: 'tv' | 'host';
 	}
 
-	let { board, clues, onSelect, size }: Props = $props();
+	let { board, onSelect, size }: Props = $props();
 
 	const id = uid('board');
 	const interactive = $derived(onSelect !== undefined);
@@ -45,7 +44,6 @@
 						aria-label={played
 							? `${ui.board.tile(category, value)}, ${ui.board.played}`
 							: ui.board.tile(category, value)}
-						title={played ? undefined : clues?.[c]?.[r]?.question}
 						onclick={() => onSelect?.({ category: c, row: r })}
 					>
 						{#if !played}<span class="value">{value}</span>{/if}
@@ -201,9 +199,11 @@
 		font-size: min(92cqh, 40cqw);
 	}
 
-	.tv .tile {
-		animation: power-on var(--dur-scene) var(--ease-out) both;
-		animation-delay: calc((var(--c) + var(--r)) * 55ms);
+	@media (prefers-reduced-motion: no-preference) {
+		.tv .tile {
+			animation: power-on var(--dur-scene) var(--ease-out) both;
+			animation-delay: calc((var(--c) + var(--r)) * 55ms);
+		}
 	}
 
 	@keyframes power-on {

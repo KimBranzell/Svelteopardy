@@ -1,0 +1,313 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { Action, ErrorCode } from '$lib/game/types.ts';
+	import { getSession } from '$lib/client/session.svelte.ts';
+	import { createKeymap, isTypingTarget } from '$lib/client/keymap.ts';
+	import { isLocalHostname } from '$lib/client/lan.ts';
+	import { useLan } from '$lib/client/lan.svelte.ts';
+	import { errorText, host } from '$lib/strings.ts';
+	import BoardGrid from '$lib/ui/BoardGrid.svelte';
+	import Button from '$lib/ui/Button.svelte';
+	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
+	import HostMenu from '$lib/host/HostMenu.svelte';
+	import Lobby from '$lib/host/Lobby.svelte';
+	import Panel from '$lib/host/Panel.svelte';
+	import ScoreRow from '$lib/host/ScoreRow.svelte';
+
+	const session = getSession();
+	const lan = useLan();
+	const keymap = createKeymap();
+
+	let mounted = $state(false);
+	let local = $state(false);
+	let error = $state<string | null>(null);
+	let busy = $state(false);
+	let pending = $state<number | null>(null);
+	let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+	let menu = $state<HostMenu>();
+
+	onMount(() => {
+		session.useRole('host');
+		local = isLocalHostname(location.hostname);
+		mounted = true;
+		return () => clearTimeout(pendingTimer);
+	});
+
+	const creds = $derived(session.creds);
+	// Ignore a view left over from another game (e.g. after "Nytt spel").
+	const view = $derived.by(() => {
+		const v = session.view;
+		return v && v.role === 'host' && v.code === creds?.code ? v : null;
+	});
+
+	async function call(event: string, payload?: unknown): Promise<object> {
+		return session.call(event, payload);
+	}
+
+	async function act(action: Action) {
+		error = null;
+		busy = true;
+		try {
+			await session.call('host:action', action);
+		} catch (e) {
+			error = errorText(e as ErrorCode);
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function remove(playerId: string) {
+		error = null;
+		try {
+			await session.call('host:remove', { playerId });
+		} catch (e) {
+			error = errorText(e as ErrorCode);
+		}
+	}
+
+	async function adjust(playerId: string, delta: number) {
+		await session.call('host:action', { type: 'adjustScore', playerId, delta });
+	}
+
+	function syncPending() {
+		pending = keymap.pending;
+		clearTimeout(pendingTimer);
+		if (pending !== null) {
+			pendingTimer = setTimeout(() => {
+				keymap.expire(Date.now());
+				pending = keymap.pending;
+			}, 1550);
+		}
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		const v = view;
+		if (!v || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (isTypingTarget(e.target) || document.querySelector('dialog[open]')) return;
+		// A focused button handles Space/Enter itself; don't also fire the shortcut.
+		const t = e.target as HTMLElement | null;
+		if (
+			e.key === ' ' &&
+			t &&
+			(t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SUMMARY')
+		)
+			return;
+		const action = keymap.handle(e.key, v, Date.now());
+		syncPending();
+		const handled = action !== null || /^[1-9]$/.test(e.key) || e.key === ' ';
+		if (handled && (action || pending !== null || e.key === ' ')) e.preventDefault();
+		if (action) act(action);
+	}
+
+	const phaseTitle = $derived(view ? `${view.code}` : '');
+</script>
+
+<svelte:head>
+	<title>{phaseTitle ? `${phaseTitle} · Spelledare · Festquiz` : 'Spelledare · Festquiz'}</title>
+</svelte:head>
+<svelte:window {onkeydown} />
+
+{#if !mounted}
+	<main class="shell"></main>
+{:else if !creds}
+	<main class="shell center">
+		<h1>{host.notHost}</h1>
+		<p><a class="home" href="/">{host.toStart}</a></p>
+	</main>
+{:else if !view}
+	<main class="shell center">
+		<h1 class="mark">Festquiz</h1>
+		<p role="status">{host.connecting}</p>
+		<ConnectionBadge status={session.status} />
+	</main>
+{:else}
+	<div class="shell" class:game={view.phase !== 'lobby'}>
+		<header class="bar">
+			<h1 class="mark">Festquiz</h1>
+			{#if view.phase !== 'lobby'}
+				<p class="mini" aria-label="Spelkod {view.code.split('').join(' ')}">{view.code}</p>
+			{/if}
+			<div class="grow"></div>
+			<ConnectionBadge status={session.status} />
+			<Button variant="secondary" onclick={() => menu?.show()}>{host.menu.open}</Button>
+		</header>
+
+		<main class="main">
+			{#if view.phase === 'lobby'}
+				<Lobby
+					{view}
+					lan={lan.info}
+					onchoose={lan.choose}
+					onstart={() => act({ type: 'start' })}
+					onremove={(id) => remove(id)}
+					{busy}
+				/>
+				<p class="error" aria-live="polite">{error ?? ''}</p>
+			{:else}
+				<div class="stage">
+					<div class="left">
+						<BoardGrid
+							board={view.board}
+							size="host"
+							onSelect={view.phase === 'board'
+								? (cell) => act({ type: 'select', cell })
+								: undefined}
+						/>
+						<ScoreRow {view} onadjust={adjust} />
+					</div>
+					<div class="side">
+						<Panel {view} offset={session.offset()} {pending} {error} {busy} onact={act} />
+						{#if view.phase === 'finished'}
+							<a class="home" href="/">Till startsidan</a>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		</main>
+	</div>
+
+	<HostMenu
+		bind:this={menu}
+		base={lan.info.base}
+		{local}
+		finished={view.phase === 'finished'}
+		{call}
+		onend={() => act({ type: 'end' })}
+	/>
+{/if}
+
+<style>
+	.shell {
+		display: flex;
+		flex-direction: column;
+		min-block-size: 100dvh;
+		padding: var(--space-4) var(--space-5) var(--space-5);
+	}
+
+	.shell.center {
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-4);
+		text-align: center;
+	}
+
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+		margin-block-end: var(--space-5);
+	}
+
+	.grow {
+		flex: 1;
+	}
+
+	.mark {
+		margin: 0;
+		font-size: var(--text-xl);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.mini {
+		margin: 0;
+		padding: 0.1em 0.6em;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-pill);
+		font-family: var(--font-display);
+		font-size: var(--text-lg);
+		font-weight: 800;
+		letter-spacing: 0.2em;
+	}
+
+	.main {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.stage {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+		gap: var(--space-5);
+		flex: 1;
+		align-items: start;
+	}
+
+	.left {
+		display: grid;
+		grid-template-rows: minmax(0, 1fr) auto;
+		gap: var(--space-4);
+		align-self: stretch;
+	}
+
+	/* Large screens: let the board use the height instead of leaving it empty */
+	@media (min-width: 52.01rem) {
+		.stage {
+			min-block-size: calc(100dvh - 7.5rem);
+		}
+
+		.left :global(.board) {
+			max-block-size: 52rem;
+		}
+	}
+
+	.side {
+		position: sticky;
+		inset-block-start: var(--space-4);
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	.home {
+		color: var(--color-ice);
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--target-min);
+	}
+
+	.error {
+		margin: var(--space-3) 0 0;
+		color: var(--color-bad);
+		font-weight: 600;
+	}
+
+	@media (max-width: 52rem) {
+		.shell {
+			padding: var(--space-3) var(--space-3) 0;
+		}
+
+		.shell.game {
+			padding-inline: var(--space-2);
+		}
+
+		.stage {
+			grid-template-columns: minmax(0, 1fr);
+			gap: var(--space-3);
+		}
+
+		/* Bottom sheet: the panel sticks to the bottom edge of the viewport */
+		.side {
+			position: sticky;
+			inset-block: auto 0;
+			z-index: 5;
+			margin-inline: calc(var(--space-2) * -1);
+			filter: drop-shadow(0 -0.5rem 1rem rgb(0 0 0 / 0.5));
+		}
+
+		.bar {
+			flex-wrap: wrap;
+			gap: var(--space-2);
+			margin-block-end: var(--space-3);
+		}
+
+		.mark {
+			font-size: var(--text-lg);
+		}
+
+		.side :global(.panel) {
+			max-block-size: 58dvh;
+			overflow-y: auto;
+		}
+	}
+</style>

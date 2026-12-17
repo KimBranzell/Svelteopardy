@@ -46,3 +46,108 @@ export const ui = {
 		offline: 'Ingen anslutning'
 	}
 } as const;
+
+/** Host view (spelledare) and start screen. */
+export const host = {
+	notHost: 'Den här sidan är för spelledaren.',
+	toStart: 'Till startsidan',
+	connecting: 'Ansluter till spelet…',
+	start: {
+		title: 'Festquiz',
+		lede: 'Frågesport för ett helt sällskap. Spelarna buzzar in från sina mobiler, du leder från datorn.',
+		newGame: 'Nytt spel',
+		resume: 'Fortsätt spelet',
+		resumeHint: (code: string) => `Pågående spel: ${code}`,
+		creating: 'Skapar spel…',
+		joinTitle: 'Gå med i ett spel',
+		joinPlaceholder: 'Spelet öppnas via koden eller QR-koden som visas på spelledarens skärm.'
+	},
+	lan: {
+		which: 'Vilket nätverk är mobilerna på?',
+		offline:
+			'Ingen nätverksadress hittades. Mobilerna måste vara på samma nätverk som den här datorn.'
+	},
+	lobby: {
+		title: 'Samla spelarna',
+		code: 'Spelkod',
+		playersQr: 'Spelare scannar',
+		playersLabel: (url: string) => `QR-kod för spelare: ${url}`,
+		tvTitle: 'Visa på TV',
+		tvLabel: (url: string) => `QR-kod för TV-vyn: ${url}`,
+		tvLink: 'Öppna TV-vyn på den här datorn',
+		players: (n: number) => `Spelare (${n} av 6)`,
+		empty: 'Ingen har gått med än.',
+		remove: (name: string) => `Ta bort ${name}`,
+		removeShort: 'Ta bort',
+		startGame: 'Starta',
+		needTwo: 'Det krävs minst 2 spelare för att starta.',
+		ready: 'Redo att köra.'
+	},
+	phase: {
+		board: 'Välj en ruta',
+		reading: 'Läs frågan högt',
+		open: 'Buzzers är öppna',
+		answering: 'svarar',
+		revealed: 'Svaret visas',
+		finished: 'Spelet är slut'
+	},
+	panel: {
+		label: 'Spelledarpanel',
+		pickHint: 'Tryck kolumnens siffra och sedan radens siffra.',
+		pending: (col: number) => `Kolumn ${col} vald, tryck radens siffra`,
+		question: 'Fråga',
+		answer: 'Svar',
+		openBuzzers: 'Öppna buzzers',
+		reveal: 'Visa svar',
+		correct: 'Rätt',
+		wrong: 'Fel',
+		back: 'Tillbaka till brädet',
+		undo: 'Ångra',
+		correctBy: (name: string) => `${name} svarade rätt`,
+		nobody: 'Ingen svarade rätt',
+		winner: (names: string) => `Vinnare: ${names}`,
+		keys: {
+			openBuzzers: 'Mellanslag',
+			reveal: 'Esc',
+			correct: 'R',
+			wrong: 'F',
+			back: 'Esc',
+			undo: 'Z'
+		},
+		lockedOut: 'Har svarat fel',
+		buzzWindow: 'Tid att buzza',
+		answerWindow: 'Tid att svara'
+	},
+	score: {
+		adjust: (name: string) => `Justera poäng för ${name}`,
+		adjustTitle: (name: string) => `Justera poäng, ${name}`,
+		current: (score: string) => `Nu: ${score} poäng`,
+		amount: 'Valfritt belopp',
+		amountHint: 'Skriv ett tal, till exempel 150 eller −50.',
+		plus: 'Lägg till',
+		minus: 'Dra av',
+		invalid: 'Skriv ett heltal som inte är 0.',
+		close: 'Stäng'
+	},
+	menu: {
+		open: 'Meny',
+		title: 'Meny',
+		pair: 'Styr från en annan enhet',
+		pairHelp:
+			'Scanna koden med surfplattan eller mobilen som ska styra spelet. Koden gäller i 10 minuter och bara en gång.',
+		pairLabel: (url: string) => `QR-kod för att styra från en annan enhet: ${url}`,
+		pairNew: 'Skapa ny kod',
+		end: 'Avsluta spelet',
+		endConfirm: 'Avsluta spelet och visa slutställningen? Poängen ligger kvar.',
+		quit: 'Stäng programmet',
+		quitConfirm: 'Stänga Festquiz? Spelet sparas och du kan fortsätta nästa gång du startar.',
+		confirmYes: 'Ja, gör det',
+		cancel: 'Avbryt',
+		close: 'Stäng'
+	},
+	claim: {
+		title: 'Ansluter som spelledare…',
+		failed: 'Koden gäller inte längre. Skapa en ny kod i menyn på spelledarens enhet.'
+	},
+	keyhelp: 'Tangenter'
+} as const;
