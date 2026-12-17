@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -83,4 +83,11 @@ test('load reschedules expired open deadline → revealed on next tick', () => {
 	expect(b.get(g.state.code)!.state.phase.kind).toBe('revealed');
 	expect(onChange).toHaveBeenCalledWith(g.state.code);
 	b.closeTimers();
+});
+
+test('R18: data dir 0700 and file 0600', () => {
+	const file = join(dir, 'sub', GAMES_FILE);
+	writeJsonAtomic(file, { a: 1 });
+	expect(statSync(join(dir, 'sub')).mode & 0o777).toBe(0o700);
+	expect(statSync(file).mode & 0o777).toBe(0o600);
 });

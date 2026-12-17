@@ -31,15 +31,18 @@ export class Registry {
 	#now: () => number;
 	#onChange: (code: string) => void;
 	#save: ((games: LiveGame[]) => void) | undefined;
+	#onError: (err: unknown) => void;
 
 	constructor(opts: {
 		now?: () => number;
 		onChange: (code: string) => void;
 		save?: (games: LiveGame[]) => void;
+		onError?: (err: unknown) => void;
 	}) {
 		this.#now = opts.now ?? Date.now;
 		this.#onChange = opts.onChange;
 		this.#save = opts.save;
+		this.#onError = opts.onError ?? ((err) => console.error('[registry]', err));
 	}
 
 	create(board: Board = sampleBoard): LiveGame {
@@ -80,8 +83,8 @@ export class Registry {
 			game.state = result.state;
 			game.updatedAt = now;
 			this.#schedule(code);
-			this.#onChange(code);
 			this.#persist();
+			this.#notify(code);
 		}
 		return result;
 	}
@@ -121,6 +124,17 @@ export class Registry {
 		this.closeTimers();
 		this.#games = new Map(games.map((g) => [g.state.code, g]));
 		this.#prune();
+		// R17: after a restart no socket holds anyone, so everybody starts disconnected.
+		for (const g of this.#games.values()) {
+			for (const p of g.state.players) {
+				if (p.connected)
+					g.state = reduce(
+						g.state,
+						{ type: 'setConnected', playerId: p.id, connected: false },
+						this.#now()
+					).state;
+			}
+		}
 		for (const code of this.#games.keys()) this.#schedule(code);
 	}
 
@@ -129,8 +143,21 @@ export class Registry {
 		this.#timers.clear();
 	}
 
+	// Persistence and broadcast failures must never break game flow or each other.
 	#persist(): void {
-		this.#save?.(this.all());
+		try {
+			this.#save?.(this.all());
+		} catch (err) {
+			this.#onError(err);
+		}
+	}
+
+	#notify(code: string): void {
+		try {
+			this.#onChange(code);
+		} catch (err) {
+			this.#onError(err);
+		}
 	}
 
 	#prune(): void {
@@ -158,7 +185,10 @@ export class Registry {
 			code,
 			setTimeout(() => {
 				this.#timers.delete(code);
-				if (this.#games.has(code)) this.dispatch(code, { type: 'tick' });
+				if (!this.#games.has(code)) return;
+				this.dispatch(code, { type: 'tick' });
+				// A timer can fire a hair before the deadline; reduce then ignores the tick.
+				if (this.#games.get(code)?.state.phase.kind === 'open') this.#schedule(code);
 			}, delay)
 		);
 	}

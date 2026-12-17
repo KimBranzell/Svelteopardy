@@ -28,9 +28,9 @@ function parses(file: string): boolean {
 }
 
 export function writeJsonAtomic(file: string, data: unknown): void {
-	mkdirSync(dirname(file), { recursive: true });
+	mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 	const tmp = `${file}.tmp-${process.pid}`;
-	const fd = openSync(tmp, 'w');
+	const fd = openSync(tmp, 'w', 0o600);
 	try {
 		writeSync(fd, JSON.stringify(data));
 		fsyncSync(fd);

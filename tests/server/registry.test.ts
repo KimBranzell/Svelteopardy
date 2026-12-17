@@ -185,3 +185,61 @@ test('R16: create prunes too', () => {
 	reg.create(sampleBoard);
 	expect(reg.get('AAAA')).toBeUndefined();
 });
+
+test('a throwing save does not break dispatch/addPlayer; onChange still fires', () => {
+	const onChange = vi.fn();
+	const onError = vi.fn();
+	const reg = new Registry({
+		onChange,
+		onError,
+		save: () => {
+			throw new Error('disk full');
+		}
+	});
+	const code = reg.create(sampleBoard).state.code;
+	const r = reg.addPlayer(code, 'Anna');
+	expect('secret' in r).toBe(true);
+	expect(onChange).toHaveBeenCalledWith(code);
+	expect(onError).toHaveBeenCalled();
+});
+
+test('a throwing onChange still saves', () => {
+	const save = vi.fn();
+	const reg = new Registry({
+		onChange: () => {
+			throw new Error('broadcast');
+		},
+		onError: () => {},
+		save
+	});
+	const code = reg.create(sampleBoard).state.code;
+	save.mockClear();
+	expect('secret' in reg.addPlayer(code, 'Anna')).toBe(true);
+	expect(save).toHaveBeenCalledTimes(1);
+});
+
+test('timer firing 1 ms early re-arms and still reveals', () => {
+	let lag = 0;
+	const reg = new Registry({ onChange: () => {}, now: () => Date.now() - lag });
+	const code = playing(reg).code;
+	reg.dispatch(code, { type: 'openBuzzers' });
+	lag = 1;
+	vi.advanceTimersByTime(10_000); // first fire: injected now is 1 ms short
+	expect(reg.get(code)!.state.phase.kind).toBe('open');
+	lag = 0;
+	vi.advanceTimersByTime(1);
+	expect(reg.get(code)!.state.phase.kind).toBe('revealed');
+	reg.closeTimers();
+});
+
+test('R17: load marks every restored player disconnected', () => {
+	const { reg } = setup();
+	const code = playing(reg).code;
+	const saved = JSON.parse(JSON.stringify(reg.all()));
+	reg.closeTimers();
+	const fresh = new Registry({ onChange: () => {} });
+	fresh.load(saved);
+	expect(fresh.get(code)!.state.players.every((p) => !p.connected)).toBe(true);
+	expect('playerId' in fresh.addPlayer(code, 'anna')).toBe(true);
+	fresh.closeTimers();
+});
