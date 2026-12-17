@@ -534,6 +534,9 @@ export const settings = {
 	saved: 'Sparat',
 	loading: 'Hämtar inställningarna…',
 	loadFailed: 'Kunde inte hämta inställningarna.',
+	retry: 'Försök igen',
+	refreshFailed:
+		'Importen lyckades, men listan kunde inte uppdateras här. Ladda om sidan för att se den.',
 	backupTitle: 'Säkerhetskopia',
 	backupLede:
 		'Exportera hela banken till en fil, eller läs in en fil du exporterat tidigare. Import lägger till och uppdaterar, den tar aldrig bort något.',
@@ -548,6 +551,6 @@ export const settings = {
 	tooBig: 'Filen är för stor (högst 5 MB) och importerades inte.',
 	readFailed: 'Kunde inte läsa filen. Försök igen.',
 	summary: (added: number, updated: number, unchanged: number, skipped: number) =>
-		`${added} nya, ${updated} uppdaterade, ${unchanged} oförändrade, ${skipped} hoppades över`,
+		`${added} ${added === 1 ? 'ny' : 'nya'}, ${updated} uppdaterade, ${unchanged} oförändrade, ${skipped} hoppades över`,
 	imported: 'Importen är klar:'
 } as const;

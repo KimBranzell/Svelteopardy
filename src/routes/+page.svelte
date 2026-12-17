@@ -121,7 +121,7 @@
 
 <svelte:head><title>Festquiz</title></svelte:head>
 
-<main>
+<main class:local={mounted && local}>
 	{#if !mounted}
 		<h1>Festquiz</h1>
 	{:else if local}
@@ -217,13 +217,19 @@
 <style>
 	main {
 		display: grid;
-		align-content: start;
+		align-content: center;
 		justify-items: start;
 		gap: var(--space-4);
-		max-inline-size: 48rem;
+		max-inline-size: 44rem;
 		min-block-size: 100dvh;
 		margin-inline: auto;
 		padding: var(--space-6) var(--space-5);
+	}
+
+	/* The host start page is a list, so it starts at the top and is a little wider. */
+	main.local {
+		align-content: start;
+		max-inline-size: 48rem;
 	}
 
 	h1 {

@@ -15,6 +15,7 @@
 	let client = $state<BankClient>();
 	let loaded = $state(false);
 	let loadError = $state(false);
+	let timerError = $state('');
 
 	// Values as typed (strings); the saved values are whole seconds.
 	let buzz = $state('');
@@ -40,9 +41,9 @@
 		void client.open();
 	});
 
-	// Load the saved timers once access is granted.
-	$effect(() => {
-		if (!session || client?.access !== 'granted' || loaded) return;
+	function load() {
+		if (!session) return;
+		loadError = false;
 		session.call<{ settings: { buzzMs: number; answerMs: number } }>('settings:get').then(
 			(res) => {
 				saved = { buzz: res.settings.buzzMs / 1000, answer: res.settings.answerMs / 1000 };
@@ -52,6 +53,14 @@
 			},
 			() => (loadError = true)
 		);
+	}
+
+	// Load the saved timers once access is granted.
+	let requested = false;
+	$effect(() => {
+		if (!session || client?.access !== 'granted' || requested) return;
+		requested = true;
+		load();
 	});
 
 	function parse(v: string | number | null, [min, max]: readonly [number, number]): number | null {
@@ -71,7 +80,7 @@
 			saveState = 'idle';
 			return;
 		}
-		if (b === saved.buzz && a === saved.answer) return;
+		if (b === saved.buzz && a === saved.answer && saveState !== 'error') return;
 		saveState = 'saving';
 		try {
 			const res = await session.call<{ settings: { buzzMs: number; answerMs: number } }>(
@@ -80,9 +89,10 @@
 			);
 			saved = { buzz: res.settings.buzzMs / 1000, answer: res.settings.answerMs / 1000 };
 			saveState = 'saved';
+			timerError = '';
 		} catch (e) {
 			saveState = 'error';
-			problem = errorText(e as ErrorCode);
+			timerError = errorText(e as ErrorCode);
 		}
 	}
 
@@ -141,7 +151,12 @@
 			}>('bank:import', { data });
 			const s = res.summary;
 			message = `${t.imported} ${t.summary(s.added, s.updated, s.unchanged, s.skipped)}`;
-			await client?.refresh();
+			try {
+				await client?.refresh();
+			} catch {
+				message = '';
+				problem = t.refreshFailed;
+			}
 		} catch (err) {
 			problem = errorText(err as ErrorCode);
 		} finally {
@@ -168,6 +183,7 @@
 			<p class="lede">{t.timersLede}</p>
 			{#if loadError}
 				<p class="error" role="alert">{t.loadFailed}</p>
+				<div><Button variant="secondary" onclick={load}>{t.retry}</Button></div>
 			{:else if !loaded}
 				<p class="lede" role="status">{t.loading}</p>
 			{:else}
@@ -209,6 +225,7 @@
 						<p class="error" id="answer-err" role="alert">{answerErr}</p>
 					</div>
 				</div>
+				<p class="error" role="alert">{timerError}</p>
 			{/if}
 		</section>
 
@@ -216,10 +233,13 @@
 			<h2 id="backup-h">{t.backupTitle}</h2>
 			<p class="lede">{t.backupLede}</p>
 			<div class="row">
-				<Button disabled={busy !== ''} onclick={exportBank}
+				<Button aria-disabled={busy !== '' ? 'true' : undefined} onclick={exportBank}
 					>{busy === 'export' ? t.exporting : t.export}</Button
 				>
-				<Button variant="secondary" disabled={busy !== ''} onclick={() => fileInput?.click()}
+				<Button
+					variant="secondary"
+					aria-disabled={busy !== '' ? 'true' : undefined}
+					onclick={() => !busy && fileInput?.click()}
 					>{busy === 'import' ? t.importing : t.import}</Button
 				>
 				<input
@@ -354,6 +374,11 @@
 		margin: 0;
 		color: var(--color-ok);
 		font-weight: 600;
+	}
+
+	.row :global([aria-disabled='true']) {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 
 	.row {
