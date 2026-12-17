@@ -236,6 +236,16 @@ describe('music', () => {
 		expect(h.sources.length).toBeGreaterThan(first);
 	});
 
+	it('skips beats that fell far behind instead of replaying them as a burst', () => {
+		engine.startMusic(0);
+		const n = h.sources.length;
+		h.ctx.currentTime += 20; // tab was throttled for 20 s
+		vi.advanceTimersByTime(100);
+		const fresh = h.sources.slice(n);
+		expect(fresh.length).toBeGreaterThan(0);
+		for (const s of fresh) expect(s.startedAt as number).toBeGreaterThanOrEqual(20 - 0.1 - 1e-9);
+	});
+
 	it('preview of music does not change the choice and a new preview stops the old', () => {
 		engine.setChoice(choiceOf(0), 2);
 		engine.preview('music', 0);
@@ -272,6 +282,18 @@ describe('lobby', () => {
 		h.ctx.currentTime += 10;
 		vi.advanceTimersByTime(1000);
 		expect(h.sources).toHaveLength(n);
+	});
+});
+
+describe('lobby after a stall', () => {
+	it('skips missed beats', () => {
+		engine.startLobby();
+		const n = h.sources.length;
+		h.ctx.currentTime += 20;
+		vi.advanceTimersByTime(100);
+		const fresh = h.sources.slice(n);
+		expect(fresh.length).toBeGreaterThan(0);
+		for (const s of fresh) expect(s.startedAt as number).toBeGreaterThanOrEqual(20 - 0.1 - 1e-9);
 	});
 });
 

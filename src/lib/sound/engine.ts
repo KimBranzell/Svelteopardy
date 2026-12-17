@@ -94,6 +94,7 @@ const LEAD = 0.03; // start "now" slightly ahead so nothing is scheduled in the 
 const RAMP = 0.03; // master gain ramp, under the 50 ms limit
 const HORIZON = 0.3; // look-ahead for looping music
 const PUMP_MS = 100;
+const STALE = 0.1; // beats older than this are skipped, so a throttled tab doesn't replay a burst
 const PREVIEW_MUSIC_FROM_MS = FINAL_ANSWER_MS - 10000;
 
 /** Sources of one kind of sound, so they can be stopped together. */
@@ -277,7 +278,10 @@ export function createEngine(ctx: AudioContextLike, opts: EngineOptions = {}): E
 		musicClose(s, style, t0 + MUSIC_LOOP_S);
 		const pump = () => {
 			const horizon = ctx.currentTime + HORIZON;
-			while (b < MUSIC_BEATS && at(b * MUSIC_BEAT_S) < horizon) musicBeat(s, style, b++, at);
+			while (b < MUSIC_BEATS && at(b * MUSIC_BEAT_S) < horizon) {
+				if (at(b * MUSIC_BEAT_S) >= ctx.currentTime - STALE) musicBeat(s, style, b, at);
+				b++;
+			}
 			if (b >= MUSIC_BEATS && bucket.timer !== null) {
 				clearInterval(bucket.timer);
 				bucket.timer = null;
@@ -381,7 +385,8 @@ export function createEngine(ctx: AudioContextLike, opts: EngineOptions = {}): E
 			const pump = () => {
 				const horizon = ctx.currentTime + HORIZON;
 				while (t0 + b * LOBBY_BEAT_S < horizon) {
-					lobbyBeat(lobbySynth, b, t0 + b * LOBBY_BEAT_S);
+					const at = t0 + b * LOBBY_BEAT_S;
+					if (at >= ctx.currentTime - STALE) lobbyBeat(lobbySynth, b, at);
 					b++;
 				}
 			};

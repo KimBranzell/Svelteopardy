@@ -381,6 +381,10 @@ export const tv = {
 	scene: {
 		board: 'Spelbräde'
 	},
+	sound: {
+		unlock: 'Tryck för att slå på ljud',
+		skip: 'Fortsätt utan ljud'
+	},
 	status: {
 		reading: 'Frågan läses upp',
 		open: 'Buzza nu!',

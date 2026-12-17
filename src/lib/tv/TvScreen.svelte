@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { ErrorCode } from '$lib/game/types.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
+	import TvSound from '$lib/sound/TvSound.svelte';
 	import { tv } from '$lib/strings.ts';
 	import BoardGrid from '$lib/ui/BoardGrid.svelte';
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
@@ -158,6 +159,10 @@
 	{/if}
 
 	<p class="sr-only" role="status">{summary}</p>
+
+	{#if view}
+		<TvSound {view} />
+	{/if}
 
 	{#if session.status !== 'online' && view}
 		<div class="conn" role="status">
