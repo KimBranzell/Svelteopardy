@@ -93,6 +93,58 @@ function migrateCurrent(raw: Record<string, unknown>): GameState | null {
  * Returns null when the input is not a usable game.
  */
 export function migrateState(raw: unknown): GameState | null {
+	try {
+		const state = migrateInner(raw);
+		return state && playable(state) ? state : null;
+	} catch {
+		return null;
+	}
+}
+
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const text = (v: unknown): v is string => typeof v === 'string';
+
+/** Everything the machine and the view builders index into or call methods on. */
+function playable(s: GameState): boolean {
+	if (!s.players.every((p) => isObj(p) && text(p.id) && text(p.name) && fin(p.score))) return false;
+	if (!s.players.every((p) => typeof p.connected === 'boolean')) return false;
+	const set = s.settings as unknown as Record<string, unknown>;
+	if (!['buzzMs', 'answerMs', 'earlyPenaltyMs', 'maxPlayers'].every((k) => fin(set[k])))
+		return false;
+	for (const b of s.rounds) {
+		if (!b.values.every(fin)) return false;
+		for (const c of b.categories)
+			if (
+				!text(c.name) ||
+				c.clues.length !== b.values.length ||
+				!c.clues.every((k) => isObj(k) && text(k.question) && text(k.answer))
+			)
+				return false;
+	}
+	const f = s.final as unknown;
+	if (f !== null && !(isObj(f) && text(f.category) && text(f.question) && text(f.answer)))
+		return false;
+	const rows = s.rounds[s.round]!.values.length;
+	if (!s.played.every((r) => Array.isArray(r) && r.length === rows)) return false;
+	const p = s.phase as Record<string, unknown>;
+	if (!text(p.kind)) return false;
+	if (['reading', 'open', 'answering', 'wager', 'wagerAnswering', 'revealed'].includes(p.kind)) {
+		const c = p.cell;
+		if (!isObj(c) || s.played[c.category as number]?.[c.row as number] === undefined) return false;
+	}
+	if (['open', 'answering', 'finalAnswering'].includes(p.kind) && !fin(p.deadline)) return false;
+	if (['answering', 'wager', 'wagerAnswering'].includes(p.kind) && !text(p.playerId)) return false;
+	if (p.kind === 'wagerAnswering' && !fin(p.wager)) return false;
+	if (p.kind === 'finalReveal' && !Number.isInteger(p.index)) return false;
+	if (
+		p.kind === 'intermission' &&
+		!(Number.isInteger(p.nextRound) && s.rounds[p.nextRound as number])
+	)
+		return false;
+	return true;
+}
+
+function migrateInner(raw: unknown): GameState | null {
 	if (!isObj(raw)) return null;
 	if (
 		typeof raw.code !== 'string' ||

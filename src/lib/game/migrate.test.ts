@@ -125,4 +125,45 @@ describe('migrateState', () => {
 			}
 		});
 	});
+
+	test('malformed saves give null and never throw', () => {
+		const fresh = () => JSON.parse(JSON.stringify(createGame('KXTP', sampleGameBoard)));
+		const withPlayers = (phase: unknown) => {
+			const r = fresh();
+			r.players = [null];
+			r.phase = phase;
+			return r;
+		};
+		// eslint-disable-next-line @typescript-eslint/no-explicit-any -- free-form corruption
+		const mutate = (f: (r: Record<string, any>) => void) => {
+			const r = fresh();
+			f(r);
+			return r;
+		};
+		const bad = [
+			withPlayers({ kind: 'finalWagering' }),
+			withPlayers({ kind: 'board' }),
+			mutate((r) => (r.players = [{ id: 1, name: 'x', score: 0, connected: true }])),
+			mutate((r) => (r.players = [{ id: 'a', name: 'x', score: 'many', connected: true }])),
+			mutate((r) => (r.players = [{ id: 'a', name: 'x', score: 0 }])),
+			mutate((r) => (r.phase = { kind: 'reading', cell: { category: 9, row: 0 } })),
+			mutate((r) => (r.phase = { kind: 'reading' })),
+			mutate((r) => (r.phase = { kind: 'open', cell: { category: 0, row: 0 } })),
+			mutate((r) => (r.phase = { kind: 'intermission', nextRound: 5 })),
+			mutate((r) => r.rounds[0].categories[0].clues.pop()),
+			mutate((r) => (r.rounds[0].categories[0].clues[0] = null)),
+			mutate((r) => (r.rounds[0].values = [1, 2])),
+			mutate((r) => (r.final = { category: 'x' })),
+			mutate((r) => (r.settings = { buzzMs: 'x' })),
+			mutate((r) => (r.played = [[true], [true], [true]]))
+		];
+		for (const raw of bad) {
+			let out: unknown = 'unset';
+			expect(() => (out = migrateState(raw))).not.toThrow();
+			expect(out).toBeNull();
+		}
+		const ok = fresh();
+		ok.phase = { kind: 'revealed', cell: { category: 1, row: 4 }, correctPlayerId: null };
+		expect(migrateState(ok)).not.toBeNull();
+	});
 });

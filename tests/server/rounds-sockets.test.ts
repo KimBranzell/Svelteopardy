@@ -322,9 +322,13 @@ test('tv and other players receive no final wager or answer before reveal', asyn
 	);
 	const early = (c: Client) =>
 		c.views.filter((v) => !['finalReveal', 'finished'].includes(v.phase));
-	// serverNow and deadline are timestamps whose digits could contain any number
+	// Timestamps and random UUIDs can contain any digit run: blank them so a plain number
+	// scan only sees real values (scores, wagers, versions).
+	const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 	const text = (v: unknown) =>
-		JSON.stringify(v, (k, x) => (k === 'serverNow' || k === 'deadline' ? 0 : x));
+		JSON.stringify(v, (k, x) =>
+			k === 'serverNow' || k === 'deadline' ? 0 : typeof x === 'string' && UUID.test(x) ? 'id' : x
+		);
 	expect(early(tv).length).toBeGreaterThan(0);
 	for (const v of early(tv)) {
 		expect(text(v)).not.toMatch(/1234|777|HEMLIGT|wagerCells|finalWagers|finalAnswers/);

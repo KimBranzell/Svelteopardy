@@ -69,7 +69,12 @@ function validGames(raw: unknown): LiveGame[] {
 	});
 	// Plan 1-2 saves have the old single-board shape: bring them to the current model.
 	const games = valid.flatMap((g) => {
-		const state = migrateState(g.state);
+		let state: ReturnType<typeof migrateState> = null;
+		try {
+			state = migrateState(g.state);
+		} catch (err) {
+			console.error('[festquiz] migrating a game failed', err);
+		}
 		if (!state) console.error('[festquiz] skipping unusable game in live-games.json');
 		return state ? [{ ...g, state }] : [];
 	});

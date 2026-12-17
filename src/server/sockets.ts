@@ -6,7 +6,6 @@ import type { Action, ErrorCode, PlayerId, PlayOptions, Settings } from '../lib/
 import { hostView, playerView, tvView, type AnyView } from '../lib/game/view.ts';
 import {
 	markPlayed,
-	startOptions,
 	duplicateCategory,
 	deleteCategory,
 	deleteFinal,
@@ -439,7 +438,6 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 				if (!board) return fail('unknownBoard');
 				if (!isStartable(bank, board)) return fail('boardNotReady');
 				const gameBoard = toGameBoard(bank, board);
-				const avail = startOptions(bank, board);
 				game = registry.create(
 					gameBoard,
 					{
@@ -448,7 +446,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 						...(gameBoard.rounds.length === 2
 							? { round2Ids: board.round2!.filter((id): id is string => id !== null) }
 							: {}),
-						...(gameBoard.final && avail.final && board.finalId ? { finalId: board.finalId } : {})
+						...(gameBoard.final && board.finalId ? { finalId: board.finalId } : {})
 					},
 					settings
 				);
