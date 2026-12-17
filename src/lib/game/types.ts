@@ -188,7 +188,14 @@ export type ErrorCode =
 	| 'invalidSettings'
 	| 'unknownBoard'
 	| 'boardNotReady'
-	| 'saveFailed';
+	| 'saveFailed'
+	| 'aiNoKey'
+	| 'aiBadKey'
+	| 'aiNoCredit'
+	| 'aiBusy'
+	| 'aiOffline'
+	| 'aiRefused'
+	| 'aiFailed';
 export interface ReduceResult {
 	state: GameState;
 	error?: ErrorCode;

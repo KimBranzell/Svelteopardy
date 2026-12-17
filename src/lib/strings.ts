@@ -33,7 +33,14 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
 	unknownBoard: 'Spelbrädet finns inte längre.',
 	optionUnavailable: 'Det valet finns inte för det här spelbrädet.',
 	saveFailed: 'Kunde inte spara banken på datorn.',
-	boardNotReady: 'Spelbrädet är inte klart att spela. Fyll alla platser först.'
+	boardNotReady: 'Spelbrädet är inte klart att spela. Fyll alla platser först.',
+	aiNoKey: 'Det finns ingen API-nyckel. Lägg in en under Inställningar.',
+	aiBadKey: 'API-nyckeln fungerar inte. Kontrollera den under Inställningar.',
+	aiNoCredit: 'Kontot hos Anthropic saknar krediter.',
+	aiBusy: 'Claude är upptagen just nu. Vänta en stund och försök igen.',
+	aiOffline: 'Kunde inte nå Claude. Kontrollera internetanslutningen.',
+	aiRefused: 'Claude ville inte svara på det. Prova ett annat namn eller en annan ton.',
+	aiFailed: 'Förslagen blev inte bra den här gången. Försök igen.'
 };
 
 export function errorText(code: ErrorCode): string {
