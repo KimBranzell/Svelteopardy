@@ -3,32 +3,68 @@ import { spawn } from 'node:child_process';
 import { createServer as createHttpServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { Server } from 'socket.io';
-import { lanAddresses, listenWithFallback } from './net.ts';
+import { Server, type Socket } from 'socket.io';
+import type { Settings } from '../lib/game/types.ts';
+import { isLoopback, lanAddresses, listenWithFallback } from './net.ts';
+import { dataDir as defaultDataDir, GAMES_FILE, readJson, writeJsonAtomic } from './persist.ts';
+import type { Registry, LiveGame } from './registry.ts';
+import { attachSockets } from './sockets.ts';
 import { createStaticHandler, diskAssets, seaAssets, type AssetReader } from './static.ts';
 
 export interface ServerOptions {
 	port: number;
 	assets: AssetReader;
 	dataDir: string;
+	/** True for sockets coming from the host machine itself. Default: loopback address. */
+	isLocal?: (socket: Socket) => boolean;
+	/** Called after `host:quit` has been acknowledged. Default: exit the process shortly after. */
+	onQuit?: () => void;
+	/** Overrides game settings for newly created games (tests use short timers). */
+	gameSettings?: Partial<Settings>;
 }
 
 export interface RunningServer {
 	url: string;
 	port: number;
 	io: Server;
+	registry: Registry;
 	close(): Promise<void>;
 }
 
 export async function createServer(opts: ServerOptions): Promise<RunningServer> {
-	const http = createHttpServer(createStaticHandler(opts.assets));
+	const handleStatic = createStaticHandler(opts.assets);
+	let boundPort = opts.port;
+	const http = createHttpServer((req, res) => {
+		if (req.method === 'GET' && req.url?.split('?')[0] === '/api/info') {
+			const body = JSON.stringify({
+				lanUrls: lanAddresses().map((ip) => `http://${ip}:${boundPort}`),
+				port: boundPort
+			});
+			res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+			res.end(body);
+			return;
+		}
+		handleStatic(req, res);
+	});
 	const io = new Server(http);
-	const port = await listenWithFallback(http, opts.port);
+	const file = join(opts.dataDir, GAMES_FILE);
+	const { registry } = attachSockets(io, {
+		isLocal: opts.isLocal ?? ((socket) => isLoopback(socket.handshake.address)),
+		onQuit: opts.onQuit ?? (() => setTimeout(() => process.exit(0), 200)),
+		save: (games) => writeJsonAtomic(file, games),
+		gameSettings: opts.gameSettings
+	});
+	registry.load(readJson<LiveGame[]>(file) ?? []);
+	boundPort = await listenWithFallback(http, opts.port);
 	return {
-		url: `http://localhost:${port}`,
-		port,
+		url: `http://localhost:${boundPort}`,
+		port: boundPort,
 		io,
-		close: () => io.close().then(() => undefined)
+		registry,
+		close: () => {
+			registry.closeTimers();
+			return io.close().then(() => undefined);
+		}
 	};
 }
 
@@ -46,10 +82,7 @@ function openBrowser(url: string) {
 
 async function main() {
 	let assets = seaAssets();
-	let dataDir: string;
-	if (assets) {
-		dataDir = join(dirname(process.execPath), 'data');
-	} else {
+	if (!assets) {
 		// CJS bundle: dist/server.cjs (build/ beside it, or one level up); ESM: src/server/main.ts.
 		const root =
 			typeof __dirname !== 'undefined'
@@ -58,9 +91,8 @@ async function main() {
 					: dirname(__dirname)
 				: fileURLToPath(new URL('../../', import.meta.url));
 		assets = diskAssets(join(root, 'build'));
-		dataDir = join(root, 'data');
 	}
-	const server = await createServer({ port: 4747, assets, dataDir });
+	const server = await createServer({ port: 4747, assets, dataDir: defaultDataDir() });
 	console.log(`Spelet körs på ${server.url}`);
 	for (const ip of lanAddresses()) console.log(`  I nätverket: http://${ip}:${server.port}`);
 	console.log('Spelet körs. Stäng det här fönstret för att avsluta.');
