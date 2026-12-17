@@ -200,8 +200,8 @@ export function toAudioTime(serverT: number, serverNow: number, audioNow: number
 | `next.cause`           | Condition                                                                                                         | Cue                                                                                |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `start`, `nextRound`   | `next.phase === 'board'`                                                                                          | `boardFill`, with `tiles` = the number of unplayed cells                           |
-| `select`               | `next.phase === 'reading'`                                                                                        | `select`                                                                           |
-| `select`               | `next.phase === 'wager'`                                                                                          | `wager`                                                                            |
+| `select`               | `prev.phase === 'board'` and `next.phase === 'reading'`                                                           | `select`                                                                           |
+| `select`               | `prev.phase === 'board'` and `next.phase === 'wager'`                                                             | `wager`                                                                            |
 | `openBuzzers`          | `next.phase === 'open'`                                                                                           | `buzzOpen`                                                                         |
 | `buzz`                 | `prev.phase === 'open'` and `next.phase === 'answering'`                                                          | `buzz`; `pitch` = index of `answeringPlayerId` in `players`, mod 6                 |
 | `judge`                | the judgement was correct: `next.correctPlayerId` set, or `next.final.reveal.correct === true`                    | `correct`                                                                          |
@@ -235,6 +235,7 @@ Steps:
     - One test per table row.
     - "silent causes": each listed cause gives `[]`, including `undo` that changes a score.
     - "join after the lobby" gives `[]`.
+    - "early-buzz penalty": a rejected buzz in `reading` bumps `version` but keeps `cause` `select`; it gives `[]`.
     - "correct then scoreRoll": a correct judge gives `[correct, scoreRoll(0.35)]`.
     - "baseline after reconnect": `prev` is null and gives `[]`.
     - "version gap": version jumps by 2 and gives `[]`.
