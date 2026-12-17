@@ -172,6 +172,22 @@ export function createSession(
 		if (socket.connected) resume();
 	}
 
+	// One socket.on per event, fanned out to subscribers.
+	const subscribers = new Map<string, Set<(...a: any[]) => void>>();
+	function subscribe(event: string, fn: (...a: any[]) => void): () => void {
+		let set = subscribers.get(event);
+		if (!set) {
+			const subs = new Set<(...a: any[]) => void>();
+			set = subs;
+			subscribers.set(event, subs);
+			socket.on(event, (...a: any[]) => {
+				for (const f of [...subs]) f(...a);
+			});
+		}
+		set.add(fn);
+		return () => void set.delete(fn);
+	}
+
 	socket.on('connect', () => {
 		status = 'online';
 		ready = false;
@@ -221,6 +237,7 @@ export function createSession(
 		},
 		offset: () => offset,
 		call,
+		subscribe,
 		remember,
 		forget,
 		useRole

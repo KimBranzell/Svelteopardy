@@ -409,3 +409,19 @@ test('removed does not wipe newer creds another tab stored meanwhile (host:revok
 	expect(s.creds).toBeNull();
 	expect(JSON.parse(st.m.get(KEY)!).secret).toBe('rotated');
 });
+
+test('subscribe fans one socket listener out to subscribers and can unsubscribe', () => {
+	const s = createSession(sock, memStorage());
+	const a = vi.fn();
+	const b = vi.fn();
+	const offA = s.subscribe('bank', a);
+	s.subscribe('bank', b);
+	expect(sock.handlers['bank']).toHaveLength(1);
+	sock.fire('bank', { rev: 1 });
+	expect(a).toHaveBeenCalledWith({ rev: 1 });
+	expect(b).toHaveBeenCalledWith({ rev: 1 });
+	offA();
+	sock.fire('bank', { rev: 2 });
+	expect(a).toHaveBeenCalledTimes(1);
+	expect(b).toHaveBeenCalledTimes(2);
+});
