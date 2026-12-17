@@ -21,6 +21,7 @@ function view(phase: HostView['phase'], over: Partial<HostView> = {}): HostView 
 		correctPlayerId: null,
 		deadline: null,
 		timedOut: false,
+		timing: { buzzMs: 10000, answerMs: 15000 },
 		lockedOut: [],
 		canUndo: true,
 		settings: { buzzMs: 10000, answerMs: 15000, earlyPenaltyMs: 500, maxPlayers: 6 },

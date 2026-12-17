@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { DEFAULT_SETTINGS } from '$lib/game/constants.ts';
 	import type { CurrentClueView, TvView } from '$lib/game/view.ts';
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { tv, ui } from '$lib/strings.ts';
@@ -14,9 +13,7 @@
 	const correct = $derived(view.correctPlayerId ? nameOf(view.correctPlayerId) : null);
 	const revealed = $derived(view.phase === 'revealed');
 	const counting = $derived(view.phase === 'open' || view.phase === 'answering');
-	const totalMs = $derived(
-		view.phase === 'answering' ? DEFAULT_SETTINGS.answerMs : DEFAULT_SETTINGS.buzzMs
-	);
+	const totalMs = $derived(view.phase === 'answering' ? view.timing.answerMs : view.timing.buzzMs);
 	const len = $derived(clue.question.length);
 	const size = $derived(
 		len <= 60

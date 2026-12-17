@@ -17,6 +17,7 @@ function view(status: MyStatus, extra: Partial<PlayerView> = {}): PlayerView {
 		clue: null,
 		deadline: null,
 		timedOut: false,
+		timing: { buzzMs: 10000, answerMs: 15000 },
 		answeringName: null,
 		...extra
 	};

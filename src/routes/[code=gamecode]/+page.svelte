@@ -6,7 +6,6 @@
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { buzzerLabel } from '$lib/client/buzzer.ts';
 	import { keepAwake } from '$lib/client/keepawake.ts';
-	import { DEFAULT_SETTINGS } from '$lib/game/constants.ts';
 	import { errorText, player, ui } from '$lib/strings.ts';
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
 	import Countdown from '$lib/ui/Countdown.svelte';
@@ -69,7 +68,7 @@
 	});
 
 	const totalMs = $derived(
-		view?.phase === 'answering' ? DEFAULT_SETTINGS.answerMs : DEFAULT_SETTINGS.buzzMs
+		view?.phase === 'answering' ? view.timing.answerMs : (view?.timing.buzzMs ?? 0)
 	);
 
 	function showError(text: string) {

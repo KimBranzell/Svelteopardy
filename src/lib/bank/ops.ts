@@ -55,7 +55,7 @@ export function sanitizeCategory(raw: unknown): BankCategory | null {
 	};
 }
 
-function sanitizeFinal(raw: unknown): BankFinal | null {
+export function sanitizeFinal(raw: unknown): BankFinal | null {
 	if (!isRec(raw)) return null;
 	const id = str(raw.id);
 	const category = str(raw.category);
@@ -86,7 +86,7 @@ function sanitizeSlots(raw: unknown): (string | null)[] | null {
 	return out;
 }
 
-function sanitizeBoard(raw: unknown): SavedBoard | null {
+export function sanitizeBoard(raw: unknown): SavedBoard | null {
 	if (!isRec(raw)) return null;
 	const id = str(raw.id);
 	const name = str(raw.name);

@@ -19,7 +19,12 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
 	invalidSecret: 'Inloggningen gäller inte längre. Gå med igen.',
 	notAllowed: 'Du har inte behörighet att göra det.',
 	invalidCode: 'Koden ska vara 4 bokstäver.',
-	timeout: 'Ingen kontakt med spelet. Försök igen.'
+	timeout: 'Ingen kontakt med spelet. Försök igen.',
+	invalidImport: 'Filen är inte en Festquiz-bank och importerades inte.',
+	invalidItem: 'Det går inte att spara. Kontrollera att namn, frågor och svar inte är för långa.',
+	invalidSettings: 'Tiderna är ogiltiga. Använd hela sekunder inom de tillåtna gränserna.',
+	unknownBoard: 'Spelbrädet finns inte längre.',
+	boardNotReady: 'Spelbrädet är inte klart att spela. Fyll alla platser först.'
 };
 
 export function errorText(code: ErrorCode): string {

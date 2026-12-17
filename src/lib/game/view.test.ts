@@ -159,3 +159,13 @@ describe('views', () => {
 		expect(playerView(s, 'a', 0).canBuzz).toBe(true);
 	});
 });
+
+test('tv, player and host views carry the timers', () => {
+	const s = lobby();
+	const timing = { buzzMs: s.settings.buzzMs, answerMs: s.settings.answerMs };
+	expect(tvView(s, 0).timing).toEqual(timing);
+	expect(playerView(s, 'a', 0).timing).toEqual(timing);
+	expect(hostView(s, 0).timing).toEqual(timing);
+	const custom = { ...s, settings: { ...s.settings, buzzMs: 7000, answerMs: 20000 } };
+	expect(tvView(custom, 0).timing).toEqual({ buzzMs: 7000, answerMs: 20000 });
+});

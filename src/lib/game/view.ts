@@ -19,6 +19,10 @@ export interface CurrentClueView {
 	question: string;
 	answer?: string;
 }
+export interface Timing {
+	buzzMs: number;
+	answerMs: number;
+}
 export interface TvView {
 	role: 'tv';
 	code: string;
@@ -33,6 +37,8 @@ export interface TvView {
 	deadline: number | null;
 	/** Revealed because the buzz window ran out ("Tiden ute"). */
 	timedOut: boolean;
+	/** Total length of the buzz and answer windows, for countdowns. */
+	timing: Timing;
 }
 export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	role: 'host';
@@ -63,6 +69,7 @@ export interface PlayerView {
 	clue: { category: string; value: number } | null;
 	deadline: number | null;
 	timedOut: boolean;
+	timing: Timing;
 	answeringName: string | null;
 }
 export type AnyView = HostView | TvView | PlayerView;
@@ -132,7 +139,8 @@ function common(s: GameState, now: number) {
 		answeringPlayerId: answeringId(s.phase),
 		correctPlayerId: correctId(s.phase),
 		deadline: deadlineOf(s.phase),
-		timedOut: s.phase.kind === 'revealed' && s.phase.timedOut === true
+		timedOut: s.phase.kind === 'revealed' && s.phase.timedOut === true,
+		timing: { buzzMs: s.settings.buzzMs, answerMs: s.settings.answerMs }
 	};
 }
 
@@ -182,7 +190,16 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 
 	const cell = cellOf(phase);
 	const rank = 1 + s.players.filter((p) => p.score > me.score).length;
-	const { code, version, serverNow, phase: kind, players, deadline, timedOut } = common(s, now);
+	const {
+		code,
+		version,
+		serverNow,
+		phase: kind,
+		players,
+		deadline,
+		timedOut,
+		timing
+	} = common(s, now);
 	return {
 		role: 'player',
 		code,
@@ -199,6 +216,7 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 			: null,
 		deadline,
 		timedOut,
+		timing,
 		answeringName: answering ? (s.players.find((p) => p.id === answering)?.name ?? null) : null
 	};
 }

@@ -4,6 +4,8 @@ import { createServer as createHttpServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Server, type Socket } from 'socket.io';
+import { BankStore } from './bank.ts';
+import { SettingsStore } from './settings.ts';
 import type { Settings } from '../lib/game/types.ts';
 import { isFestquizAt, isLoopback, lanAddresses, listenWithFallback, sameOrigin } from './net.ts';
 import { dataDir as defaultDataDir, GAMES_FILE, readJson, writeJsonAtomic } from './persist.ts';
@@ -43,7 +45,7 @@ function validGames(raw: unknown): LiveGame[] {
 		console.error('[festquiz] live-games.json is not an array, starting empty');
 		return [];
 	}
-	return raw.filter((g): g is LiveGame => {
+	const games = raw.filter((g): g is LiveGame => {
 		const ok =
 			isObj(g) &&
 			isObj(g.state) &&
@@ -60,6 +62,18 @@ function validGames(raw: unknown): LiveGame[] {
 		if (!ok) console.error('[festquiz] skipping malformed game in live-games.json');
 		return ok;
 	});
+	// `source` is optional (older files have none); a malformed one is dropped, not the game.
+	for (const g of games) {
+		const s: unknown = g.source;
+		if (s === undefined) continue;
+		const ok =
+			isObj(s) &&
+			typeof s.boardId === 'string' &&
+			Array.isArray(s.categoryIds) &&
+			s.categoryIds.every((id) => typeof id === 'string');
+		if (!ok) delete g.source;
+	}
+	return games;
 }
 
 export async function createServer(opts: ServerOptions): Promise<RunningServer> {
@@ -81,10 +95,13 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 	// Bind first: a refused port (strictPort) must not read or touch the data dir.
 	boundPort = await listenWithFallback(http, opts.port, opts.strictPort);
 	const io = new Server(http, {
+		maxHttpBufferSize: 6e6, // bank import accepts up to 5 MB
 		allowRequest: (req, done) => done(null, sameOrigin(req.headers.origin, req.headers.host))
 	});
 	const file = join(opts.dataDir, GAMES_FILE);
 	const { registry, beginClose } = attachSockets(io, {
+		bank: new BankStore({ dir: opts.dataDir }),
+		settings: new SettingsStore({ dir: opts.dataDir }),
 		isLocal: opts.isLocal ?? ((socket) => isLoopback(socket.handshake.address)),
 		onQuit: opts.onQuit ?? (() => setTimeout(() => process.exit(0), 200)),
 		save: (games) => writeJsonAtomic(file, games),

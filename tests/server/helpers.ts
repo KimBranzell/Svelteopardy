@@ -12,8 +12,13 @@ export class Client {
 	socket: Socket;
 	views: AnyView[] = [];
 	removed = 0;
-	constructor(url: string, onCreate: (c: Client) => void) {
-		this.socket = connect(url, { transports: ['websocket'], forceNew: true, reconnection: false });
+	constructor(url: string, onCreate: (c: Client) => void, auth?: Record<string, unknown>) {
+		this.socket = connect(url, {
+			transports: ['websocket'],
+			forceNew: true,
+			reconnection: false,
+			auth
+		});
 		this.socket.on('view', (v: AnyView) => this.views.push(v));
 		this.socket.on('removed', () => this.removed++);
 		onCreate(this);
@@ -65,8 +70,8 @@ export function createHarness() {
 			h.servers.push(server);
 			return server;
 		},
-		async client(server: RunningServer): Promise<Client> {
-			const c = new Client(`http://127.0.0.1:${server.port}`, (x) => h.clients.push(x));
+		async client(server: RunningServer, auth?: Record<string, unknown>): Promise<Client> {
+			const c = new Client(`http://127.0.0.1:${server.port}`, (x) => h.clients.push(x), auth);
 			await c.ready();
 			return c;
 		},

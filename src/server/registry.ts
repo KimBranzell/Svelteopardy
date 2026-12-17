@@ -5,6 +5,7 @@ import { sampleBoard } from '../lib/game/sampleBoard.ts';
 import type {
 	Action,
 	Board,
+	Settings,
 	ErrorCode,
 	GameState,
 	PlayerId,
@@ -16,10 +17,16 @@ export interface Secrets {
 	players: Record<PlayerId, string>;
 	pairTokens: { token: string; expiresAt: number }[];
 }
+/** Where a game's board came from; categoryIds are the round 1 ids by column. */
+export interface GameSource {
+	boardId: string;
+	categoryIds: string[];
+}
 export interface LiveGame {
 	state: GameState;
 	secrets: Secrets;
 	updatedAt: number;
+	source?: GameSource;
 }
 
 const FINISHED_TTL_MS = 2 * 3_600_000;
@@ -45,13 +52,14 @@ export class Registry {
 		this.#onError = opts.onError ?? ((err) => console.error('[registry]', err));
 	}
 
-	create(board: Board = sampleBoard): LiveGame {
+	create(board: Board = sampleBoard, source?: GameSource, settings?: Partial<Settings>): LiveGame {
 		this.#prune();
 		const code = generateCode(new Set(this.#games.keys()));
 		const game: LiveGame = {
-			state: createGame(code, board),
+			state: createGame(code, board, settings),
 			secrets: { host: randomUUID(), players: {}, pairTokens: [] },
-			updatedAt: this.#now()
+			updatedAt: this.#now(),
+			...(source ? { source } : {})
 		};
 		this.#games.set(code, game);
 		this.#persist();

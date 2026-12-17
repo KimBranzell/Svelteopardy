@@ -4,7 +4,23 @@ import { normalizeCode } from '../lib/game/code.ts';
 import { DEFAULT_SETTINGS } from '../lib/game/constants.ts';
 import type { Action, ErrorCode, PlayerId, Settings } from '../lib/game/types.ts';
 import { hostView, playerView, tvView, type AnyView } from '../lib/game/view.ts';
+import {
+	markPlayed,
+	duplicateCategory,
+	deleteCategory,
+	deleteFinal,
+	isStartable,
+	mergeImport,
+	sanitizeBank,
+	sanitizeBoard,
+	sanitizeCategory,
+	sanitizeFinal,
+	toGameBoard
+} from '../lib/bank/ops.ts';
+import type { Bank } from '../lib/bank/types.ts';
+import type { BankStore } from './bank.ts';
 import { Registry, type LiveGame } from './registry.ts';
+import type { SettingsStore } from './settings.ts';
 
 export interface SocketData {
 	code?: string;
@@ -14,6 +30,8 @@ export interface SocketData {
 
 export interface SocketOptions {
 	isLocal: (socket: Socket) => boolean;
+	bank: BankStore;
+	settings: SettingsStore;
 	onQuit: () => void;
 	save?: (games: LiveGame[]) => void;
 	gameSettings?: Partial<Settings>;
@@ -28,6 +46,7 @@ const MAX_STR = 200;
 
 const fail = (error: ErrorCode): Reply => ({ ok: false, error });
 const room = (code: string) => `game:${code}`;
+const ADMIN_ROOM = 'admin';
 const isObj = (v: unknown): v is Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null =>
@@ -168,12 +187,202 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 		return game ? { code, game } : fail('unknownGame');
 	};
 
+	// Admin = the host machine itself, or a socket bound as host of a game that still exists.
+	// Checked on every event and again when pushing, never cached on the socket.
+	const isAdmin = (socket: Socket): boolean => {
+		if (opts.isLocal(socket)) return true;
+		const { code, role } = socket.data as SocketData;
+		return role === 'host' && !!code && !!registry.get(code);
+	};
+
+	/** Pushes the bank to admin sockets that are still admin; `except` is the sender. */
+	function pushBank(except?: Socket) {
+		const ids = io.sockets.adapter.rooms.get(ADMIN_ROOM);
+		if (!ids) return;
+		const msg = { rev: opts.bank.rev, bank: opts.bank.get() };
+		for (const id of [...ids]) {
+			const s = io.sockets.sockets.get(id);
+			if (!s || s === except) continue;
+			if (!isAdmin(s)) {
+				s.leave(ADMIN_ROOM);
+				continue;
+			}
+			s.emit('bank', msg);
+		}
+	}
+
+	type Edit = (bank: Bank) => Bank;
+	/** Saves a bank change, answers with `data(rev)` and tells the other admins. */
+	function commit(
+		socket: Socket,
+		edit: Edit,
+		data: () => Record<string, unknown> = () => ({})
+	): Reply {
+		opts.bank.update(edit);
+		pushBank(socket);
+		return { ok: true, rev: opts.bank.rev, ...data() };
+	}
+
+	const admin =
+		(handler: Handler): Handler =>
+		(socket, payload) =>
+			isAdmin(socket) ? handler(socket, payload) : fail('notAllowed');
+
+	const idOf = (payload: unknown): string | null =>
+		isObj(payload) && typeof payload.id === 'string' ? payload.id : null;
+
+	/** Server-owned fields: id when absent, createdAt/lastPlayedAt from the stored item. */
+	function withServerFields<T extends { id: string; createdAt: number; updatedAt: number }>(
+		raw: unknown,
+		stored: T[],
+		sanitize: (raw: unknown) => T | null,
+		now: number
+	): T | null {
+		if (!isObj(raw)) return null;
+		if (raw.id !== undefined && typeof raw.id !== 'string') return null;
+		const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id : opts.bank.newId();
+		const item = sanitize({ ...raw, id });
+		if (!item) return null;
+		const old = stored.find((x) => x.id === item.id);
+		const next = { ...item, createdAt: old?.createdAt ?? now, updatedAt: now };
+		if (!('lastPlayedAt' in item)) return next;
+		const played = (old as { lastPlayedAt?: number | null } | undefined)?.lastPlayedAt ?? null;
+		return { ...next, lastPlayedAt: played };
+	}
+	const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
+		list.some((x) => x.id === item.id)
+			? list.map((x) => (x.id === item.id ? item : x))
+			: [...list, item];
+
+	/** "Senast spelad": a clue of the category was shown. Never allowed to break the game action. */
+	function markCategoryPlayed(game: LiveGame, column: number) {
+		const id = game.source?.categoryIds[column];
+		if (!id) return;
+		try {
+			opts.bank.update((b) => markPlayed(b, [id], Date.now()));
+			pushBank();
+		} catch (err) {
+			console.error('[sockets] could not mark category played', err);
+		}
+	}
+
 	const handlers: Record<string, Handler> = {
-		'host:create': (socket) => {
+		'admin:hello': admin((socket) => {
+			socket.join(ADMIN_ROOM);
+			return { ok: true, rev: opts.bank.rev, note: opts.bank.note };
+		}),
+		'bank:get': admin(() => ({ ok: true, rev: opts.bank.rev, bank: opts.bank.get() })),
+		'bank:export': admin(() => ({ ok: true, bank: opts.bank.get() })),
+		'bank:saveCategory': admin((socket, payload) => {
+			const item = withServerFields(
+				isObj(payload) ? payload.category : null,
+				opts.bank.get().categories,
+				sanitizeCategory,
+				Date.now()
+			);
+			if (!item) return fail('invalidItem');
+			return commit(
+				socket,
+				(b) => ({ ...b, categories: upsert(b.categories, item) }),
+				() => ({ category: item })
+			);
+		}),
+		'bank:deleteCategory': admin((socket, payload) => {
+			const id = idOf(payload);
+			if (id === null) return fail('invalidItem');
+			return commit(socket, (b) => deleteCategory(b, id));
+		}),
+		'bank:duplicateCategory': admin((socket, payload) => {
+			const id = idOf(payload);
+			if (id === null || !opts.bank.get().categories.some((c) => c.id === id))
+				return fail('invalidItem');
+			const newId = opts.bank.newId();
+			return commit(
+				socket,
+				(b) => duplicateCategory(b, id, newId, Date.now()),
+				() => ({ category: opts.bank.get().categories.find((c) => c.id === newId) })
+			);
+		}),
+		'bank:saveFinal': admin((socket, payload) => {
+			const item = withServerFields(
+				isObj(payload) ? payload.final : null,
+				opts.bank.get().finals,
+				sanitizeFinal,
+				Date.now()
+			);
+			if (!item) return fail('invalidItem');
+			return commit(
+				socket,
+				(b) => ({ ...b, finals: upsert(b.finals, item) }),
+				() => ({ final: item })
+			);
+		}),
+		'bank:deleteFinal': admin((socket, payload) => {
+			const id = idOf(payload);
+			if (id === null) return fail('invalidItem');
+			return commit(socket, (b) => deleteFinal(b, id));
+		}),
+		'bank:saveBoard': admin((socket, payload) => {
+			const item = withServerFields(
+				isObj(payload) ? payload.board : null,
+				opts.bank.get().boards,
+				sanitizeBoard,
+				Date.now()
+			);
+			if (!item) return fail('invalidItem');
+			return commit(
+				socket,
+				(b) => ({ ...b, boards: upsert(b.boards, item) }),
+				() => ({ board: item })
+			);
+		}),
+		'bank:deleteBoard': admin((socket, payload) => {
+			const id = idOf(payload);
+			if (id === null) return fail('invalidItem');
+			return commit(socket, (b) => ({ ...b, boards: b.boards.filter((x) => x.id !== id) }));
+		}),
+		'bank:import': admin((socket, payload) => {
+			const clean = isObj(payload) ? sanitizeBank(payload.data) : null;
+			if (!clean) return fail('invalidImport');
+			let summary = { added: 0, updated: 0, unchanged: 0, skipped: 0 };
+			const res = commit(
+				socket,
+				(b) => {
+					const merged = mergeImport(b, clean.bank, Date.now());
+					summary = { ...merged.summary, skipped: merged.summary.skipped + clean.dropped };
+					return merged.bank;
+				},
+				() => ({ summary })
+			);
+			return res;
+		}),
+		'settings:get': admin(() => ({ ok: true, settings: opts.settings.get() })),
+		'settings:save': admin((_socket, payload) => {
+			const saved = opts.settings.save(isObj(payload) ? payload.settings : null);
+			return saved ? { ok: true, settings: saved } : fail('invalidSettings');
+		}),
+		'host:create': (socket, payload) => {
 			if (!opts.isLocal(socket)) return fail('notAllowed');
-			const game = registry.create();
-			if (opts.gameSettings)
-				game.state = { ...game.state, settings: { ...DEFAULT_SETTINGS, ...opts.gameSettings } };
+			const settings = { ...DEFAULT_SETTINGS, ...opts.settings.get(), ...opts.gameSettings };
+			const wanted = isObj(payload) ? payload.boardId : undefined;
+			let game: LiveGame;
+			if (wanted === undefined) {
+				game = registry.create(undefined, undefined, settings);
+			} else {
+				const bank = opts.bank.get();
+				const board =
+					typeof wanted === 'string' ? bank.boards.find((b) => b.id === wanted) : undefined;
+				if (!board) return fail('unknownBoard');
+				if (!isStartable(bank, board)) return fail('boardNotReady');
+				game = registry.create(
+					toGameBoard(bank, board),
+					{
+						boardId: board.id,
+						categoryIds: board.round1.filter((id): id is string => id !== null)
+					},
+					settings
+				);
+			}
 			const code = game.state.code;
 			bind(socket, { code, role: 'host' });
 			return { ok: true, code, secret: game.secrets.host };
@@ -245,7 +454,9 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 			const action = parseHostAction(payload);
 			if (!action) return fail('notAllowed');
 			const result = registry.dispatch(h.code, action);
-			return result.error ? fail(result.error) : { ok: true };
+			if (result.error) return fail(result.error);
+			if (action.type === 'select') markCategoryPlayed(h.game, action.cell.category);
+			return { ok: true };
 		},
 		'host:remove': (socket, payload) => {
 			const h = requireHost(socket);
