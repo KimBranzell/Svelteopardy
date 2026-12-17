@@ -393,7 +393,7 @@ export function attachSockets(io: Server, opts: SocketOptions) {
 				if (!board) return fail('unknownBoard');
 				if (!isStartable(bank, board)) return fail('boardNotReady');
 				game = registry.create(
-					toGameBoard(bank, board),
+					{ rounds: [toGameBoard(bank, board)], final: null },
 					{
 						boardId: board.id,
 						categoryIds: board.round1.filter((id): id is string => id !== null)

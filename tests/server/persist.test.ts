@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { sampleBoard } from '../../src/lib/game/sampleBoard.ts';
+import { sampleGameBoard } from '../../src/lib/game/sampleBoard.ts';
 import { dataDir, GAMES_FILE, readJson, writeJsonAtomic } from '../../src/server/persist.ts';
 import { Registry } from '../../src/server/registry.ts';
 
@@ -63,7 +63,7 @@ test('load reschedules expired open deadline → revealed on next tick', () => {
 	vi.useFakeTimers();
 	vi.setSystemTime(1_000_000);
 	const a = new Registry({ onChange: () => {} });
-	const g = a.create(sampleBoard);
+	const g = a.create(sampleGameBoard);
 	for (const n of ['Anna', 'Bo']) {
 		const r = a.addPlayer(g.state.code, n);
 		expect('playerId' in r).toBe(true);

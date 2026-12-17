@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { createGame, reduce } from './machine.ts';
-import { sampleBoard } from './sampleBoard.ts';
+import { createGame, currentBoard, reduce } from './machine.ts';
+import { sampleBoard, sampleGameBoard } from './sampleBoard.ts';
 import { hostView, playerView, tvView } from './view.ts';
 import type { Action, GameState } from './types.ts';
 
@@ -11,7 +11,7 @@ const ok = (s: GameState, a: Action, now = 0) => {
 	return r.state;
 };
 const lobby = () => {
-	let s = createGame('KXTP', sampleBoard);
+	let s = createGame('KXTP', sampleGameBoard);
 	s = ok(s, { type: 'join', playerId: 'a', name: 'Anna' });
 	s = ok(s, { type: 'join', playerId: 'b', name: 'Bo' });
 	return s;
@@ -69,7 +69,7 @@ describe('views', () => {
 		const s = script().find((x) => x.phase.kind === 'revealed')!;
 		const v = playerView(s, 'a', 1000);
 		expect(leaked(v)).toEqual([]);
-		expect(v.clue).toEqual({ category: 'Sverige', value: s.board.values[0] });
+		expect(v.clue).toEqual({ category: 'Sverige', value: currentBoard(s).values[0] });
 	});
 
 	test('host view contains answers', () => {

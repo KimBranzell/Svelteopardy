@@ -1,5 +1,5 @@
 import { ROUND1_VALUES } from './constants.ts';
-import type { Board } from './types.ts';
+import type { Board, GameBoard } from './types.ts';
 
 export const sampleBoard: Board = {
 	values: ROUND1_VALUES,
@@ -62,3 +62,6 @@ export const sampleBoard: Board = {
 		}
 	]
 };
+
+/** The sample as a one-round game board (no final). */
+export const sampleGameBoard: GameBoard = { rounds: [sampleBoard], final: null };

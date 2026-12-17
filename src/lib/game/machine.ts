@@ -5,8 +5,11 @@ import type {
 	Board,
 	CellRef,
 	Clue,
+	GameBoard,
 	GameState,
+	Phase,
 	Player,
+	PlayerId,
 	ReduceResult,
 	Settings,
 	UndoEntry
@@ -20,11 +23,29 @@ function finiteOnly(settings?: Partial<Settings>): Partial<Settings> {
 	return out;
 }
 
-export function createGame(code: string, board: Board, settings?: Partial<Settings>): GameState {
+const emptyGrid = (board: Board): boolean[][] =>
+	board.categories.map((c) => c.clues.map(() => false));
+
+export function createGame(
+	code: string,
+	board: GameBoard,
+	settings?: Partial<Settings>,
+	random: () => number = Math.random
+): GameState {
+	// Wager tiles are placed by a later task; `random` is accepted for it.
+	void random;
 	return {
 		code,
-		board,
-		played: board.categories.map((c) => c.clues.map(() => false)),
+		rounds: board.rounds,
+		final: board.final,
+		round: 0,
+		options: { rounds: board.rounds.length === 2 ? 2 : 1, final: board.final !== null },
+		controlId: null,
+		wagerCells: board.rounds.map(() => []),
+		finalWagers: {},
+		finalAnswers: {},
+		finalOrder: [],
+		played: emptyGrid(board.rounds[0]!),
 		players: [],
 		phase: { kind: 'lobby' },
 		lockedOut: [],
@@ -33,6 +54,30 @@ export function createGame(code: string, board: Board, settings?: Partial<Settin
 		undo: [],
 		version: 0
 	};
+}
+
+export function currentBoard(s: GameState): Board {
+	return s.rounds[s.round]!;
+}
+
+export function availableOptions(s: GameState): { rounds2: boolean; final: boolean } {
+	return { rounds2: s.rounds.length === 2, final: s.final !== null };
+}
+
+/** The lowest-scoring player; ties are broken by `rand` in [0, 1). */
+function lowestScorer(players: Player[], rand = 0): PlayerId | null {
+	if (players.length === 0) return null;
+	const min = Math.min(...players.map((p) => p.score));
+	const tied = players.filter((p) => p.score === min);
+	const i = Math.min(tied.length - 1, Math.max(0, Math.floor(rand * tied.length)));
+	return tied[Number.isFinite(i) ? i : 0]!.id;
+}
+
+/** Where the game goes once the current round has no more clues. */
+function afterRound(state: GameState): Phase {
+	if (state.options.rounds > state.round + 1)
+		return { kind: 'intermission', nextRound: state.round + 1 };
+	return { kind: 'finished' }; // the final is wired in a later task
 }
 
 function reject(state: GameState, error: NonNullable<ReduceResult['error']>): ReduceResult {
@@ -44,11 +89,11 @@ function accept(state: GameState, patch: Partial<GameState>): ReduceResult {
 }
 
 export function clueAt(state: GameState, cell: CellRef): Clue {
-	return state.board.categories[cell.category]!.clues[cell.row]!;
+	return currentBoard(state).categories[cell.category]!.clues[cell.row]!;
 }
 
 export function valueAt(state: GameState, cell: CellRef): number {
-	return state.board.values[cell.row]!;
+	return currentBoard(state).values[cell.row]!;
 }
 
 function validCell(state: GameState, cell: CellRef): boolean {
@@ -67,7 +112,12 @@ function withUndo(state: GameState, patch: Partial<GameState>): Partial<GameStat
 		players: state.players,
 		phase: state.phase,
 		lockedOut: state.lockedOut,
-		played: state.played
+		played: state.played,
+		controlId: state.controlId,
+		round: state.round,
+		finalWagers: state.finalWagers,
+		finalAnswers: state.finalAnswers,
+		finalOrder: state.finalOrder
 	};
 	return { ...patch, undo: [...state.undo, entry].slice(-UNDO_LIMIT) };
 }
@@ -99,6 +149,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				return reject(state, 'unknownPlayer');
 			const players = state.players.filter((p) => p.id !== action.playerId);
 			const phase = state.phase;
+			if (state.controlId === action.playerId) state = { ...state, controlId: null };
 			if (
 				phase.kind === 'open' ||
 				(phase.kind === 'answering' && phase.playerId === action.playerId)
@@ -129,7 +180,48 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 		case 'start': {
 			if (state.phase.kind !== 'lobby') return reject(state, 'wrongPhase');
 			if (state.players.length < MIN_PLAYERS) return reject(state, 'notEnoughPlayers');
-			return accept(state, { phase: { kind: 'board' } });
+			const options = action.options ?? {
+				rounds: state.rounds.length === 2 ? 2 : 1,
+				final: state.final !== null
+			};
+			const avail = availableOptions(state);
+			if (
+				(options.rounds !== 1 && options.rounds !== 2) ||
+				typeof options.final !== 'boolean' ||
+				(options.rounds === 2 && !avail.rounds2) ||
+				(options.final && !avail.final)
+			)
+				return reject(state, 'optionUnavailable');
+			return accept(state, {
+				phase: { kind: 'board' },
+				options: { rounds: options.rounds, final: options.final },
+				controlId: lowestScorer(state.players, action.rand)
+			});
+		}
+		case 'setControl': {
+			const k = state.phase.kind;
+			if (k === 'lobby' || k === 'finished') return reject(state, 'wrongPhase');
+			if (!state.players.some((p) => p.id === action.playerId))
+				return reject(state, 'unknownPlayer');
+			return accept(state, withUndo(state, { controlId: action.playerId }));
+		}
+		case 'endRound': {
+			if (state.phase.kind !== 'board') return reject(state, 'wrongPhase');
+			return accept(state, withUndo(state, { phase: afterRound(state) }));
+		}
+		case 'nextRound': {
+			if (state.phase.kind !== 'intermission') return reject(state, 'wrongPhase');
+			const round = state.phase.nextRound;
+			return accept(
+				state,
+				withUndo(state, {
+					round,
+					played: emptyGrid(state.rounds[round]!),
+					lockedOut: [],
+					phase: { kind: 'board' },
+					controlId: lowestScorer(state.players, action.rand)
+				})
+			);
 		}
 		case 'select': {
 			if (state.phase.kind !== 'board') return reject(state, 'wrongPhase');
@@ -188,6 +280,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 						players: state.players.map((p) =>
 							p.id === phase.playerId ? { ...p, score: p.score + value } : p
 						),
+						controlId: phase.playerId,
 						phase: { kind: 'revealed', cell: phase.cell, correctPlayerId: phase.playerId }
 					})
 				);
@@ -232,9 +325,7 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				state,
 				withUndo(state, {
 					played,
-					phase: played.every((row) => row.every(Boolean))
-						? { kind: 'finished' }
-						: { kind: 'board' }
+					phase: played.every((row) => row.every(Boolean)) ? afterRound(state) : { kind: 'board' }
 				})
 			);
 		}
@@ -278,6 +369,11 @@ export function reduce(state: GameState, action: Action, now: number): ReduceRes
 				lockedOut,
 				phase,
 				played: entry.played,
+				round: entry.round,
+				controlId: players.some((p) => p.id === entry.controlId) ? entry.controlId : null,
+				finalWagers: entry.finalWagers,
+				finalAnswers: entry.finalAnswers,
+				finalOrder: entry.finalOrder,
 				undo: state.undo.slice(0, -1)
 			});
 		}

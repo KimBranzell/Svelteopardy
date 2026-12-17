@@ -1,4 +1,4 @@
-import { clueAt, valueAt } from './machine.ts';
+import { clueAt, currentBoard, valueAt } from './machine.ts';
 import type { CellRef, Clue, GameState, Phase, PlayerId, Settings } from './types.ts';
 
 export interface PublicPlayer {
@@ -85,8 +85,8 @@ function publicPlayers(s: GameState): PublicPlayer[] {
 
 function boardView(s: GameState): BoardView {
 	return {
-		categories: s.board.categories.map((c) => c.name),
-		values: [...s.board.values],
+		categories: currentBoard(s).categories.map((c) => c.name),
+		values: [...currentBoard(s).values],
 		played: s.played.map((row) => [...row])
 	};
 }
@@ -121,7 +121,7 @@ function clueView(s: GameState, includeAnswer: boolean): CurrentClueView | null 
 	const clue = clueAt(s, cell);
 	const view: CurrentClueView = {
 		cell: { category: cell.category, row: cell.row },
-		category: s.board.categories[cell.category]!.name,
+		category: currentBoard(s).categories[cell.category]!.name,
 		value: valueAt(s, cell),
 		question: clue.question
 	};
@@ -159,7 +159,7 @@ export function hostView(s: GameState, now: number): HostView {
 		...common(s, now),
 		board: {
 			...boardView(s),
-			clues: s.board.categories.map((c) => c.clues.map((q) => ({ ...q })))
+			clues: currentBoard(s).categories.map((c) => c.clues.map((q) => ({ ...q })))
 		},
 		clue: clueView(s, true),
 		lockedOut: [...s.lockedOut],
@@ -212,7 +212,7 @@ export function playerView(s: GameState, playerId: PlayerId, now: number): Playe
 		canBuzz: status === 'open',
 		penalizedUntil: penalized ? penalty : null,
 		clue: cell
-			? { category: s.board.categories[cell.category]!.name, value: valueAt(s, cell) }
+			? { category: currentBoard(s).categories[cell.category]!.name, value: valueAt(s, cell) }
 			: null,
 		deadline,
 		timedOut,

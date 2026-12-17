@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Bank, BankCategory, ImportSummary } from '../../src/lib/bank/types.ts';
 import type { HostView, TvView } from '../../src/lib/game/view.ts';
 import { sampleBoard } from '../../src/lib/game/sampleBoard.ts';
+import { currentBoard } from '../../src/lib/game/machine.ts';
 import type { ServerOptions } from '../../src/server/main.ts';
 import { createHarness, type Client } from './helpers.ts';
 
@@ -334,7 +335,7 @@ test('editing the bank during a live game does not change the game', async () =>
 	await c.emit('bank:deleteCategory', { id: board.round1[1] });
 	await c.emit('host:action', { type: 'start' }); // no players: rejected, forces nothing
 	const code = [...s.registry.all()][0]!.state.code;
-	const live = s.registry.get(code)!.state.board;
+	const live = currentBoard(s.registry.get(code)!.state);
 	expect(live.categories.map((x) => x.name)).toEqual(before.categories);
 	expect(live.categories[0]!.clues[0]!.question).toBe(cat.clues[0]!.question);
 });

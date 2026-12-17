@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { createGame, reduce } from './machine.ts';
-import { sampleBoard } from './sampleBoard.ts';
+import { sampleBoard, sampleGameBoard } from './sampleBoard.ts';
 import { errorText } from '../strings.ts';
 import type { Action, ErrorCode, GameState } from './types.ts';
 
-const fresh = () => createGame('KXTP', sampleBoard);
+const fresh = () => createGame('KXTP', sampleGameBoard);
 const ok = (s: GameState, a: Action, now = 0) => {
 	const r = reduce(s, a, now);
 	expect(r.error).toBeUndefined();
@@ -15,7 +15,11 @@ const join = (s: GameState, id: string, name: string) =>
 
 describe('lobby', () => {
 	test('createGame ignores undefined and non-finite settings', () => {
-		const s = createGame('KXTP', sampleBoard, { buzzMs: undefined, answerMs: NaN, maxPlayers: 4 });
+		const s = createGame('KXTP', sampleGameBoard, {
+			buzzMs: undefined,
+			answerMs: NaN,
+			maxPlayers: 4
+		});
 		expect(s.settings).toEqual({
 			buzzMs: 10000,
 			answerMs: 15000,

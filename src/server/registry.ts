@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { generateCode, normalizeName } from '../lib/game/code.ts';
 import { createGame, reduce } from '../lib/game/machine.ts';
-import { sampleBoard } from '../lib/game/sampleBoard.ts';
+import { sampleGameBoard } from '../lib/game/sampleBoard.ts';
 import type {
 	Action,
-	Board,
+	GameBoard,
 	Settings,
 	ErrorCode,
 	GameState,
@@ -52,7 +52,11 @@ export class Registry {
 		this.#onError = opts.onError ?? ((err) => console.error('[registry]', err));
 	}
 
-	create(board: Board = sampleBoard, source?: GameSource, settings?: Partial<Settings>): LiveGame {
+	create(
+		board: GameBoard = sampleGameBoard,
+		source?: GameSource,
+		settings?: Partial<Settings>
+	): LiveGame {
 		this.#prune();
 		const code = generateCode(new Set(this.#games.keys()));
 		const game: LiveGame = {

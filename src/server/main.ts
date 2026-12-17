@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { BankStore } from './bank.ts';
+import { migrateState } from '../lib/game/migrate.ts';
 import { SettingsStore } from './settings.ts';
 import type { Settings } from '../lib/game/types.ts';
 import { isFestquizAt, isLoopback, lanAddresses, listenWithFallback, sameOrigin } from './net.ts';
@@ -47,7 +48,7 @@ function validGames(raw: unknown): LiveGame[] {
 		console.error('[festquiz] live-games.json is not an array, starting empty');
 		return [];
 	}
-	const games = raw.filter((g): g is LiveGame => {
+	const valid = raw.filter((g): g is LiveGame => {
 		const ok =
 			isObj(g) &&
 			isObj(g.state) &&
@@ -55,7 +56,7 @@ function validGames(raw: unknown): LiveGame[] {
 			Array.isArray(g.state.players) &&
 			isObj(g.state.phase) &&
 			isObj(g.state.settings) &&
-			isObj(g.state.board) &&
+			(isObj(g.state.board) || Array.isArray(g.state.rounds)) &&
 			isObj(g.secrets) &&
 			typeof g.secrets.host === 'string' &&
 			isObj(g.secrets.players) &&
@@ -63,6 +64,12 @@ function validGames(raw: unknown): LiveGame[] {
 			typeof g.updatedAt === 'number';
 		if (!ok) console.error('[festquiz] skipping malformed game in live-games.json');
 		return ok;
+	});
+	// Plan 1-2 saves have the old single-board shape: bring them to the current model.
+	const games = valid.flatMap((g) => {
+		const state = migrateState(g.state);
+		if (!state) console.error('[festquiz] skipping unusable game in live-games.json');
+		return state ? [{ ...g, state }] : [];
 	});
 	// `source` is optional (older files have none); a malformed one is dropped, not the game.
 	for (const g of games) {

@@ -17,6 +17,20 @@ export interface Board {
 	categories: Category[];
 	values: number[];
 } // values.length === 5
+export interface FinalClue {
+	category: string;
+	question: string;
+	answer: string;
+}
+/** What a game is built from: one or two rounds and an optional final. */
+export interface GameBoard {
+	rounds: Board[];
+	final: FinalClue | null;
+} // rounds.length 1 | 2
+export interface PlayOptions {
+	rounds: 1 | 2;
+	final: boolean;
+}
 export interface CellRef {
 	category: number;
 	row: number;
@@ -34,6 +48,7 @@ export type Phase =
 			/** Set when the buzz window ran out (tick), for "Tiden ute". */
 			timedOut?: boolean;
 	  }
+	| { kind: 'intermission'; nextRound: number }
 	| { kind: 'finished' };
 export interface Settings {
 	buzzMs: number;
@@ -46,10 +61,27 @@ export interface UndoEntry {
 	phase: Phase;
 	lockedOut: PlayerId[];
 	played: boolean[][];
+	controlId: PlayerId | null;
+	round: number;
+	finalWagers: Record<PlayerId, number>;
+	finalAnswers: Record<PlayerId, string>;
+	finalOrder: PlayerId[];
 }
 export interface GameState {
 	code: string;
-	board: Board;
+	rounds: Board[];
+	final: FinalClue | null;
+	/** 0-based index into `rounds`. */
+	round: number;
+	options: PlayOptions;
+	/** The player who picks the next clue. */
+	controlId: PlayerId | null;
+	/** Wager tile positions per round; host view only. */
+	wagerCells: CellRef[][];
+	finalWagers: Record<PlayerId, number>;
+	finalAnswers: Record<PlayerId, string>;
+	finalOrder: PlayerId[];
+	/** The current round's grid. */
 	played: boolean[][];
 	players: Player[];
 	phase: Phase;
@@ -63,7 +95,10 @@ export type Action =
 	| { type: 'join'; playerId: PlayerId; name: string }
 	| { type: 'remove'; playerId: PlayerId }
 	| { type: 'setConnected'; playerId: PlayerId; connected: boolean }
-	| { type: 'start' }
+	| { type: 'start'; options?: PlayOptions; rand?: number }
+	| { type: 'setControl'; playerId: PlayerId }
+	| { type: 'endRound' }
+	| { type: 'nextRound'; rand?: number }
 	| { type: 'select'; cell: CellRef }
 	| { type: 'openBuzzers' }
 	| { type: 'buzz'; playerId: PlayerId }
@@ -91,6 +126,7 @@ export type ErrorCode =
 	| 'answererChanged'
 	| 'nothingToUndo'
 	| 'unknownGame'
+	| 'optionUnavailable'
 	| 'invalidSecret'
 	| 'notAllowed'
 	| 'invalidCode'

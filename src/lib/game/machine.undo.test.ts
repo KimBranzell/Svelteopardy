@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { createGame, reduce } from './machine.ts';
-import { sampleBoard } from './sampleBoard.ts';
+import { sampleGameBoard } from './sampleBoard.ts';
 import type { Action, CellRef, GameState } from './types.ts';
 
 const ok = (s: GameState, a: Action, now = 0) => {
@@ -9,7 +9,7 @@ const ok = (s: GameState, a: Action, now = 0) => {
 	return r.state;
 };
 const started = (): GameState => {
-	let s = createGame('KXTP', sampleBoard);
+	let s = createGame('KXTP', sampleGameBoard);
 	for (const [id, name] of [
 		['A', 'Anna'],
 		['B', 'Bo'],
@@ -82,7 +82,7 @@ describe('undo', () => {
 	});
 
 	test('adjustScore allowed in lobby', () => {
-		let s = createGame('KXTP', sampleBoard);
+		let s = createGame('KXTP', sampleGameBoard);
 		s = ok(s, { type: 'join', playerId: 'A', name: 'Anna' });
 		expect(score(ok(s, { type: 'adjustScore', playerId: 'A', delta: 100 }), 'A')).toBe(100);
 	});
