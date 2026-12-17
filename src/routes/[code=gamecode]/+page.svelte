@@ -6,6 +6,7 @@
 	import { getSession } from '$lib/client/session.svelte.ts';
 	import { buzzerLabel } from '$lib/client/buzzer.ts';
 	import { keepAwake } from '$lib/client/keepawake.ts';
+	import { createClick } from '$lib/player/click.ts';
 	import { errorText, player, ui } from '$lib/strings.ts';
 	import ConnectionBadge from '$lib/ui/ConnectionBadge.svelte';
 	import Countdown from '$lib/ui/Countdown.svelte';
@@ -16,6 +17,15 @@
 	const session = getSession();
 	const code = $derived(normalizeCode($page.params.code ?? '') ?? '');
 	const fmt = new Intl.NumberFormat('sv-SE');
+
+	const click = createClick(() => {
+		const w = globalThis as {
+			AudioContext?: typeof AudioContext;
+			webkitAudioContext?: typeof AudioContext;
+		};
+		const Ctor = w.AudioContext ?? w.webkitAudioContext;
+		return Ctor ? new Ctor() : null;
+	});
 
 	let mounted = $state(false);
 	let sending = $state(false);
@@ -92,6 +102,7 @@
 		}
 		sending = true;
 		buzzError = null;
+		click.play();
 		try {
 			await session.call('player:buzz');
 			navigator.vibrate?.(50);
