@@ -121,7 +121,8 @@
 		aspect-ratio: 3 / 4;
 		border: 1px solid rgb(255 160 180 / 0.32);
 		border-radius: 1.2vh;
-		background: radial-gradient(120% 85% at 50% 0%, rgb(255 140 150 / 0.22), transparent 60%),
+		background:
+			radial-gradient(120% 85% at 50% 0%, rgb(255 140 150 / 0.22), transparent 60%),
 			linear-gradient(180deg, var(--color-velvet-lit), var(--color-velvet));
 		box-shadow:
 			inset 0 1px 0 rgb(255 225 205 / 0.35),

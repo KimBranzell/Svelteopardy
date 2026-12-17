@@ -135,11 +135,8 @@ body {
 	min-height: 100vh;
 	min-height: 100dvh;
 	background-color: var(--color-night);
-	background-image: radial-gradient(
-			ellipse 70% 55% at 50% -10%,
-			rgb(255 140 100 / 0.16),
-			transparent 70%
-		),
+	background-image:
+		radial-gradient(ellipse 70% 55% at 50% -10%, rgb(255 140 100 / 0.16), transparent 70%),
 		radial-gradient(ellipse 45% 60% at 0% 100%, rgb(127 227 240 / 0.07), transparent 70%),
 		radial-gradient(ellipse 45% 60% at 100% 100%, rgb(127 227 240 / 0.07), transparent 70%),
 		linear-gradient(180deg, #1a0911 0%, var(--color-night) 60%);

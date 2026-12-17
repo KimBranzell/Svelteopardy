@@ -158,7 +158,8 @@
 		inset: 0;
 		z-index: -1;
 		border-radius: inherit;
-		background: radial-gradient(120% 85% at 50% 0%, rgb(255 140 150 / 0.22), transparent 60%),
+		background:
+			radial-gradient(120% 85% at 50% 0%, rgb(255 140 150 / 0.22), transparent 60%),
 			linear-gradient(180deg, var(--color-velvet-lit), var(--color-velvet));
 		opacity: 1;
 		transition: opacity var(--dur-slow) var(--ease-out);

@@ -424,13 +424,7 @@ export interface HostView extends Omit<TvView, 'role' | 'board'> {
 	settings: Settings;
 }
 export type MyStatus =
-	| 'idle'
-	| 'locked'
-	| 'penalized'
-	| 'open'
-	| 'answering'
-	| 'otherAnswering'
-	| 'lockedOut';
+	'idle' | 'locked' | 'penalized' | 'open' | 'answering' | 'otherAnswering' | 'lockedOut';
 export interface PlayerView {
 	role: 'player';
 	code: string;

@@ -152,7 +152,8 @@
 		border: 2px solid rgb(255 160 180 / 0.4);
 		border-radius: 1.6vh;
 		text-align: center;
-		background: radial-gradient(90% 70% at 50% 0%, rgb(255 140 150 / 0.24), transparent 65%),
+		background:
+			radial-gradient(90% 70% at 50% 0%, rgb(255 140 150 / 0.24), transparent 65%),
 			linear-gradient(180deg, var(--color-velvet-lit), var(--color-velvet) 85%);
 		box-shadow:
 			inset 0 1px 0 rgb(255 225 205 / 0.4),
