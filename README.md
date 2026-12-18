@@ -70,7 +70,7 @@ Festquiz är inte signerat med ett betalt utvecklarkonto, så datorn varnar för
 
 ### Brandväggen
 
-Om datorn frågar om Festquiz får ta emot anslutningar, svara ja, annars kan mobilerna inte gå med. På Windows: **Tillåt åtkomst** för privata nätverk (och för offentliga om nätverket är markerat som Offentligt, eller ändra det till privat). På Mac: **Tillåt**.
+Om datorn frågar om Festquiz får ta emot anslutningar, svara ja, annars kan mobilerna inte gå med. På Windows: **Tillåt åtkomst** för privata nätverk (och för offentliga om nätverket är markerat som Offentligt, eller ändra det till privat). Rutan kan kalla programmet Node.js JavaScript Runtime. Det är Festquiz, så tillåt det. På Mac: **Tillåt**.
 
 ### Mobilerna hittar inte spelet
 
@@ -131,6 +131,8 @@ pnpm build:sea    # dist/festquiz + dist/Festquiz.app (en enda körbar fil)
 pnpm package      # bygger och skriver releasefilen för den här datorn till dist/release/
 node scripts/smoke.mjs dist/festquiz   # startar bygget och kontrollerar att det svarar
 ```
+
+En versionstagg (`v1.2.3`, samma version som i `package.json`) bygger alla paket i GitHub Actions och lägger upp dem som ett utkast under Releases. Prova filerna och publicera sedan utkastet.
 
 Node 26. Serverkoden är TypeScript som kan köras direkt av Node (inga `enum`, importer med `.ts`).
 

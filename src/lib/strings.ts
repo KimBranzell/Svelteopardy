@@ -810,7 +810,7 @@ export const help = {
 	downloadNewTab: '(öppnas i en ny flik)',
 	macTitle: 'Mac',
 	macSteps: [
-		'Packa upp zip-filen. Du får programmet Festquiz.',
+		'Packa upp zip-filen om webbläsaren inte redan har gjort det. Du får programmet Festquiz.',
 		'Flytta det till mappen Program om du vill.',
 		'Dubbelklicka på Festquiz. Startsidan öppnas i webbläsaren.'
 	],
@@ -844,7 +844,7 @@ export const help = {
 	firewallLede:
 		'Om datorn frågar om Festquiz får ta emot anslutningar, svara ja. Annars kan mobilerna inte gå med.',
 	firewallWin:
-		'Windows: kryssa i Privata nätverk och tryck på Tillåt åtkomst. Är nätverket markerat som Offentligt, kryssa i det också, eller ändra nätverket till privat.',
+		'Windows: kryssa i Privata nätverk och tryck på Tillåt åtkomst. Är nätverket markerat som Offentligt, kryssa i det också, eller ändra nätverket till privat. Rutan kan kalla programmet Node.js JavaScript Runtime. Det är Festquiz, så tillåt det.',
 	firewallMac:
 		'Mac: tryck på Tillåt när det står att Festquiz vill acceptera inkommande nätverksanslutningar.',
 	lostTitle: 'Mobilerna hittar inte spelet',
