@@ -15,6 +15,17 @@ test('permission errors name the data folder and point at Dokument', () => {
 	}
 });
 
+// Final review I1: a refused port is not a Dokument permission problem.
+test('a denied listen is a start failure, not the Dokument text', () => {
+	const err = Object.assign(new Error('listen EACCES: permission denied 0.0.0.0:4747'), {
+		code: 'EACCES',
+		syscall: 'listen'
+	});
+	const text = fatalText(err, '/Users/a/Documents/Festquiz', 'darwin');
+	expect(text).not.toBe(server.dataDenied('/Users/a/Documents/Festquiz', 'darwin'));
+	expect(text).toBe(server.startFailed(err.message));
+});
+
 test('anything else becomes the generic start failure', () => {
 	expect(fatalText(new Error('boom'), '/d')).toBe(server.startFailed('boom'));
 	expect(fatalText('plain', '/d')).toBe(server.startFailed('plain'));

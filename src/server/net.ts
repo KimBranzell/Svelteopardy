@@ -57,22 +57,60 @@ function listenOn(server: Server, port: number, host?: string): Promise<number> 
 	});
 }
 
+/** Ports tried after the preferred one, before any free port: preferred+1 … preferred+10. */
+export const FALLBACK_SPAN = 10;
+
 /**
- * Listens on `preferred`; if it is taken, on any free port (unless `strict`, then the
- * EADDRINUSE error is thrown). Resolves with the bound port.
+ * True when listen failed because the port cannot be had: in use, or refused (EACCES: a
+ * port Windows reserves for Hyper-V/WSL/Docker, or below 1024 on Linux). A denied file is
+ * a different problem.
+ */
+export function portRefused(err: unknown): boolean {
+	const e = err as NodeJS.ErrnoException | null;
+	return e?.code === 'EADDRINUSE' || (e?.code === 'EACCES' && e.syscall === 'listen');
+}
+
+function closeServer(server: Server): Promise<void> {
+	server.closeAllConnections?.();
+	return new Promise((resolve) => server.close(() => resolve()));
+}
+
+/**
+ * Listens on `preferred`; if it is refused, or bound but not `usable` (another app holds
+ * it on loopback), on preferred+1 … preferred+10 and then any free port. With `strict` only
+ * `preferred` is tried and the failure is thrown (an unusable port as EADDRINUSE).
+ * Resolves with the bound port.
  */
 export async function listenWithFallback(
 	server: Server,
 	preferred: number,
 	strict = false,
-	host?: string
+	host?: string,
+	usable?: (port: number) => Promise<boolean>
 ): Promise<number> {
-	try {
-		return await listenOn(server, preferred, host);
-	} catch (err) {
-		if (strict || (err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
-		return listenOn(server, 0, host);
+	const candidates = [preferred];
+	if (!strict) {
+		for (let p = preferred + 1; p <= Math.min(preferred + FALLBACK_SPAN, 65535); p++) {
+			candidates.push(p);
+		}
 	}
+	for (const candidate of candidates) {
+		let port: number;
+		try {
+			port = await listenOn(server, candidate, host);
+		} catch (err) {
+			if (strict || !portRefused(err)) throw err;
+			continue;
+		}
+		if (!usable || (await usable(port))) return port;
+		await closeServer(server);
+		if (strict) {
+			throw Object.assign(new Error(`port ${port} is shadowed on loopback`), {
+				code: 'EADDRINUSE'
+			});
+		}
+	}
+	return listenOn(server, 0, host);
 }
 
 /**

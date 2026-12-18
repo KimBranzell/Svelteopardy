@@ -875,7 +875,8 @@ export const help = {
 
 /** Copy shown by the Node server itself, outside the Svelte app. */
 export const server = {
-	hostRefused: 'Öppna spelet via adressen som Festquiz visar, till exempel http://localhost:4747.',
+	hostRefused: (port: number) =>
+		`Öppna spelet via adressen som Festquiz visar, till exempel http://localhost:${port}.`,
 	dataDenied: (dir: string, platform: string = 'darwin') =>
 		platform === 'darwin'
 			? `Festquiz får inte spara i ${dir}. På Mac: öppna Systeminställningar → Integritet och säkerhet → Filer och mappar, ge Festquiz tillgång till Dokument och starta igen.`

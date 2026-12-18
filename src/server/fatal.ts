@@ -6,8 +6,11 @@ const DENIED = new Set(['EACCES', 'EPERM', 'EROFS']);
 
 /** Swedish, human-readable explanation of why startup failed. */
 export function fatalText(err: unknown, dir: string, platform: string = process.platform): string {
-	const code = (err as NodeJS.ErrnoException | null)?.code;
-	if (code && DENIED.has(code)) return server.dataDenied(dir, platform);
+	const e = err as NodeJS.ErrnoException | null;
+	// A refused listen (reserved or privileged port) is not about the data folder.
+	if (e?.code && DENIED.has(e.code) && e.syscall !== 'listen') {
+		return server.dataDenied(dir, platform);
+	}
 	return server.startFailed(err instanceof Error ? err.message : String(err));
 }
 

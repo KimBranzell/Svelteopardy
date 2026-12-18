@@ -19,6 +19,7 @@ import {
 	lanAddresses,
 	listenWithFallback,
 	loopbackShadowed,
+	portRefused,
 	sameOrigin
 } from './net.ts';
 import { dataDir as defaultDataDir, GAMES_FILE, readJson, writeJsonAtomic } from './persist.ts';
@@ -49,7 +50,7 @@ export interface ServerOptions {
 	onQuit?: () => void;
 	/** Overrides game settings for newly created games (tests use short timers). */
 	gameSettings?: Partial<Settings>;
-	/** Throw EADDRINUSE instead of falling back to a free port. */
+	/** Throw the listen error (EADDRINUSE, EACCES) instead of falling back to another port. */
 	strictPort?: boolean;
 	/** Bind address. Default: all interfaces. Tests use 127.0.0.1 so no other app's loopback listener can shadow the port. */
 	host?: string;
@@ -131,7 +132,7 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 	const http = createHttpServer((req, res) => {
 		if (!isAllowedHost(req.headers.host)) {
 			res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
-			res.end(serverText.hostRefused);
+			res.end(serverText.hostRefused(boundPort));
 			return;
 		}
 		if (req.method === 'GET' && req.url?.split('?')[0] === '/api/info') {
@@ -149,19 +150,12 @@ export async function createServer(opts: ServerOptions): Promise<RunningServer> 
 		handleStatic(req, res);
 	});
 	// Bind first: a refused port (strictPort) must not read or touch the data dir.
-	boundPort = await listenWithFallback(http, opts.port, opts.strictPort, opts.host);
-	if (!opts.host && (await loopbackShadowed(boundPort, instance)) !== 'none') {
-		// Another app holds 127.0.0.1 or ::1 on this port: this machine's browser would reach
-		// it instead of us. Treat it as a busy port.
-		http.closeAllConnections();
-		await new Promise<void>((resolve) => http.close(() => resolve()));
-		if (opts.strictPort) {
-			throw Object.assign(new Error(`port ${boundPort} is shadowed on loopback`), {
-				code: 'EADDRINUSE'
-			});
-		}
-		boundPort = await listenWithFallback(http, 0);
-	}
+	// Without a fixed bind address, another app holding 127.0.0.1 or ::1 on the port would
+	// get this machine's browser instead of us: treat that port as busy too.
+	const usable = opts.host
+		? undefined
+		: async (port: number) => (await loopbackShadowed(port, instance)) === 'none';
+	boundPort = await listenWithFallback(http, opts.port, opts.strictPort, opts.host, usable);
 	const io = new Server(http, {
 		maxHttpBufferSize: 6e6, // bank import accepts up to 5 MB
 		allowRequest: (req, done) =>
@@ -260,7 +254,7 @@ export async function launch(o: LaunchOptions): Promise<LaunchedServer | null> {
 	};
 }
 
-/** Strict bind on the preferred port; null when another Festquiz holds it. */
+/** Strict bind on the preferred port; null when another Festquiz holds it. Busy or refused: fall back. */
 async function bindServer(o: LaunchOptions, dataDir: string): Promise<RunningServer | null> {
 	try {
 		return await createServer({
@@ -271,7 +265,7 @@ async function bindServer(o: LaunchOptions, dataDir: string): Promise<RunningSer
 			host: o.host
 		});
 	} catch (err) {
-		if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw err;
+		if (!portRefused(err)) throw err;
 	}
 	if (await isFestquizAt(o.port)) {
 		o.open(`http://localhost:${o.port}`);

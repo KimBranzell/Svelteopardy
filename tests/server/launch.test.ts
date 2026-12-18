@@ -54,7 +54,9 @@ test('a port held by something else still falls back to a free port', async () =
 		});
 		expect(server).not.toBeNull();
 		t.servers.push(server!);
-		expect(server!.port).not.toBe(busy);
+		// Final review m1: the next ports first, so a restart lands where players can find it.
+		expect(server!.port).toBeGreaterThan(busy);
+		expect(server!.port).toBeLessThanOrEqual(busy + 10);
 		expect(opened).toEqual([]);
 	} finally {
 		await new Promise((resolve) => other.close(resolve));
@@ -118,6 +120,7 @@ test('a hostname Host header is refused on HTTP and on the socket handshake', as
 	const page = await getWithHost(s.port, '/', `evil.example:${s.port}`);
 	expect(page.status).toBe(403);
 	expect(page.body).toContain('Öppna spelet via');
+	expect(page.body).toContain(`http://localhost:${s.port}`);
 	const hs = await getWithHost(s.port, '/socket.io/?EIO=4&transport=polling', 'evil.example');
 	expect(hs.status).not.toBe(200);
 	const ok = await getWithHost(
@@ -155,7 +158,8 @@ test('a foreign loopback listener on the port moves Festquiz to a free port', as
 		});
 		expect(server).not.toBeNull();
 		t.servers.push(server!);
-		expect(server!.port).not.toBe(busy);
+		expect(server!.port).toBeGreaterThan(busy);
+		expect(server!.port).toBeLessThanOrEqual(busy + 10);
 	} finally {
 		await new Promise((resolve) => other.close(resolve));
 	}

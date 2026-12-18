@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { EventEmitter } from 'node:events';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from 'vitest';
 import {
@@ -9,8 +10,50 @@ import {
 	listenWithFallback,
 	loopbackShadowed,
 	orderLan,
+	portRefused,
 	sameOrigin
 } from '../../src/server/net.ts';
+
+/** A stand-in for an http.Server whose listen() refuses the given ports with `code`. */
+class FakeServer extends EventEmitter {
+	attempts: number[] = [];
+	listening = false;
+	private bound = 0;
+	private refused: Set<number>;
+	private code: string;
+	constructor(refused: Set<number>, code = 'EADDRINUSE') {
+		super();
+		this.refused = refused;
+		this.code = code;
+	}
+	listen(port: number) {
+		this.attempts.push(port);
+		queueMicrotask(() => {
+			if (this.refused.has(port)) {
+				this.emit(
+					'error',
+					Object.assign(new Error(`listen ${this.code}`), { code: this.code, syscall: 'listen' })
+				);
+				return;
+			}
+			this.bound = port === 0 ? 61234 : port;
+			this.listening = true;
+			this.emit('listening');
+		});
+		return this;
+	}
+	address() {
+		return this.listening ? { port: this.bound, family: 'IPv4', address: '::' } : null;
+	}
+	close(cb?: () => void) {
+		this.listening = false;
+		queueMicrotask(() => cb?.());
+		return this;
+	}
+	closeAllConnections() {}
+}
+const fake = (refused: number[], code?: string) => new FakeServer(new Set(refused), code);
+const asServer = (f: FakeServer) => f as unknown as Server;
 
 test('isLoopback', () => {
 	for (const a of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) expect(isLoopback(a)).toBe(true);
@@ -50,6 +93,71 @@ test('listenWithFallback uses the preferred port when free', async () => {
 	} finally {
 		server.close();
 	}
+});
+
+// Final review I1: WinNAT-reserved ports (Hyper-V, WSL, Docker) refuse listen with EACCES.
+test('listenWithFallback treats EACCES on the preferred port like a busy port', async () => {
+	const f = fake([4747], 'EACCES');
+	expect(await listenWithFallback(asServer(f), 4747)).toBe(4748);
+	expect(f.attempts).toEqual([4747, 4748]);
+});
+
+test('listenWithFallback in strict mode rethrows EACCES', async () => {
+	const f = fake([4747], 'EACCES');
+	await expect(listenWithFallback(asServer(f), 4747, true)).rejects.toMatchObject({
+		code: 'EACCES'
+	});
+	expect(f.attempts).toEqual([4747]);
+});
+
+test('listenWithFallback rethrows errors that are not a refused port', async () => {
+	const f = fake([4747], 'EMFILE');
+	await expect(listenWithFallback(asServer(f), 4747)).rejects.toMatchObject({ code: 'EMFILE' });
+	expect(f.attempts).toEqual([4747]);
+});
+
+// Final review m1: a restart should land on a port players can find again, not a random one.
+test('listenWithFallback tries the next ten ports in order before any free port', async () => {
+	const range = Array.from({ length: 11 }, (_, i) => 4747 + i);
+	const f = fake(range);
+	expect(await listenWithFallback(asServer(f), 4747)).toBe(61234);
+	expect(f.attempts).toEqual([...range, 0]);
+	const g = fake([4747, 4748, 4749]);
+	expect(await listenWithFallback(asServer(g), 4747)).toBe(4750);
+});
+
+test('listenWithFallback never tries ports above 65535', async () => {
+	const f = fake([65534, 65535]);
+	expect(await listenWithFallback(asServer(f), 65534)).toBe(61234);
+	expect(f.attempts).toEqual([65534, 65535, 0]);
+});
+
+test('listenWithFallback skips a bound port that is not usable (loopback shadow)', async () => {
+	const f = fake([]);
+	const checked: number[] = [];
+	const port = await listenWithFallback(asServer(f), 4747, false, undefined, async (p) => {
+		checked.push(p);
+		return p !== 4747;
+	});
+	expect(port).toBe(4748);
+	expect(checked).toEqual([4747, 4748]);
+	expect(f.attempts).toEqual([4747, 4748]);
+});
+
+test('listenWithFallback in strict mode reports an unusable port as EADDRINUSE', async () => {
+	const f = fake([]);
+	await expect(
+		listenWithFallback(asServer(f), 4747, true, undefined, async () => false)
+	).rejects.toMatchObject({ code: 'EADDRINUSE' });
+	expect(f.listening).toBe(false);
+});
+
+test('portRefused: busy or denied listen, not a denied file', () => {
+	expect(portRefused(Object.assign(new Error(), { code: 'EADDRINUSE' }))).toBe(true);
+	expect(portRefused(Object.assign(new Error(), { code: 'EACCES', syscall: 'listen' }))).toBe(true);
+	expect(portRefused(Object.assign(new Error(), { code: 'EACCES', syscall: 'open' }))).toBe(false);
+	expect(portRefused(new Error('x'))).toBe(false);
+	expect(portRefused(null)).toBe(false);
 });
 
 // Final review minor 9: phones need the home/office address, not link-local or a VPN.
