@@ -21,8 +21,11 @@
 		return () => el.removeEventListener('click', onclick);
 	});
 
+	// A child marked data-autofocus takes the first focus instead of the first control.
 	export function show() {
-		if (!el.open) el.showModal();
+		if (el.open) return;
+		el.showModal();
+		el.querySelector<HTMLElement>('[data-autofocus]')?.focus();
 	}
 	export function close() {
 		if (el.open) el.close();

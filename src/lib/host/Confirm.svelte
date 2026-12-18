@@ -27,7 +27,10 @@
 				onconfirm();
 			}}>{confirmLabel}</Button
 		>
-		<Button variant="secondary" onclick={() => dialog?.close()}>{host.menu.cancel}</Button>
+		<!-- Focus starts on the safe choice, so a stray Enter never confirms. -->
+		<Button variant="secondary" data-autofocus onclick={() => dialog?.close()}
+			>{host.menu.cancel}</Button
+		>
 	</div>
 </Dialog>
 
