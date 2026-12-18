@@ -12,16 +12,27 @@
 		onopenclue: (row: number) => void;
 		onfocusfield?: (field: string | null) => void;
 		headingLevel?: 2 | 3;
+		/** 1-based column on a board; part of the region name so columns stay distinct. */
+		position?: number;
 	}
-	let { category, values, onedit, onopenclue, onfocusfield, headingLevel = 2 }: Props = $props();
+	let {
+		category,
+		values,
+		onedit,
+		onopenclue,
+		onfocusfield,
+		headingLevel = 2,
+		position
+	}: Props = $props();
 
 	const id = uid('col');
 	const bad = $derived(new Set(badRows(category)));
 	const tag = $derived(`h${headingLevel}`);
+	const name = $derived(category.name.trim() || t.page.unnamedCategory);
 </script>
 
 <!-- Named by the category itself: the heading holds a field, whose value not every tool reads. -->
-<section class="col" aria-label={category.name.trim() || t.page.unnamedCategory}>
+<section class="col" aria-label={position ? t.board.columnRegion(position, name) : name}>
 	<svelte:element this={tag} class="head">
 		<label class="sr-only" for="{id}-name">{t.editor.nameLabel}</label>
 		<input

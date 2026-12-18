@@ -647,6 +647,7 @@ export const bank = {
 		removeFromBoard: 'Ta bort från brädet',
 		removeFromBoardLabel: (name: string) => `Ta bort från brädet: ${name}`,
 		emptySlot: (n: number) => `Kolumn ${n} är tom`,
+		columnRegion: (n: number, name: string) => `Kolumn ${n}: ${name}`,
 		missingSlot: 'Kategorin finns inte längre i banken',
 		fillRest: 'Fyll resten med kategorier jag inte spelat på länge',
 		filled: (n: number) => (n === 1 ? '1 kategori lades till.' : `${n} kategorier lades till.`),

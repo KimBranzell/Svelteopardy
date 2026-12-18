@@ -39,6 +39,7 @@
 					{category}
 					{values}
 					headingLevel={3}
+					position={slot + 1}
 					{onedit}
 					onopenclue={(row) => onopenclue(slot, row)}
 					onfocusfield={(f) => onfocusfield?.(category.id, f)}
