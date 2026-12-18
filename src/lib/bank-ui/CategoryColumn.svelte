@@ -20,8 +20,9 @@
 	const tag = $derived(`h${headingLevel}`);
 </script>
 
-<section class="col" aria-labelledby="{id}-h">
-	<svelte:element this={tag} class="head" id="{id}-h">
+<!-- Named by the category itself: the heading holds a field, whose value not every tool reads. -->
+<section class="col" aria-label={category.name.trim() || t.page.unnamedCategory}>
+	<svelte:element this={tag} class="head">
 		<label class="sr-only" for="{id}-name">{t.editor.nameLabel}</label>
 		<input
 			id="{id}-name"

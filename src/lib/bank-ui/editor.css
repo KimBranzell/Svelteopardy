@@ -73,7 +73,7 @@ textarea.ed-input {
 	cursor: pointer;
 }
 
-.pk-item:hover:not(:disabled) {
+.pk-item:hover:not(:disabled, [aria-disabled='true']) {
 	border-color: var(--color-tungsten);
 }
 
@@ -82,7 +82,8 @@ textarea.ed-input {
 	outline-offset: 2px;
 }
 
-.pk-item:disabled {
+.pk-item:disabled,
+.pk-item[aria-disabled='true'] {
 	border-style: dashed;
 	opacity: 0.7;
 	cursor: not-allowed;

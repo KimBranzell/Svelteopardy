@@ -645,7 +645,7 @@ export const bank = {
 		replace: 'Byt',
 		replaceLabel: (name: string) => `Byt ${name}`,
 		removeFromBoard: 'Ta bort från brädet',
-		removeFromBoardLabel: (name: string) => `Ta bort ${name} från brädet`,
+		removeFromBoardLabel: (name: string) => `Ta bort från brädet: ${name}`,
 		emptySlot: (n: number) => `Kolumn ${n} är tom`,
 		missingSlot: 'Kategorin finns inte längre i banken',
 		fillRest: 'Fyll resten med kategorier jag inte spelat på länge',

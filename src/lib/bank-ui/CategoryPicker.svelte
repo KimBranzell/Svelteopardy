@@ -35,7 +35,14 @@
 	{#each hits as c (c.id)}
 		{@const on = taken.has(c.id)}
 		<li>
-			<button type="button" class="pk-item" disabled={on} onclick={() => pick(c.id)}>
+			<!-- aria-disabled, not disabled: a taken category stays focusable, so keyboard and
+			     screen reader users can reach it, hear why, and scroll the list past it. -->
+			<button
+				type="button"
+				class="pk-item"
+				aria-disabled={on ? 'true' : undefined}
+				onclick={() => !on && pick(c.id)}
+			>
 				<span class="pk-name">{c.name.trim() || t.page.unnamedCategory}</span>
 				<span class="pk-meta">
 					{#if isPlayableCategory(c)}{t.page.ready}{:else}{t.board.pickNotReady}, {t.page.clueProgress(
