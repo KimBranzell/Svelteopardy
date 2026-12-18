@@ -254,7 +254,7 @@ Record the PIDs and output in the report.
 - `release.yml`: runs on `push: tags: ['v*']` and `workflow_dispatch`. It has two jobs:
 
   - `build`: a matrix over the four runners. Each runs install, `pnpm test`, package and smoke, then uploads `dist/release/*` as an artifact named after the runner.
-  - `publish`: needs `build`, runs only on tag pushes, with `permissions: contents: write`. It first fails if `${GITHUB_REF_NAME#v}` ≠ `package.json` version. Then it downloads all artifacts and runs `gh release create "$GITHUB_REF_NAME" <files> --title "Festquiz $V" --notes-file .github/release-notes.md` with `GH_TOKEN: ${{ github.token }}`.
+  - `publish`: needs `build`, runs only on tag pushes, with `permissions: contents: write`. It first fails if `${GITHUB_REF_NAME#v}` ≠ `package.json` version. Then it downloads all artifacts and runs `gh release create "$GITHUB_REF_NAME" <files> --draft --title "Festquiz $V" --notes-file .github/release-notes.md` with `GH_TOKEN: ${{ github.token }}`. (Final review: a draft, so the owner can try the downloaded files before publishing.)
 
   A `workflow_dispatch` run builds and uploads artifacts but publishes nothing.
 
@@ -356,4 +356,4 @@ Expected: zero critical or serious violations, all keyboard findings fixed. Then
 
 ## After the plan
 
-Ask the owner before tagging. Once they agree: `git tag v1.0.0 && git push origin v1.0.0`, watch `release.yml`, and check the release page lists the four files.
+Ask the owner before tagging. Once they agree: `git tag v1.0.0 && git push origin v1.0.0`, watch `release.yml`, and check the draft release lists the four files. The owner tries the downloaded arm64 zip, then publishes the draft.

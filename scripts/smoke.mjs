@@ -1,18 +1,10 @@
 // Starts a built Festquiz binary and checks that it serves: node scripts/smoke.mjs <binary>
 // macOS: dist/Festquiz.app/Contents/MacOS/festquiz-server (festquiz there is the launcher).
 import { spawn } from 'node:child_process';
-import {
-	closeSync,
-	existsSync,
-	mkdtempSync,
-	openSync,
-	readFileSync,
-	readSync,
-	rmSync
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 const TIMEOUT_MS = 30_000;
 const posix = process.platform !== 'win32';
@@ -23,19 +15,9 @@ if (!binary || !existsSync(binary)) {
 	console.error(`smoke: no binary at ${process.argv[2] ?? '(missing argument)'}`);
 	process.exit(1);
 }
-function startsWithShebang(file) {
-	const head = Buffer.alloc(2);
-	const fd = openSync(file, 'r');
-	try {
-		readSync(fd, head, 0, 2, 0);
-	} finally {
-		closeSync(fd);
-	}
-	return head.toString() === '#!';
-}
-if (startsWithShebang(binary)) {
-	// Festquiz.app's launcher backgrounds the server with no output to read.
-	console.error(`smoke: ${binary} is a launcher script; pass the server binary`);
+if (basename(binary) === 'festquiz' && dirname(binary).endsWith(join('Contents', 'MacOS'))) {
+	// Festquiz.app's launcher starts the server detached and exits, with no output to read.
+	console.error(`smoke: ${binary} is the app's launcher; pass the server binary`);
 	console.error('  (on macOS: dist/Festquiz.app/Contents/MacOS/festquiz-server)');
 	process.exit(1);
 }

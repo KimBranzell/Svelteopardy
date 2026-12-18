@@ -79,9 +79,10 @@ if (process.platform === 'darwin') buildMacApp();
 
 /**
  * dist/Festquiz.app: a launcher, the SEA binary, an icon and an Info.plist. No Dock icon or
- * window (LSUIElement). The launcher starts the server in the background and exits at once:
- * a server that stayed the app's own process would count as "running" to LaunchServices,
- * and a second double-click would then fail (-600) instead of opening the browser.
+ * window (LSUIElement). The launcher (scripts/mac-launcher.c, a universal binary) starts the
+ * server detached and exits at once: a server that stayed the app's own process would count
+ * as "running" to LaunchServices, and a second double-click would then fail (-600) instead
+ * of opening the browser.
  */
 function buildMacApp() {
 	const BUNDLE_ID = 'io.github.kimbranzell.festquiz';
@@ -97,17 +98,19 @@ function buildMacApp() {
 	chmodSync(server, 0o755);
 	const launcher = join(contents, 'MacOS', 'festquiz');
 	// Output goes to ~/Library/Logs/Festquiz.log (Console.app shows it), appended per start.
-	writeFileSync(
+	execFileSync('cc', [
+		'-arch',
+		'arm64',
+		'-arch',
+		'x86_64',
+		'-O2',
+		'-Wall',
+		'-Werror',
+		'-mmacosx-version-min=13.5',
+		'-o',
 		launcher,
-		[
-			'#!/bin/sh',
-			'logs="$HOME/Library/Logs"',
-			'mkdir -p "$logs"',
-			'nohup "$(dirname "$0")/festquiz-server" >>"$logs/Festquiz.log" 2>&1 &',
-			''
-		].join('\n')
-	);
-	chmodSync(launcher, 0o755);
+		join('scripts', 'mac-launcher.c')
+	]);
 
 	const iconset = join('dist', 'Festquiz.iconset');
 	rmSync(iconset, { recursive: true, force: true });
@@ -140,13 +143,23 @@ function buildMacApp() {
 		CFBundleVersion: version,
 		LSUIElement: true,
 		LSMinimumSystemVersion: '13.5',
+		// The launcher is universal but the server is not: run the launcher as the server's
+		// architecture, so an Intel build on Apple silicon gets the Rosetta prompt.
+		LSArchitecturePriority: [process.arch === 'arm64' ? 'arm64' : 'x86_64'],
 		NSDocumentsFolderUsageDescription:
 			'Festquiz sparar frågebanken och pågående spel i mappen Dokument.'
 	};
 	const xml = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	const entries = Object.entries(keys)
 		.map(
-			([k, v]) => `\t<key>${k}</key>\n\t${v === true ? '<true/>' : `<string>${xml(v)}</string>`}`
+			([k, v]) =>
+				`\t<key>${k}</key>\n\t${
+					v === true
+						? '<true/>'
+						: Array.isArray(v)
+							? `<array>${v.map((x) => `<string>${xml(x)}</string>`).join('')}</array>`
+							: `<string>${xml(v)}</string>`
+				}`
 		)
 		.join('\n');
 	writeFileSync(
@@ -160,7 +173,9 @@ ${entries}
 </plist>
 `
 	);
-	// Last: signing seals Info.plist and the resources.
+	// Last: signing seals Info.plist and the resources. The launcher is the bundle's main
+	// executable, so signing the bundle signs it; the server is signed on its own first.
+	execFileSync('codesign', ['--force', '--sign', '-', server]);
 	execFileSync('codesign', ['--force', '--sign', '-', app]);
 	console.log(`Built ${app}`);
 }

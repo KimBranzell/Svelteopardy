@@ -43,6 +43,32 @@ jobs:
       - run: pnpm test
       - run: node scripts/package.mjs
       - run: node scripts/smoke.mjs ${{ matrix.smoke }}
+      - name: Mac launcher is universal and starts the server
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          launcher=dist/Festquiz.app/Contents/MacOS/festquiz
+          archs=" $(lipo -archs "$launcher") "
+          for a in x86_64 arm64; do
+            [[ "$archs" == *" $a "* ]] || { echo "launcher lacks $a:$archs" >&2; exit 1; }
+          done
+          port=$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})")
+          data=$(mktemp -d)
+          log="$HOME/Library/Logs/Festquiz.log"
+          rm -f "$log"
+          FESTQUIZ_PORT=$port FESTQUIZ_DATA_DIR=$data FESTQUIZ_NO_OPEN=1 "$launcher"
+          for _ in $(seq 30); do
+            grep -q "Spelet körs på http://localhost:$port" "$log" 2>/dev/null && break
+            sleep 1
+          done
+          cat "$log"
+          grep -q "Spelet körs på http://localhost:$port" "$log"
+          curl -fsS "http://127.0.0.1:$port/api/info" | grep -q '"app":"festquiz"'
+          # The server renames its process to Festquiz, so take its pid from the lock file.
+          pid=$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).pid" "$data/festquiz.lock")
+          kill "$pid"
+          for _ in $(seq 10); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          ! kill -0 "$pid" 2>/dev/null
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
@@ -70,11 +96,13 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Create release
+      # A draft: the owner tries the downloaded files, then publishes it on the release page.
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(node -p "require('./package.json').version")
           gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --draft \
             --title "Festquiz $V" \
             --notes-file .github/release-notes.md
