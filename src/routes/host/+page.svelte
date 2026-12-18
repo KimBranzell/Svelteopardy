@@ -31,6 +31,7 @@
 	let menu = $state<HostMenu>();
 	let soundDialog = $state<SoundDialog>();
 	let soundNote = $state('');
+	let sideHeight = $state(0);
 	let lastSoundOn: boolean | null = null;
 
 	onMount(() => {
@@ -101,6 +102,14 @@
 		clearTimeout(staleTimer);
 		if (mounted && creds && !view) staleTimer = setTimeout(() => (stale = true), 5000);
 		return () => clearTimeout(staleTimer);
+	});
+
+	// On narrow screens the panel is a bottom sheet; the page keeps that much room below
+	// a focused control so Tab never parks focus behind the sheet (see the media query).
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--host-sheet', `${sideHeight}px`);
+		return () => root.style.removeProperty('--host-sheet');
 	});
 
 	// The network can change mid-party: refresh phone-reachable addresses on reconnect.
@@ -174,7 +183,12 @@
 		<header class="bar">
 			<h1 class="mark">Festquiz</h1>
 			{#if view.phase !== 'lobby'}
-				<p class="mini" aria-label={host.codeLabel(view.code)}>{view.code}</p>
+				<!-- aria-label is ignored on a plain <p>; the hidden text spells the code out. -->
+				<p class="mini">
+					<span aria-hidden="true">{view.code}</span><span class="sr-only"
+						>{host.codeLabel(view.code)}</span
+					>
+				</p>
 			{/if}
 			<div class="grow"></div>
 			<ConnectionBadge status={session.status} />
@@ -213,7 +227,7 @@
 							oncontrol={(playerId) => act({ type: 'setControl', playerId })}
 						/>
 					</div>
-					<div class="side">
+					<div class="side" bind:clientHeight={sideHeight}>
 						<Panel {view} offset={session.offset()} {pending} {error} {busy} onact={act} />
 						{#if view.phase === 'finished'}
 							<a class="home" href="/">{host.toStart}</a>
@@ -357,6 +371,11 @@
 		.stage {
 			grid-template-columns: minmax(0, 1fr);
 			gap: var(--space-3);
+		}
+
+		/* Focus scrolling keeps controls clear of the bottom sheet (WCAG 2.4.11). */
+		:global(html) {
+			scroll-padding-block-end: var(--host-sheet, 0px);
 		}
 
 		/* Bottom sheet: the panel sticks to the bottom edge of the viewport */

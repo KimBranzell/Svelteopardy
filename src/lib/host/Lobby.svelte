@@ -35,7 +35,12 @@
 
 	<div class="join">
 		<p class="eyebrow">{host.lobby.code}</p>
-		<p class="code" aria-label={view.code.split('').join(' ')}>{view.code}</p>
+		<!-- aria-label is ignored on a plain <p>; spaced letters make screen readers spell the code. -->
+		<p class="code">
+			<span aria-hidden="true">{view.code}</span><span class="sr-only"
+				>{view.code.split('').join(' ')}</span
+			>
+		</p>
 
 		{#if lan.urls.length > 1}
 			<fieldset class="nets">

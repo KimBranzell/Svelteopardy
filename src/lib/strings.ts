@@ -246,7 +246,7 @@ export const host = {
 		subPreset: (v: number) => `Dra av ${v}`,
 		close: 'Stäng',
 		remove: 'Ta bort spelaren',
-		removeLabel: (name: string) => `Ta bort ${name} från spelet`,
+		removeLabel: (name: string) => `Ta bort spelaren ${name}`,
 		removeTitle: (name: string) => `Ta bort ${name}?`,
 		removeConfirm: (name: string) =>
 			`${name} tas bort från spelet och poängen försvinner. Det går inte att ångra.`
